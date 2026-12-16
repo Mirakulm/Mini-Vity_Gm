@@ -1,0 +1,200 @@
+{
+  "version": 2,
+  "fallbackMode": "procedural-pastel-chibi",
+  "sprites": {
+    "hero": {
+      "idle": "./assets/sprites/hero.png",
+      "anchor": [
+        0.5,
+        0.93
+      ],
+      "scale": 0.34,
+      "naturalFacing": -1
+    },
+    "dummy": {
+      "idle": "./assets/sprites/dummy.png",
+      "anchor": [
+        0.5,
+        0.88
+      ],
+      "scale": 0.44,
+      "naturalFacing": 1
+    },
+    "strawberry_slime": {
+      "idle": "./assets/sprites/monsters/strawberry_slime.png",
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scale": 0.34,
+      "naturalFacing": 1
+    },
+    "shell_chick": {
+      "idle": "./assets/sprites/monsters/shell_chick.png",
+      "anchor": [
+        0.5,
+        0.92
+      ],
+      "scale": 0.33,
+      "naturalFacing": 1
+    },
+    "lilac_bat": {
+      "idle": "./assets/sprites/monsters/lilac_bat.png",
+      "anchor": [
+        0.5,
+        0.88
+      ],
+      "scale": 0.36,
+      "naturalFacing": 1
+    },
+    "leaf_spirit": {
+      "idle": "./assets/sprites/monsters/leaf_spirit.png",
+      "anchor": [
+        0.5,
+        0.92
+      ],
+      "scale": 0.34,
+      "naturalFacing": 1
+    },
+    "polka_ladybug": {
+      "idle": "./assets/sprites/monsters/polka_ladybug.png",
+      "anchor": [
+        0.5,
+        0.9
+      ],
+      "scale": 0.34,
+      "naturalFacing": 1
+    },
+    "thunder_sheep_king": {
+      "idle": "./assets/sprites/monsters/thunder_sheep_king.png",
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "scale": 0.5,
+      "naturalFacing": -1
+    }
+  },
+  "props": {
+    "tree_green": {
+      "idle": "./assets/sprites/props/tree_green.png",
+      "anchor": [
+        0.5,
+        0.93
+      ],
+      "scale": 0.72,
+      "shadowScale": 1.15,
+      "colliderRadius": 20
+    },
+    "tree_sakura": {
+      "idle": "./assets/sprites/props/tree_sakura.png",
+      "anchor": [
+        0.5,
+        0.93
+      ],
+      "scale": 0.74,
+      "shadowScale": 1.25,
+      "colliderRadius": 20
+    },
+    "town_house": {
+      "idle": "./assets/sprites/props/town_house.png",
+      "anchor": [
+        0.5,
+        0.89
+      ],
+      "scale": 0.9,
+      "shadowScale": 2.05,
+      "colliderRadius": 72
+    },
+    "fountain": {
+      "idle": "./assets/sprites/props/fountain.png",
+      "anchor": [
+        0.5,
+        0.84
+      ],
+      "scale": 0.76,
+      "shadowScale": 1.75,
+      "colliderRadius": 68
+    },
+    "signpost": {
+      "idle": "./assets/sprites/props/signpost.png",
+      "anchor": [
+        0.5,
+        0.94
+      ],
+      "scale": 0.42,
+      "shadowScale": 0.56,
+      "colliderRadius": 14
+    },
+    "warp_portal": {
+      "idle": "./assets/sprites/props/warp_portal.png",
+      "anchor": [
+        0.5,
+        0.89
+      ],
+      "scale": 0.68,
+      "shadowScale": 1.15,
+      "colliderRadius": 0
+    },
+    "water_well": {
+      "idle": "./assets/sprites/props/water_well.png",
+      "anchor": [
+        0.5,
+        0.86
+      ],
+      "scale": 0.62,
+      "shadowScale": 1.15,
+      "colliderRadius": 42
+    },
+    "wood_fence": {
+      "idle": "./assets/sprites/props/wood_fence.png",
+      "anchor": [
+        0.5,
+        0.89
+      ],
+      "scale": 0.54,
+      "shadowScale": 0.98,
+      "colliderRadius": 18
+    },
+    "flower_bush": {
+      "idle": "./assets/sprites/props/flower_bush.png",
+      "anchor": [
+        0.5,
+        0.87
+      ],
+      "scale": 0.42,
+      "shadowScale": 0.86,
+      "colliderRadius": 0
+    },
+    "mossy_rock": {
+      "idle": "./assets/sprites/props/mossy_rock.png",
+      "anchor": [
+        0.5,
+        0.87
+      ],
+      "scale": 0.54,
+      "shadowScale": 1.1,
+      "colliderRadius": 40
+    },
+    "wood_barrel": {
+      "idle": "./assets/sprites/props/wood_barrel.png",
+      "anchor": [
+        0.5,
+        0.91
+      ],
+      "scale": 0.4,
+      "shadowScale": 0.62,
+      "colliderRadius": 24
+    },
+    "street_lamp": {
+      "idle": "./assets/sprites/props/street_lamp.png",
+      "anchor": [
+        0.5,
+        0.95
+      ],
+      "scale": 0.54,
+      "shadowScale": 0.52,
+      "colliderRadius": 14
+    }
+  }
+}
