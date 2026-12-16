@@ -90,7 +90,7 @@ export class VfxSystem {
 
     BitmapFont.install({
       name: 'CombatDamageFont',
-      chars: '0123456789+-!xXCRIT暴擊閃避治療升級LvUP★✦ ',
+      chars: '0123456789+-!xXCRIT暴擊閃避治療升級LvUP★✦星核神盾寶箱疾風劍波連斬塔第 ',
       resolution: Math.min(dpr, 2),
       padding: 8,
       dynamicFill: true,
@@ -558,7 +558,8 @@ export class VfxSystem {
     anchorY: number,
     tint = 0x67e8f9,
     life = 0.24,
-    startAlpha = 0.68
+    startAlpha = 0.68,
+    rotation = 0
   ): void {
     const item = this.spritePool.acquire();
     const s = item.sprite;
@@ -567,7 +568,7 @@ export class VfxSystem {
     s.blendMode = 'add';
     s.tint = tint;
     s.position.set(x, y);
-    s.rotation = 0;
+    s.rotation = rotation;
     s.visible = true;
     item.layer = this.worldVfxLayer;
     this.worldVfxLayer.addChild(s);
@@ -584,6 +585,45 @@ export class VfxSystem {
     item.maxLife = life;
     s.scale.set(scaleX, scaleY);
     s.alpha = startAlpha;
+    this.activeSprites.push(item);
+  }
+
+  spawnCrescentWave(
+    x: number,
+    y: number,
+    angle: number,
+    tint = 0x67e8f9,
+    startScale = 0.55,
+    endScale = 0.85,
+    vx = 0,
+    vy = 0,
+    life = 0.2,
+    spin = 0
+  ): void {
+    const item = this.spritePool.acquire();
+    const s = item.sprite;
+    s.texture = this.vfx.crescentWave;
+    s.anchor.set(0.5);
+    s.blendMode = 'add';
+    s.tint = tint;
+    s.position.set(x, y);
+    s.rotation = angle;
+    s.visible = true;
+    item.layer = this.worldVfxLayer;
+    this.worldVfxLayer.addChild(s);
+
+    item.vx = vx;
+    item.vy = vy;
+    item.spin = spin;
+    item.startScaleX = startScale;
+    item.startScaleY = startScale;
+    item.endScaleX = endScale;
+    item.endScaleY = endScale;
+    item.startAlpha = 0.96;
+    item.life = life;
+    item.maxLife = life;
+    s.scale.set(startScale);
+    s.alpha = item.startAlpha;
     this.activeSprites.push(item);
   }
 

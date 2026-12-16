@@ -1,14 +1,11 @@
-export type ZoneId = 'haven' | 'meadow' | 'woods' | 'altar';
-
-export type SpriteKey =
-  | 'hero'
-  | 'dummy'
-  | 'strawberry_slime'
-  | 'shell_chick'
-  | 'lilac_bat'
-  | 'leaf_spirit'
-  | 'polka_ladybug'
-  | 'thunder_sheep_king';
+export type ZoneId =
+  | 'haven'
+  | 'meadow'
+  | 'woods'
+  | 'lake'
+  | 'canyon'
+  | 'altar'
+  | 'tower';
 
 export type MonsterKind =
   | 'dummy'
@@ -17,7 +14,12 @@ export type MonsterKind =
   | 'lilac_bat'
   | 'leaf_spirit'
   | 'polka_ladybug'
+  | 'aqua_slime'
+  | 'bubble_shooter'
+  | 'flame_charger'
   | 'thunder_sheep_king';
+
+export type SpriteKey = 'hero' | MonsterKind;
 
 export type PropKey =
   | 'tree_green'
@@ -35,6 +37,25 @@ export type PropKey =
 
 export type SkillId = 1 | 2 | 3 | 4;
 
+export type TechBranch = 'gale' | 'star' | 'surv';
+
+export type TechNodeId =
+  | 'gale_1'
+  | 'gale_2'
+  | 'gale_3'
+  | 'gale_4'
+  | 'gale_5'
+  | 'star_1'
+  | 'star_2'
+  | 'star_3'
+  | 'star_4'
+  | 'star_5'
+  | 'surv_1'
+  | 'surv_2'
+  | 'surv_3'
+  | 'surv_4'
+  | 'surv_5';
+
 export interface HeroStats {
   level: number;
   exp: number;
@@ -45,7 +66,9 @@ export interface HeroStats {
   int: number;
   agi: number;
   statPoints: number;
+  techPoints: number;
   weaponLevel: number;
+  amuletLevel: number;
   coins: number;
   gems: number;
   autoAllocate: boolean;
@@ -97,8 +120,49 @@ export interface ManifestPropEntry {
 export interface AssetManifest {
   version: number;
   fallbackMode: string;
-  sprites: Record<SpriteKey, ManifestSpriteEntry>;
+  sprites: Partial<Record<SpriteKey, ManifestSpriteEntry>>;
   props?: Partial<Record<PropKey, ManifestPropEntry>>;
+}
+
+export interface ActiveBuffSnapshot {
+  id: 'speed' | 'cdr' | 'shield';
+  label: string;
+  remaining: number;
+  duration: number;
+}
+
+export interface BountyQuestSnapshot {
+  id: string;
+  title: string;
+  desc: string;
+  progress: number;
+  target: number;
+  completed: boolean;
+  rewardExp: number;
+  rewardTech: number;
+  rewardCoins: number;
+  rewardGems: number;
+}
+
+export interface MinimapSnapshot {
+  halfW: number;
+  halfH: number;
+  heroX: number;
+  heroY: number;
+  portals: Array<{ x: number; y: number; tint: number }>;
+  chests: Array<{ x: number; y: number; opened: boolean }>;
+  shrines: Array<{ x: number; y: number; active: boolean; kind: 'speed' | 'cdr' }>;
+  elites: Array<{ x: number; y: number; isBoss: boolean }>;
+  npcs: Array<{ x: number; y: number }>;
+  waters: Array<{ x: number; y: number; w: number; h: number }>;
+  bridges: Array<{ x: number; y: number; w: number; h: number }>;
+}
+
+export interface TowerSnapshot {
+  active: boolean;
+  wave: number;
+  aliveCount: number;
+  timer: number;
 }
 
 export interface HudSnapshot {
@@ -112,13 +176,21 @@ export interface HudSnapshot {
   skills: SkillState[];
   dodgeCooldown: number;
   dodgeMaxCooldown: number;
+  dodgeCharges: number;
+  maxDodgeCharges: number;
   comboCount: number;
   comboRatio: number;
+  unlockedTechs: TechNodeId[];
+  quest: BountyQuestSnapshot;
+  buffs: ActiveBuffSnapshot[];
+  minimap: MinimapSnapshot;
+  tower: TowerSnapshot;
   boss: {
     active: boolean;
     name: string;
     hp: number;
     maxHp: number;
+    phase2: boolean;
   };
   perf: {
     fps: number;

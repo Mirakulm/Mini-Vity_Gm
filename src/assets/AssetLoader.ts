@@ -2,6 +2,7 @@ import { Texture } from 'pixi.js';
 import type { AssetManifest, PropKey, SpriteKey, ZoneId } from '../types/game';
 import {
   createFallbackPropTexture,
+  createRecoloredVariantCanvas,
   createSeamlessCobbleTexture,
   createSeamlessGrassTexture,
   createVfxTextures,
@@ -47,12 +48,15 @@ const DEFAULT_SPRITE_META: Record<
 > = {
   hero: { anchor: [0.5, 0.93], scale: 0.34, naturalFacing: -1 },
   dummy: { anchor: [0.5, 0.88], scale: 0.44, naturalFacing: 1 },
-  strawberry_slime: { anchor: [0.5, 0.90], scale: 0.34, naturalFacing: 1 },
+  strawberry_slime: { anchor: [0.5, 0.9], scale: 0.34, naturalFacing: 1 },
   shell_chick: { anchor: [0.5, 0.92], scale: 0.33, naturalFacing: 1 },
   lilac_bat: { anchor: [0.5, 0.88], scale: 0.36, naturalFacing: 1 },
   leaf_spirit: { anchor: [0.5, 0.92], scale: 0.34, naturalFacing: 1 },
-  polka_ladybug: { anchor: [0.5, 0.90], scale: 0.34, naturalFacing: 1 },
-  thunder_sheep_king: { anchor: [0.5, 0.91], scale: 0.50, naturalFacing: -1 },
+  polka_ladybug: { anchor: [0.5, 0.9], scale: 0.34, naturalFacing: 1 },
+  aqua_slime: { anchor: [0.5, 0.9], scale: 0.35, naturalFacing: 1 },
+  bubble_shooter: { anchor: [0.5, 0.92], scale: 0.34, naturalFacing: 1 },
+  flame_charger: { anchor: [0.5, 0.9], scale: 0.36, naturalFacing: 1 },
+  thunder_sheep_king: { anchor: [0.5, 0.91], scale: 0.5, naturalFacing: -1 },
 };
 
 const DEFAULT_PROP_META: Record<
@@ -61,15 +65,15 @@ const DEFAULT_PROP_META: Record<
 > = {
   tree_green: { anchor: [0.5, 0.93], scale: 0.72, shadowScale: 1.15, colliderRadius: 20 },
   tree_sakura: { anchor: [0.5, 0.93], scale: 0.74, shadowScale: 1.25, colliderRadius: 20 },
-  town_house: { anchor: [0.5, 0.89], scale: 0.90, shadowScale: 2.05, colliderRadius: 72 },
+  town_house: { anchor: [0.5, 0.89], scale: 0.9, shadowScale: 2.05, colliderRadius: 72 },
   fountain: { anchor: [0.5, 0.84], scale: 0.76, shadowScale: 1.75, colliderRadius: 68 },
   signpost: { anchor: [0.5, 0.94], scale: 0.42, shadowScale: 0.56, colliderRadius: 14 },
   warp_portal: { anchor: [0.5, 0.89], scale: 0.68, shadowScale: 1.15, colliderRadius: 0 },
   water_well: { anchor: [0.5, 0.86], scale: 0.62, shadowScale: 1.15, colliderRadius: 42 },
   wood_fence: { anchor: [0.5, 0.89], scale: 0.54, shadowScale: 0.98, colliderRadius: 18 },
   flower_bush: { anchor: [0.5, 0.87], scale: 0.42, shadowScale: 0.86, colliderRadius: 0 },
-  mossy_rock: { anchor: [0.5, 0.87], scale: 0.54, shadowScale: 1.10, colliderRadius: 40 },
-  wood_barrel: { anchor: [0.5, 0.91], scale: 0.40, shadowScale: 0.62, colliderRadius: 24 },
+  mossy_rock: { anchor: [0.5, 0.87], scale: 0.54, shadowScale: 1.1, colliderRadius: 40 },
+  wood_barrel: { anchor: [0.5, 0.91], scale: 0.4, shadowScale: 0.62, colliderRadius: 24 },
   street_lamp: { anchor: [0.5, 0.95], scale: 0.54, shadowScale: 0.52, colliderRadius: 14 },
 };
 
@@ -121,6 +125,7 @@ export async function loadGameAssets(): Promise<GameAssetBundle> {
     'thunder_sheep_king',
   ];
   const sprites = {} as Record<SpriteKey, LoadedSpriteAsset>;
+  const loadedImages: Partial<Record<SpriteKey, HTMLImageElement>> = {};
 
   const propKeys: PropKey[] = [
     'tree_green',
@@ -148,6 +153,7 @@ export async function loadGameAssets(): Promise<GameAssetBundle> {
 
       const externalImg = entry?.idle ? await tryLoadExternalImage(entry.idle) : null;
       if (externalImg) {
+        loadedImages[key] = externalImg;
         sprites[key] = {
           texture: Texture.from(externalImg),
           flashTexture: createWhiteSilhouetteTexture(externalImg),
@@ -193,6 +199,44 @@ export async function loadGameAssets(): Promise<GameAssetBundle> {
     }),
   ]);
 
+  // Derive vibrant biome monster variants from the high-res external PNGs!
+  const registerRecolored = (
+    key: 'aqua_slime' | 'bubble_shooter' | 'flame_charger',
+    baseKey: SpriteKey,
+    tintHex: string,
+    hueDeg: number
+  ): void => {
+    const baseImg = loadedImages[baseKey];
+    const meta = DEFAULT_SPRITE_META[key];
+    if (baseImg) {
+      const canvas = createRecoloredVariantCanvas(baseImg, tintHex, hueDeg, 1.2);
+      sprites[key] = {
+        texture: Texture.from(canvas),
+        flashTexture: createWhiteSilhouetteTexture(canvas),
+        anchorX: meta.anchor[0],
+        anchorY: meta.anchor[1],
+        scale: meta.scale,
+        naturalFacing: meta.naturalFacing,
+        isExternal: true,
+      };
+    } else {
+      const canvas = drawProceduralSpriteCanvas(key);
+      sprites[key] = {
+        texture: Texture.from(canvas),
+        flashTexture: createWhiteSilhouetteTexture(canvas),
+        anchorX: meta.anchor[0],
+        anchorY: meta.anchor[1],
+        scale: meta.scale,
+        naturalFacing: meta.naturalFacing,
+        isExternal: false,
+      };
+    }
+  };
+
+  registerRecolored('aqua_slime', 'strawberry_slime', '#38bdf8', 195);
+  registerRecolored('bubble_shooter', 'shell_chick', '#67e8f9', 155);
+  registerRecolored('flame_charger', 'polka_ladybug', '#fb923c', 22);
+
   return {
     sprites,
     propsMap,
@@ -200,7 +244,10 @@ export async function loadGameAssets(): Promise<GameAssetBundle> {
       haven: createSeamlessGrassTexture('haven'),
       meadow: createSeamlessGrassTexture('meadow'),
       woods: createSeamlessGrassTexture('woods'),
+      lake: createSeamlessGrassTexture('lake'),
+      canyon: createSeamlessGrassTexture('canyon'),
       altar: createSeamlessGrassTexture('altar'),
+      tower: createSeamlessGrassTexture('tower'),
     },
     cobbleTile: createSeamlessCobbleTexture(),
     vfx: createVfxTextures(),

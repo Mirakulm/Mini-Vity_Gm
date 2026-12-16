@@ -22,6 +22,8 @@ export interface VfxAtlasTextures {
   lightningSpark: Texture;
   ribbonTrail: Texture;
   lightPillar: Texture;
+  energyBlade: Texture;
+  crescentWave: Texture;
 }
 
 export interface WorldPropTextures {
@@ -34,6 +36,15 @@ export interface WorldPropTextures {
   pillar: Texture;
   coin: Texture;
   gem: Texture;
+  chestClosed: Texture;
+  chestOpen: Texture;
+  shrineSpeed: Texture;
+  shrineCdr: Texture;
+  questBoard: Texture;
+  blessingStatue: Texture;
+  woodBridge: Texture;
+  waterTile: Texture;
+  bubbleProj: Texture;
 }
 
 /**
@@ -233,6 +244,47 @@ export function createVfxTextures(): VfxAtlasTextures {
   pCtx.fillStyle = colY;
   pCtx.fillRect(0, 0, 128, 256);
 
+  // Standalone Energy Light-Blade Overlay (192x80 anchored near hilt at x~24, y=40)
+  const [bladeCanvas, bCtx] = makeCanvas(192, 80);
+  const bGrad = bCtx.createLinearGradient(18, 40, 186, 40);
+  bGrad.addColorStop(0.0, 'rgba(14, 165, 233, 0.2)');
+  bGrad.addColorStop(0.35, 'rgba(103, 232, 249, 0.92)');
+  bGrad.addColorStop(0.85, 'rgba(255, 255, 255, 1.0)');
+  bGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  bCtx.shadowColor = '#67e8f9';
+  bCtx.shadowBlur = 12;
+  bCtx.fillStyle = bGrad;
+  bCtx.beginPath();
+  bCtx.moveTo(20, 40);
+  bCtx.quadraticCurveTo(80, 14, 186, 40);
+  bCtx.quadraticCurveTo(80, 66, 20, 40);
+  bCtx.closePath();
+  bCtx.fill();
+  bCtx.fillStyle = '#ffffff';
+  bCtx.beginPath();
+  bCtx.moveTo(28, 40);
+  bCtx.quadraticCurveTo(95, 29, 174, 40);
+  bCtx.quadraticCurveTo(95, 51, 28, 40);
+  bCtx.closePath();
+  bCtx.fill();
+
+  // Standalone Sweeping Crescent Slash Wave (256x256 facing +X right)
+  const [waveCanvas, wCtx] = makeCanvas(256, 256);
+  wCtx.save();
+  wCtx.translate(128, 128);
+  const wGrad = wCtx.createRadialGradient(-28, 0, 26, 0, 0, 118);
+  wGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0)');
+  wGrad.addColorStop(0.55, 'rgba(103, 232, 249, 0.68)');
+  wGrad.addColorStop(0.82, 'rgba(255, 255, 255, 0.98)');
+  wGrad.addColorStop(1.0, 'rgba(56, 189, 248, 0)');
+  wCtx.fillStyle = wGrad;
+  wCtx.beginPath();
+  wCtx.arc(-8, 0, 112, -1.25, 1.25);
+  wCtx.arc(-44, 0, 96, 1.15, -1.15, true);
+  wCtx.closePath();
+  wCtx.fill();
+  wCtx.restore();
+
   return {
     glowOrb: new Texture({ source: src, frame: new Rectangle(0, 0, 128, 128) }),
     starSpark: new Texture({ source: src, frame: new Rectangle(128, 0, 128, 128) }),
@@ -242,6 +294,8 @@ export function createVfxTextures(): VfxAtlasTextures {
     lightningSpark: new Texture({ source: src, frame: new Rectangle(128, 128, 128, 128) }),
     ribbonTrail: Texture.from(ribbonCanvas),
     lightPillar: Texture.from(pillarCanvas),
+    energyBlade: Texture.from(bladeCanvas),
+    crescentWave: Texture.from(waveCanvas),
   };
 }
 
@@ -257,10 +311,13 @@ export function drawProceduralSpriteCanvas(key: SpriteKey): HTMLCanvasElement {
       return drawTrainingDummy();
     case 'strawberry_slime':
     case 'polka_ladybug':
+    case 'aqua_slime':
+    case 'flame_charger':
       return drawPinkSlime();
     case 'shell_chick':
     case 'lilac_bat':
     case 'leaf_spirit':
+    case 'bubble_shooter':
       return drawPetalSprite();
     case 'thunder_sheep_king':
       return drawThunderRamKing();
@@ -1004,6 +1061,250 @@ export function createWorldPropTextures(): WorldPropTextures {
   gmCtx.closePath();
   gmCtx.fill();
 
+  // Golden Treasure Chest (Closed & Open)
+  const makeChest = (opened: boolean): Texture => {
+    const [c, ctx] = makeCanvas(140, 128);
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 4.5;
+    // Lower wooden box
+    ctx.fillStyle = '#c27b48';
+    ctx.beginPath();
+    ctx.roundRect(24, 58, 92, 52, 12);
+    ctx.fill();
+    ctx.stroke();
+    // Gold straps
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.roundRect(36, 58, 12, 52, 4);
+    ctx.roundRect(92, 58, 12, 52, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    if (opened) {
+      // Glowing golden treasure interior
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.ellipse(70, 56, 38, 14, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Open lid tilted back
+      ctx.fillStyle = '#d98c54';
+      ctx.beginPath();
+      ctx.roundRect(22, 18, 96, 36, 14);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.roundRect(34, 18, 12, 36, 4);
+      ctx.roundRect(94, 18, 12, 36, 4);
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      // Rounded lid
+      const lidGrad = ctx.createLinearGradient(22, 26, 22, 64);
+      lidGrad.addColorStop(0, '#e29d67');
+      lidGrad.addColorStop(1, '#b86c39');
+      ctx.fillStyle = lidGrad;
+      ctx.beginPath();
+      ctx.roundRect(22, 30, 96, 38, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.roundRect(34, 30, 12, 38, 4);
+      ctx.roundRect(94, 30, 12, 38, 4);
+      ctx.fill();
+      ctx.stroke();
+      // Center lock clasp
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.roundRect(60, 54, 20, 20, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.arc(70, 64, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return Texture.from(c);
+  };
+
+  // Buff Shrine (Speed / CDR)
+  const makeShrine = (gemColor: string, auraColor: string): Texture => {
+    const [c, ctx] = makeCanvas(140, 180);
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 4.5;
+    // Marble pedestal
+    ctx.fillStyle = '#e2e8f0';
+    ctx.beginPath();
+    ctx.ellipse(70, 152, 46, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.roundRect(44, 96, 52, 54, 10);
+    ctx.fill();
+    ctx.stroke();
+    // Floating crystal obelisk
+    const aura = ctx.createRadialGradient(70, 58, 4, 70, 58, 48);
+    aura.addColorStop(0, auraColor);
+    aura.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(70, 58, 48, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = gemColor;
+    ctx.beginPath();
+    ctx.moveTo(70, 16);
+    ctx.lineTo(96, 58);
+    ctx.lineTo(70, 98);
+    ctx.lineTo(44, 58);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    ctx.beginPath();
+    ctx.moveTo(70, 22);
+    ctx.lineTo(84, 58);
+    ctx.lineTo(70, 58);
+    ctx.closePath();
+    ctx.fill();
+    return Texture.from(c);
+  };
+
+  // Town Quest Board NPC
+  const [qbC, qbCtx] = makeCanvas(160, 180);
+  qbCtx.strokeStyle = OUTLINE;
+  qbCtx.lineWidth = 4.5;
+  qbCtx.fillStyle = '#a46941';
+  qbCtx.beginPath();
+  qbCtx.roundRect(32, 46, 14, 118, 6);
+  qbCtx.roundRect(114, 46, 14, 118, 6);
+  qbCtx.fill();
+  qbCtx.stroke();
+  qbCtx.fillStyle = '#d99b66';
+  qbCtx.beginPath();
+  qbCtx.roundRect(20, 32, 120, 84, 12);
+  qbCtx.fill();
+  qbCtx.stroke();
+  // Cute parchment notices
+  for (const [nx, ny, rot, col] of [
+    [46, 72, -0.08, '#fef3c7'],
+    [88, 66, 0.06, '#fff1f2'],
+    [114, 82, -0.05, '#e0f2fe'],
+  ] as const) {
+    qbCtx.save();
+    qbCtx.translate(nx, ny);
+    qbCtx.rotate(rot);
+    qbCtx.fillStyle = col;
+    qbCtx.beginPath();
+    qbCtx.roundRect(-16, -20, 32, 40, 4);
+    qbCtx.fill();
+    qbCtx.stroke();
+    qbCtx.fillStyle = '#fb7185';
+    qbCtx.beginPath();
+    qbCtx.arc(0, -14, 4, 0, Math.PI * 2);
+    qbCtx.fill();
+    qbCtx.restore();
+  }
+
+  // Haven Blessing Statue
+  const [stC, stCtx] = makeCanvas(160, 210);
+  stCtx.strokeStyle = OUTLINE;
+  stCtx.lineWidth = 4.5;
+  stCtx.fillStyle = '#e2e8f0';
+  stCtx.beginPath();
+  stCtx.ellipse(80, 184, 56, 20, 0, 0, Math.PI * 2);
+  stCtx.fill();
+  stCtx.stroke();
+  stCtx.fillStyle = '#f8fafc';
+  stCtx.beginPath();
+  stCtx.roundRect(48, 124, 64, 58, 12);
+  stCtx.fill();
+  stCtx.stroke();
+  // Wings
+  stCtx.fillStyle = '#e0f2fe';
+  for (const side of [-1, 1]) {
+    stCtx.beginPath();
+    stCtx.ellipse(80 + side * 42, 82, 26, 14, side * -0.45, 0, Math.PI * 2);
+    stCtx.fill();
+    stCtx.stroke();
+  }
+  // Angelic marble body & halo
+  stCtx.fillStyle = '#f8fafc';
+  stCtx.beginPath();
+  stCtx.roundRect(60, 68, 40, 60, 16);
+  stCtx.fill();
+  stCtx.stroke();
+  stCtx.beginPath();
+  stCtx.arc(80, 48, 20, 0, Math.PI * 2);
+  stCtx.fill();
+  stCtx.stroke();
+  stCtx.strokeStyle = '#facc15';
+  stCtx.lineWidth = 4;
+  stCtx.beginPath();
+  stCtx.ellipse(80, 22, 18, 6, 0, 0, Math.PI * 2);
+  stCtx.stroke();
+
+  // Wooden Bridge Segment (256x140)
+  const [brC, brCtx] = makeCanvas(256, 140);
+  brCtx.strokeStyle = OUTLINE;
+  brCtx.lineWidth = 4;
+  for (let i = 0; i < 8; i++) {
+    const px = 12 + i * 29;
+    brCtx.fillStyle = i % 2 === 0 ? '#d99b66' : '#cc8a52';
+    brCtx.beginPath();
+    brCtx.roundRect(px, 20, 26, 100, 6);
+    brCtx.fill();
+    brCtx.stroke();
+  }
+  // Top & Bottom Wooden Side Rails
+  for (const ry of [14, 114]) {
+    brCtx.fillStyle = '#a46941';
+    brCtx.beginPath();
+    brCtx.roundRect(8, ry, 240, 14, 6);
+    brCtx.fill();
+    brCtx.stroke();
+  }
+  for (const px of [18, 128, 238]) {
+    for (const py of [16, 118]) {
+      brCtx.fillStyle = '#8b522c';
+      brCtx.beginPath();
+      brCtx.arc(px, py, 9, 0, Math.PI * 2);
+      brCtx.fill();
+      brCtx.stroke();
+    }
+  }
+
+  // Seamless Water Tile (256x256 pastel turquoise lake)
+  const [wtC, wtCtx] = makeCanvas(256, 256);
+  wtCtx.fillStyle = '#67d4f2';
+  wtCtx.fillRect(0, 0, 256, 256);
+  wtCtx.strokeStyle = 'rgba(255,255,255,0.48)';
+  wtCtx.lineWidth = 3;
+  for (let y = 24; y < 256; y += 44) {
+    for (let x = 20; x < 256; x += 72) {
+      wtCtx.beginPath();
+      wtCtx.moveTo(x, y);
+      wtCtx.quadraticCurveTo(x + 18, y - 8, x + 36, y);
+      wtCtx.stroke();
+    }
+  }
+
+  // Glossy Bubble Projectile (64x64)
+  const [bbC, bbCtx] = makeCanvas(64, 64);
+  const bbGrad = bbCtx.createRadialGradient(24, 22, 4, 32, 32, 24);
+  bbGrad.addColorStop(0, 'rgba(255,255,255,0.95)');
+  bbGrad.addColorStop(0.5, 'rgba(103,232,249,0.8)');
+  bbGrad.addColorStop(1, 'rgba(14,165,233,0.95)');
+  bbCtx.fillStyle = bbGrad;
+  bbCtx.strokeStyle = '#0369a1';
+  bbCtx.lineWidth = 3;
+  bbCtx.beginPath();
+  bbCtx.arc(32, 32, 22, 0, Math.PI * 2);
+  bbCtx.fill();
+  bbCtx.stroke();
+
   return {
     shadow: Texture.from(shC),
     treeMint: makeTree('#bbf7d0', '#4ade80'),
@@ -1014,6 +1315,15 @@ export function createWorldPropTextures(): WorldPropTextures {
     pillar: Texture.from(plC),
     coin: Texture.from(cnC),
     gem: Texture.from(gmC),
+    chestClosed: makeChest(false),
+    chestOpen: makeChest(true),
+    shrineSpeed: makeShrine('#6ee7b7', 'rgba(52, 211, 153, 0.55)'),
+    shrineCdr: makeShrine('#f9a8d4', 'rgba(244, 114, 182, 0.55)'),
+    questBoard: Texture.from(qbC),
+    blessingStatue: Texture.from(stC),
+    woodBridge: Texture.from(brC),
+    waterTile: Texture.from(wtC),
+    bubbleProj: Texture.from(bbC),
   };
 }
 
@@ -1032,6 +1342,28 @@ export function createFallbackPropTexture(key: PropKey, props: WorldPropTextures
     default:
       return props.pillar;
   }
+}
+
+export function createRecoloredVariantCanvas(
+  source: HTMLImageElement,
+  tintHex: string,
+  hueRotateDeg = 0,
+  saturate = 1.15
+): HTMLCanvasElement {
+  const w = source.naturalWidth || source.width;
+  const h = source.naturalHeight || source.height;
+  const [canvas, ctx] = makeCanvas(w, h);
+  ctx.save();
+  ctx.filter = `hue-rotate(${hueRotateDeg}deg) saturate(${saturate})`;
+  ctx.drawImage(source, 0, 0);
+  ctx.restore();
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = tintHex;
+  ctx.globalAlpha = 0.24;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  return canvas;
 }
 
 export function createSeamlessGrassTexture(zoneId: ZoneId): Texture {
@@ -1063,12 +1395,33 @@ export function createSeamlessGrassTexture(zoneId: ZoneId): Texture {
       blade: '#9bc48e',
       accent: '#f9a8d4',
     },
+    lake: {
+      base: '#d2f4e2',
+      patchDark: '#bcead3',
+      patchLight: '#e5fbf0',
+      blade: '#7fd1b0',
+      accent: '#bae6fd',
+    },
+    canyon: {
+      base: '#f6d9b8',
+      patchDark: '#ebc59e',
+      patchLight: '#fce6cc',
+      blade: '#d49d72',
+      accent: '#fb923c',
+    },
     altar: {
       base: '#e5e1f8',
       patchDark: '#d8d2f2',
       patchLight: '#f1eeff',
       blade: '#b8b0e2',
       accent: '#a5f3fc',
+    },
+    tower: {
+      base: '#e0e7ff',
+      patchDark: '#cfd9fb',
+      patchLight: '#eef2ff',
+      blade: '#a5b4fc',
+      accent: '#fde047',
     },
   };
 
@@ -1084,14 +1437,12 @@ export function createSeamlessGrassTexture(zoneId: ZoneId): Texture {
     }
   };
 
-  // Deterministic pseudo-random helper so tiles look crisp and uniform
-  let seed = zoneId.charCodeAt(0) * 131 + 17;
+  let seed = zoneId.charCodeAt(0) * 131 + zoneId.length * 41 + 17;
   const rand = (): number => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
-  // Soft dappled meadow patches
   for (let i = 0; i < 16; i++) {
     const px = rand() * size;
     const py = rand() * size;
@@ -1108,7 +1459,6 @@ export function createSeamlessGrassTexture(zoneId: ZoneId): Texture {
   }
   ctx.globalAlpha = 1;
 
-  // Soft grass blade tufts & clover arcs
   ctx.strokeStyle = pal.blade;
   ctx.lineWidth = 2.4;
   for (let i = 0; i < 28; i++) {
@@ -1126,7 +1476,6 @@ export function createSeamlessGrassTexture(zoneId: ZoneId): Texture {
     });
   }
 
-  // Tiny scattered pastel wildflower / fallen petal flecks
   ctx.fillStyle = pal.accent;
   for (let i = 0; i < 14; i++) {
     const fx = rand() * size;
@@ -1178,7 +1527,15 @@ export function createSeamlessCobbleTexture(): Texture {
 
         ctx.fillStyle = 'rgba(255,255,255,0.45)';
         ctx.beginPath();
-        ctx.ellipse(sx - st.w * 0.14, sy - st.h * 0.16, st.w * 0.22, st.h * 0.12, 0, 0, Math.PI * 2);
+        ctx.ellipse(
+          sx - st.w * 0.14,
+          sy - st.h * 0.16,
+          st.w * 0.22,
+          st.h * 0.12,
+          0,
+          0,
+          Math.PI * 2
+        );
         ctx.fill();
       }
     }
