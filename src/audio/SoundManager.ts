@@ -1,5 +1,3 @@
-import type { ZoneId } from '../types/game';
-
 export type BgmTheme = 'haven' | 'combat';
 
 const HAVEN_MELODY = [
@@ -71,10 +69,9 @@ export class SoundManager {
     this.applyVolumes();
   }
 
-  setZoneTheme(zoneId: ZoneId): void {
-    const target: BgmTheme = zoneId === 'haven' ? 'haven' : 'combat';
-    if (this.currentTheme !== target) {
-      this.currentTheme = target;
+  setTheme(theme: BgmTheme): void {
+    if (this.currentTheme !== theme) {
+      this.currentTheme = theme;
       this.stepIdx = 0;
     }
   }

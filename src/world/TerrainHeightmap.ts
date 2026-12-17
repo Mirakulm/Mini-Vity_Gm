@@ -218,3 +218,85 @@ export function verifyWalkabilityPath(): WalkabilityReport {
     altarEdgeY: Number(getWalkableHeight(ALTAR_X, -23.6).toFixed(3)),
   };
 }
+
+const SOLID_CIRCLES: ReadonlyArray<{ x: number; z: number; r: number }> = [
+  { x: 18.5, z: -2.5, r: 3.55 },
+  { x: ALTAR_X, z: ALTAR_Z, r: 2.1 },
+  ...[-2.55, -2.0, -1.35, 1.35, 2.0, 2.55].map((a) => ({
+    x: ALTAR_X + Math.sin(a) * 6.9,
+    z: ALTAR_Z + Math.cos(a) * 6.9,
+    r: 0.72,
+  })),
+];
+
+export function isPositionWalkable(x: number, z: number, radius = 0.45): boolean {
+  if (Math.abs(x) > 33.0 || z < -33.5 || z > 33.0) return false;
+
+  const onBridge =
+    Math.abs(x - BRIDGE_CENTER_X) <= BRIDGE_HALF_WIDTH - radius * 0.65 &&
+    z >= BRIDGE_Z_START - 0.35 &&
+    z <= BRIDGE_Z_END + 0.35;
+  const onSteppingStones =
+    Math.abs(x - 13.3) <= 1.25 && z >= 11.8 && z <= 22.2;
+
+  if (!onBridge && !onSteppingStones && getRiverSignedDist(x, z) < -0.15) {
+    return false;
+  }
+
+  const onStairs =
+    Math.abs(x - STAIR_CENTER_X) <= STAIR_HALF_WIDTH - radius * 0.5 &&
+    z <= STAIR_Z_BOTTOM + 0.45 &&
+    z >= STAIR_Z_TOP - 0.45;
+  const onSouthRamp =
+    z >= 4.5 && z <= 11.2 && Math.abs(x - roadCenterX(z)) <= 3.6;
+
+  if (!onBridge && !onStairs && !onSouthRamp) {
+    const [, ny] = getTerrainNormal(x, z);
+    if (ny < 0.72) return false;
+  }
+
+  for (const c of SOLID_CIRCLES) {
+    if (Math.hypot(x - c.x, z - c.z) < c.r + radius * 0.5) {
+      return false;
+    }
+  }
+  return true;
+}
+
+export function resolveWalkableMove(
+  x0: number,
+  z0: number,
+  x1: number,
+  z1: number,
+  radius = 0.45,
+): { x: number; z: number; y: number } {
+  let rx = clamp(x1, -33.0, 33.0);
+  let rz = clamp(z1, -33.5, 33.0);
+
+  if (!isPositionWalkable(rx, rz, radius)) {
+    if (isPositionWalkable(rx, z0, radius)) {
+      rz = z0;
+    } else if (isPositionWalkable(x0, rz, radius)) {
+      rx = x0;
+    } else {
+      rx = x0;
+      rz = z0;
+    }
+  }
+
+  for (const c of SOLID_CIRCLES) {
+    const dx = rx - c.x;
+    const dz = rz - c.z;
+    const minDist = c.r + radius * 0.5;
+    const dist = Math.hypot(dx, dz);
+    if (dist < minDist) {
+      const nx = dist > 0.001 ? dx / dist : 0;
+      const nz = dist > 0.001 ? dz / dist : 1;
+      rx = c.x + nx * minDist;
+      rz = c.z + nz * minDist;
+    }
+  }
+
+  return { x: rx, z: rz, y: getWalkableHeight(rx, rz) };
+}
+

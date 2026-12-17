@@ -168,18 +168,19 @@ export class SouthwindHighlands {
   public readonly scene = new THREE.Scene();
   public readonly staticShadowGroup = new THREE.Group();
   public readonly skyDome: THREE.Mesh;
+  public readonly glows: StarGlowBatch;
 
   private readonly groundTex: THREE.CanvasTexture;
   private readonly riverDepthTex: THREE.DataTexture;
   private readonly haloTex: THREE.CanvasTexture;
   private readonly petals: SakuraPetalBatch;
-  private readonly glows: StarGlowBatch;
   private readonly crystalGroup = new THREE.Group();
   private readonly ringOuter = new THREE.Group();
   private readonly ringInner = new THREE.Group();
   private readonly windmillRotor = new THREE.Group();
   private readonly sealMesh: THREE.Mesh;
   private readonly dynamicLamps: DynamicLamp[] = [];
+  private readonly transientLamps: DynamicLamp[] = [];
   private readonly disposables: Array<{ dispose: () => void }> = [];
 
   constructor(private readonly env: PastelEnvUniforms) {
@@ -244,9 +245,9 @@ export class SouthwindHighlands {
     // 8. GPU Wind-Wave Grass & Wildflower Instances
     this.buildVegetation();
 
-    // 9. Single-Batch Falling Sakura Petals & Rising Crystal/Creek Star Sparkles
+    // 9. Single-Batch Falling Sakura Petals & Unified Ambient+Skill Star Sparkles
     this.petals = new SakuraPetalBatch(this.scene, getTerrainHeight, 240);
-    this.glows = new StarGlowBatch(this.scene, 320);
+    this.glows = new StarGlowBatch(this.scene, 1024);
   }
 
   private buildHorizonVistas(): void {
@@ -912,6 +913,17 @@ export class SouthwindHighlands {
     this.disposables.push(flowerGeo, flowerMat);
   }
 
+  public addTransientLight(
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    color: [number, number, number],
+    power: number,
+  ): void {
+    this.transientLamps.push({ x, y, z, r, color, power, phase: 0 });
+  }
+
   public update(dt: number, elapsed: number, focusPos: THREE.Vector3, cameraPos: THREE.Vector3): void {
     // Keep sky dome centered on camera
     this.skyDome.position.copy(cameraPos);
@@ -935,13 +947,14 @@ export class SouthwindHighlands {
     const rotorHub = this.windmillRotor.children[0];
     if (rotorHub) rotorHub.rotation.z = -elapsed * 0.55;
 
-    // Select Top-4 closest dynamic lights for uPointLights[4]
-    const sorted = this.dynamicLamps
+    // Select Top-4 closest dynamic + combat transient lights for uPointLights[4]
+    const allLamps = [...this.transientLamps, ...this.dynamicLamps];
+    const sorted = allLamps
       .map((l) => {
         const dx = focusPos.x - l.x;
         const dz = focusPos.z - l.z;
         const distSq = dx * dx + dz * dz;
-        return { l, score: l.power / (1 + distSq * 0.015) };
+        return { l, score: l.power / (1 + distSq * 0.014) };
       })
       .sort((a, b) => b.score - a.score);
 
@@ -949,7 +962,7 @@ export class SouthwindHighlands {
       const item = sorted[i];
       if (item) {
         const { l } = item;
-        const flicker = 0.92 + 0.08 * Math.cos(elapsed * 3.8 + l.phase);
+        const flicker = l.phase === 0 ? 1.0 : 0.92 + 0.08 * Math.cos(elapsed * 3.8 + l.phase);
         const moodBoost = 1.0 + 0.35 * this.env.uMood.value;
         this.env.uPointLights.value[i].set(l.x, l.y, l.z, 1 / (l.r * l.r));
         this.env.uPointColors.value[i].set(
@@ -962,6 +975,7 @@ export class SouthwindHighlands {
         this.env.uPointColors.value[i].setScalar(0);
       }
     }
+    this.transientLamps.length = 0;
 
     // Update falling sakura petals & single-batch additive sparkles
     this.petals.update(dt, elapsed, getTerrainHeight);

@@ -10,7 +10,6 @@
     "process-assets": "python3 scripts/process_assets.py"
   },
   "dependencies": {
-    "pixi.js": "^8.23.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

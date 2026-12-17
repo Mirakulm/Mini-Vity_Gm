@@ -1,4 +1,4 @@
-import type { InputSnapshot, SkillId } from '../types/game';
+import type { InputSnapshot, SkillId } from '../types';
 
 const JOYSTICK_DEADZONE = 10;
 const JOYSTICK_MAX_RADIUS = 52;
@@ -10,6 +10,7 @@ export class InputManager {
   private readonly joystickBase: HTMLElement;
   private readonly joystickKnob: HTMLElement;
   private readonly joystickHint: HTMLElement;
+  private enabled = false;
 
   // Dynamic virtual joystick state
   private joyPointerId: number | null = null;
@@ -58,6 +59,19 @@ export class InputManager {
     this.bindActionButtons(options.attackBtn, options.dodgeBtn, options.skillBtns);
   }
 
+  public setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (!enabled) {
+      this.keysDown.clear();
+      this.mouseAttackHeld = false;
+      this.touchAttackHeld = false;
+      this.attackQueued = false;
+      this.dodgeQueued = false;
+      this.skillQueued = null;
+      this.releaseJoystick();
+    }
+  }
+
   private isModalOpen(): boolean {
     return Boolean(document.querySelector('dialog[open]'));
   }
@@ -65,7 +79,7 @@ export class InputManager {
   private bindKeyboard(): void {
     window.addEventListener('keydown', (e) => {
       this.onFirstInteract();
-      if (this.isModalOpen()) return;
+      if (!this.enabled || this.isModalOpen()) return;
       if (
         e.code === 'Space' ||
         e.code === 'ArrowUp' ||
@@ -109,7 +123,7 @@ export class InputManager {
   private bindStageMouse(): void {
     this.stageEl.addEventListener('pointerdown', (e) => {
       this.onFirstInteract();
-      if (this.isModalOpen()) return;
+      if (!this.enabled || this.isModalOpen()) return;
       if (e.pointerType === 'mouse' && e.button === 0) {
         this.mouseClientX = e.clientX;
         this.mouseClientY = e.clientY;
@@ -158,7 +172,7 @@ export class InputManager {
   private bindVirtualJoystick(): void {
     this.joystickZone.addEventListener('pointerdown', (e) => {
       this.onFirstInteract();
-      if (this.isModalOpen()) return;
+      if (!this.enabled || this.isModalOpen()) return;
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (this.joyPointerId !== null) return;
 

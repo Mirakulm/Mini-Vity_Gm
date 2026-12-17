@@ -6,549 +6,156 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta
-      name="description"
-      content="蒼嵐物語 v2.0 — RO 粉彩 Q 版 2.5D 動作 RPG，7 大探索地圖、招式動態動作、星核科技樹與懸賞刷寶。"
-    />
-    <title>蒼嵐物語 v2.0 · Pastel Stormblade — 2.5D 動作 RPG</title>
+    <meta name="theme-color" content="#7ec8f2" />
     <link
       rel="icon"
       type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Ccircle cx='18' cy='18' r='16' fill='%237dd3fc' stroke='%2335273d' stroke-width='2.5'/%3E%3Ccircle cx='13' cy='16' r='2.3' fill='%2335273d'/%3E%3Ccircle cx='23' cy='16' r='2.3' fill='%2335273d'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2338bdf8'/%3E%3Cpath d='M32 10l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' fill='%23fff'/%3E%3C/svg%3E"
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Nunito:wght@700;800;900&display=swap"
-      rel="stylesheet"
-    />
+    <title>蒼嵐物語 3D｜Pastel Stormblade</title>
+    <link rel="stylesheet" href="./src/styles/game.css" />
   </head>
   <body>
-    <main id="game-shell">
-      <div id="game-stage" aria-label="遊戲畫布"></div>
+    <div id="game-root">
+      <canvas id="game-canvas"></canvas>
+      <canvas id="combat-overlay"></canvas>
 
-      <div id="hud-root">
-        <div id="hud-top-bar">
-          <!-- 左上角：主角狀態、強化與科技樹入口 -->
-          <section id="hero-card" class="pastel-panel" aria-label="角色狀態">
-            <div class="hero-top-row">
-              <div class="hero-emblem" aria-hidden="true">
-                <svg viewBox="0 0 36 36" width="26" height="26">
-                  <circle cx="18" cy="18" r="15" fill="#d9f7ff" stroke="#35273d" stroke-width="2.2" />
-                  <path
-                    d="M11 21c2.5-6.5 11.5-6.5 14 0"
-                    fill="none"
-                    stroke="#0ea5e9"
-                    stroke-width="2.6"
-                    stroke-linecap="round"
-                  />
-                  <circle cx="13.5" cy="15.5" r="2" fill="#35273d" />
-                  <circle cx="22.5" cy="15.5" r="2" fill="#35273d" />
-                  <ellipse cx="11" cy="18.2" rx="2" ry="1.1" fill="#fb7185" opacity="0.7" />
-                  <ellipse cx="25" cy="18.2" rx="2" ry="1.1" fill="#fb7185" opacity="0.7" />
-                </svg>
-              </div>
-              <div class="hero-identity">
-                <div class="hero-title-row">
-                  <h1 class="game-title">蒼嵐劍士</h1>
-                  <span id="hero-level-pill" class="level-pill">Lv.1</span>
-                </div>
-                <div class="bar-stack">
-                  <div class="meter-track hp-track">
-                    <div id="hero-hp-fill" class="meter-fill hp-fill" style="width: 100%"></div>
-                    <span id="hero-hp-text" class="meter-label">260 / 260</span>
-                  </div>
-                  <div class="meter-track exp-track">
-                    <div id="hero-exp-fill" class="meter-fill exp-fill" style="width: 0%"></div>
-                    <span id="hero-exp-text" class="meter-label">EXP 0%</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="hero-bottom-row">
-              <div class="currency-group">
-                <span class="currency-chip coin-chip" title="金幣">
-                  <span class="dot coin-dot"></span>
-                  <strong id="hero-coins">0</strong>
-                </span>
-                <span class="currency-chip gem-chip" title="強化星石">
-                  <span class="dot gem-dot"></span>
-                  <strong id="hero-gems">0</strong>
-                </span>
-              </div>
-              <div class="hero-btn-group">
-                <button id="btn-open-upgrade" class="pill-btn upgrade-btn" type="button">
-                  <span>養成</span>
-                  <span id="upgrade-badge" class="notif-badge hidden">0</span>
-                </button>
-                <button id="btn-open-tech" class="pill-btn tech-btn" type="button" title="開啟星核科技樹">
-                  <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true">
-                    <circle cx="10" cy="4" r="2.2" fill="currentColor" />
-                    <circle cx="4.5" cy="14.5" r="2.2" fill="currentColor" />
-                    <circle cx="15.5" cy="14.5" r="2.2" fill="currentColor" />
-                    <path d="M10 6v4l-5.5 4.5M10 10l5.5 4.5" stroke="currentColor" stroke-width="1.8" fill="none" />
-                  </svg>
-                  <span>科技樹</span>
-                  <span id="tech-badge" class="notif-badge hidden">1</span>
-                </button>
-              </div>
-            </div>
-          </section>
-
-          <!-- 頂部中央：7 大區域快速傳送列、Boss 血條、星塔波次與祝福 -->
-          <section id="top-center-cluster" aria-label="地圖區域與頭目狀態">
-            <div id="zone-bar" class="pastel-panel">
-              <div class="zone-header">
-                <span id="zone-tag" class="zone-tag safe">主城據點</span>
-                <strong id="zone-name">暖陽城</strong>
-              </div>
-              <nav id="quick-warp-bar" aria-label="快速切換 7 大分區">
-                <button class="warp-chip active" data-zone="haven" type="button">主城</button>
-                <button class="warp-chip" data-zone="meadow" type="button">1·草原</button>
-                <button class="warp-chip" data-zone="woods" type="button">2·櫻林</button>
-                <button class="warp-chip" data-zone="lake" type="button">3·湖畔</button>
-                <button class="warp-chip" data-zone="canyon" type="button">4·峽谷</button>
-                <button class="warp-chip" data-zone="altar" type="button">5·祭壇王</button>
-                <button class="warp-chip" data-zone="tower" type="button">6·星塔</button>
-              </nav>
-            </div>
-
-            <div id="tower-bar" class="pastel-panel hidden" aria-live="polite">
-              <span>無盡星塔 <strong id="tower-wave-num">第 1 波</strong></span>
-              <span class="tower-sep">·</span>
-              <span>剩餘 <strong id="tower-alive">10</strong> 隻</span>
-              <span class="tower-sep">·</span>
-              <span id="tower-timer">35s</span>
-            </div>
-
-            <div id="boss-bar" class="pastel-panel hidden" aria-live="polite">
-              <div class="boss-title-row">
-                <span class="boss-crown">★ BOSS</span>
-                <strong id="boss-name">雷雲羊王 · 奧拉</strong>
-                <span id="boss-phase-pill" class="boss-phase-pill hidden">狂暴二階</span>
-                <span id="boss-hp-num" class="boss-hp-num">5200 / 5200</span>
-              </div>
-              <div class="boss-track">
-                <div id="boss-hp-fill" class="boss-hp-fill" style="width: 100%"></div>
-              </div>
-            </div>
-
-            <div id="buff-row" class="buff-row hidden" aria-live="polite"></div>
-          </section>
-
-          <!-- 右上角：自動戰鬥、即時小地圖、靜音與設定 -->
-          <section id="top-right-controls" aria-label="戰鬥輔助、小地圖與系統設定">
-            <div class="right-main-col">
-              <div class="auto-cluster pastel-panel">
-                <button id="btn-auto-toggle" class="auto-btn" type="button" aria-pressed="false">
-                  <span class="auto-dot"></span>
-                  <span>AUTO</span>
-                </button>
-                <div id="auto-range-group" class="auto-range-group">
-                  <div class="range-presets">
-                    <button class="range-chip" data-range="220" type="button">小</button>
-                    <button class="range-chip active" data-range="380" type="button">中</button>
-                    <button class="range-chip" data-range="900" type="button">全圖</button>
-                  </div>
-                  <label class="slider-wrap" for="auto-range-slider">
-                    <span class="sr-only">掛機索敵範圍</span>
-                    <input
-                      id="auto-range-slider"
-                      type="range"
-                      min="180"
-                      max="900"
-                      step="10"
-                      value="380"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div id="minimap-box" class="pastel-panel" aria-label="區域即時小地圖">
-                <canvas id="minimap-canvas" width="124" height="82"></canvas>
-              </div>
-            </div>
-
-            <div class="sys-btn-row">
-              <button
-                id="btn-mute-toggle"
-                class="icon-btn pastel-panel"
-                type="button"
-                title="靜音 / 取消靜音"
-                aria-label="靜音開關"
-              >
-                <svg id="icon-sound-on" viewBox="0 0 24 24" width="20" height="20">
-                  <path
-                    d="M4 9v6h4l5 4V5L8 9H4zm12.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"
-                    fill="currentColor"
-                  />
-                </svg>
-                <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="20" height="20">
-                  <path
-                    d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 4v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"
-                    fill="currentColor"
-                  />
-                </svg>
-              </button>
-              <button
-                id="btn-settings"
-                class="icon-btn pastel-panel"
-                type="button"
-                title="設定與操作說明"
-                aria-label="設定"
-              >
-                <svg viewBox="0 0 24 24" width="20" height="20">
-                  <path
-                    d="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.02 7.02 0 0 0-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.74 8.87a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.26.41.48.41h3.84c.24 0 .44-.17.48-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"
-                    fill="currentColor"
-                  />
-                </svg>
-              </button>
-            </div>
-          </section>
+      <!-- Live 3D World Title Overlay (zero background dim, zero scene switch) -->
+      <section id="title-overlay" aria-label="遊戲標題畫面">
+        <div class="title-card">
+          <div class="title-eyebrow">PURE 3D · SOUTHWIND HIGHLANDS</div>
+          <h1 class="title-logo">蒼嵐物語</h1>
+          <div class="title-en">PASTEL STORMBLADE</div>
+          <p class="title-sub">明亮粉彩 3D 原野 × 零延遲青藍螺旋連擊</p>
+          <button id="btn-start-game" type="button" class="btn-start">
+            <span class="btn-start-glow"></span>
+            <span>開始冒險</span>
+          </button>
+          <div class="title-hints">
+            <span class="hint-desktop">WASD 移動 · J / 左鍵 普攻 · Space 閃避 · 1~4 技能</span>
+            <span class="hint-mobile">點擊開始後，左下虛擬搖桿移動 · 右下放招割草</span>
+          </div>
         </div>
+      </section>
 
-        <!-- 中段列（自動貼齊頂部列下方，保證零重疊）：左側懸賞任務卡 + 右側連擊 -->
-        <div id="hud-mid-row">
-          <aside id="quest-card" class="pastel-panel" aria-label="懸賞任務">
-            <div class="quest-head">
-              <span class="quest-tag">懸賞</span>
-              <strong id="quest-title">草原初陣</strong>
-              <span id="quest-prog-text" class="quest-prog-text">0 / 15</span>
-            </div>
-            <div id="quest-desc" class="quest-desc">前往「1·草原」擊殺 15 隻草原魔物</div>
-            <div class="quest-foot">
-              <div class="quest-bar-track">
-                <div id="quest-bar-fill" class="quest-bar-fill" style="width: 0%"></div>
+      <!-- Active 2.5D Combat HUD -->
+      <div id="combat-hud" aria-hidden="true">
+        <header id="hud-top">
+          <!-- Hero status pill -->
+          <div id="hero-pill" class="pastel-panel">
+            <div class="hero-header-row">
+              <div id="hero-level" class="lv-badge">Lv.1</div>
+              <div class="hero-meta">
+                <div class="hero-name-row">
+                  <span class="hero-title">蒼嵐劍士</span>
+                  <span class="hero-stat-tag">ATK <strong id="hero-atk">46</strong></span>
+                  <span class="hero-stat-tag">擊倒 <strong id="hero-kills">0</strong></span>
+                </div>
+                <div class="bar-track hp-track">
+                  <div id="hp-fill" class="bar-fill hp-fill"></div>
+                  <span id="hp-text" class="bar-text">360 / 360</span>
+                </div>
+                <div class="bar-track exp-track">
+                  <div id="exp-fill" class="bar-fill exp-fill"></div>
+                </div>
               </div>
-              <button id="btn-claim-quest" class="claim-btn hidden" type="button">領取 +1★</button>
-              <span id="quest-reward-hint" class="quest-reward-hint">+1星核</span>
             </div>
-          </aside>
+            <div id="perf-badge" class="perf-badge">60 FPS · 0 DC · DPR 1.50</div>
+          </div>
 
-          <aside id="combo-banner" class="hidden" aria-live="off">
-            <div class="combo-num-row">
-              <span id="combo-count">0</span>
-              <span class="combo-label">COMBO!</span>
+          <!-- Boss HP bar (visible when Thunder Sheep King is nearby) -->
+          <div id="boss-bar" class="pastel-panel is-hidden">
+            <div class="boss-header">
+              <span id="boss-name" class="boss-name">雷雲羊王 · 奧拉</span>
+              <span id="boss-phase" class="boss-phase">一階巡弋</span>
             </div>
-            <div class="combo-decay-track">
-              <div id="combo-decay-fill" class="combo-decay-fill"></div>
+            <div class="bar-track boss-track">
+              <div id="boss-hp-fill" class="bar-fill boss-fill"></div>
+              <span id="boss-hp-text" class="bar-text">4200 / 4200</span>
             </div>
-          </aside>
-        </div>
+          </div>
 
-        <!-- 效能與物件池即時監控小標籤 -->
-        <aside id="perf-pill" class="pastel-panel hidden" aria-label="效能監控">
-          <span id="perf-text">60 FPS · Pool 0/1500</span>
-        </aside>
+          <!-- Quick toggles -->
+          <div id="top-controls" class="pastel-panel">
+            <button id="btn-auto" type="button" class="ctrl-btn">AUTO 關</button>
+            <button id="btn-mood" type="button" class="ctrl-btn">晴晝</button>
+            <button id="btn-quality" type="button" class="ctrl-btn">畫質:高</button>
+            <button id="btn-mute" type="button" class="ctrl-btn ctrl-icon" title="音效開關">音效</button>
+          </div>
+        </header>
 
-        <!-- 提示橫幅 -->
-        <div id="toast-banner" class="hidden" role="status" aria-live="polite"></div>
-
-        <!-- 左半螢幕：觸控動態虛擬搖桿熱區 -->
-        <div id="joystick-zone" aria-hidden="true">
-          <div id="joystick-hint" class="joystick-hint">觸控滑動移動</div>
-          <div id="joystick-base" class="hidden">
-            <div id="joystick-knob"></div>
+        <!-- Dynamic Combo Counter -->
+        <div id="combo-badge" class="combo-badge is-hidden">
+          <div class="combo-num-row">
+            <span id="combo-count" class="combo-count">0</span>
+            <span class="combo-label">COMBO</span>
+          </div>
+          <div class="combo-bar-track">
+            <div id="combo-timer-fill" class="combo-timer-fill"></div>
           </div>
         </div>
 
-        <!-- 右下角：雙端共用的大尺寸戰鬥輪盤 -->
-        <section id="action-cluster" aria-label="戰鬥動作按鍵">
-          <button
-            id="btn-skill-1"
-            class="action-btn skill-btn"
-            type="button"
-            data-skill="1"
-            title="蒼嵐閃影 (1)"
-          >
-            <span class="cd-sweep"></span>
-            <span class="btn-icon">
-              <svg viewBox="0 0 32 32" width="26" height="26">
-                <path
-                  d="M4 22c6-9 14-13 23-13-4 5-9 10-16 14 4-1 9-1 13 2-8 2-15 1-20-3z"
-                  fill="currentColor"
-                />
-              </svg>
-            </span>
-            <span class="btn-name">閃影</span>
-            <span class="hotkey-tag">1</span>
-            <span class="cd-text hidden"></span>
-          </button>
-
-          <button
-            id="btn-skill-2"
-            class="action-btn skill-btn"
-            type="button"
-            data-skill="2"
-            title="星花螺旋破 (2)"
-          >
-            <span class="cd-sweep"></span>
-            <span class="btn-icon">
-              <svg viewBox="0 0 32 32" width="26" height="26">
-                <circle cx="16" cy="16" r="10" fill="none" stroke="currentColor" stroke-width="2.5" />
-                <path
-                  d="M16 6a10 10 0 0 1 8 15c-2.5 3-7.5 2-9-1.5-1.2-2.8 1-6 4-5.5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.6"
-                  stroke-linecap="round"
-                />
-                <circle cx="16" cy="16" r="3" fill="currentColor" />
-              </svg>
-            </span>
-            <span class="btn-name">螺旋破</span>
-            <span class="hotkey-tag">2</span>
-            <span class="cd-text hidden"></span>
-          </button>
-
-          <button
-            id="btn-skill-3"
-            class="action-btn skill-btn"
-            type="button"
-            data-skill="3"
-            title="鏡華分影 (3)"
-          >
-            <span class="cd-sweep"></span>
-            <span class="btn-icon">
-              <svg viewBox="0 0 32 32" width="26" height="26">
-                <circle cx="10" cy="13" r="4" fill="currentColor" opacity="0.5" />
-                <circle cx="22" cy="13" r="4" fill="currentColor" opacity="0.5" />
-                <circle cx="16" cy="16" r="4.5" fill="currentColor" />
-                <path
-                  d="M6 25c2-4 5-5 10-5s8 1 10 5"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2.6"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </span>
-            <span class="btn-name">分影</span>
-            <span class="hotkey-tag">3</span>
-            <span class="cd-text hidden"></span>
-          </button>
-
-          <button
-            id="btn-skill-4"
-            class="action-btn skill-btn ult-btn"
-            type="button"
-            data-skill="4"
-            title="星河螺旋崩 (4)"
-          >
-            <span class="cd-sweep"></span>
-            <span class="btn-icon">
-              <svg viewBox="0 0 32 32" width="28" height="28">
-                <path d="M16 3l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="currentColor" />
-                <circle
-                  cx="16"
-                  cy="16"
-                  r="11"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.8"
-                  stroke-dasharray="4 3"
-                />
-              </svg>
-            </span>
-            <span class="btn-name">螺旋崩</span>
-            <span class="hotkey-tag">4</span>
-            <span class="cd-text hidden"></span>
-          </button>
-
-          <button
-            id="btn-dodge"
-            class="action-btn dodge-btn"
-            type="button"
-            title="疾風閃避 (Space)"
-          >
-            <span class="cd-sweep"></span>
-            <span class="btn-icon">
-              <svg viewBox="0 0 32 32" width="24" height="24">
-                <path d="M6 19l8-11 3 5h9l-9 11-2-5z" fill="currentColor" />
-              </svg>
-            </span>
-            <span class="btn-name">閃避</span>
-            <span id="dodge-charge-tag" class="hotkey-tag">SP</span>
-            <span class="cd-text hidden"></span>
-          </button>
-
-          <button
-            id="btn-attack"
-            class="action-btn attack-btn"
-            type="button"
-            title="普攻連擊 (J / 左鍵)"
-          >
-            <span class="btn-icon">
-              <svg viewBox="0 0 32 32" width="32" height="32">
-                <path
-                  d="M25 5L14 16l2 2L27 7l-2-2zm-9.5 12.5l-3-3-3.2 1.2 1.8 1.8-5.1 5.1 2.4 2.4 5.1-5.1 1.8 1.8 1.2-3.2z"
-                  fill="currentColor"
-                />
-              </svg>
-            </span>
-            <span class="btn-name">普攻</span>
-            <span class="hotkey-tag">J</span>
-          </button>
-        </section>
-
-        <!-- 角色養成與裝備強化抽屜 -->
-        <dialog id="upgrade-drawer" class="pastel-modal" aria-labelledby="upgrade-title">
-          <div class="modal-header">
-            <h2 id="upgrade-title">角色養成與星石鍛造</h2>
-            <button id="btn-close-upgrade" class="close-btn" type="button" aria-label="關閉">✕</button>
+        <!-- Left Floating Virtual Joystick -->
+        <div id="joystick-zone" aria-label="虛擬搖桿區">
+          <div id="joystick-hint" class="joystick-hint">
+            <span class="joystick-ring-preview"></span>
+            <span class="joystick-label">滑動移動</span>
           </div>
-          <div class="modal-body">
-            <div class="stat-summary-row">
-              <span>剩餘配點：<strong id="stat-points-left">0</strong></span>
-              <label class="toggle-chip">
-                <input id="chk-auto-allocate" type="checkbox" />
-                <span>升級自動配點</span>
-              </label>
-            </div>
-
-            <div class="stat-list">
-              <div class="stat-row">
-                <div>
-                  <strong>STR 力量</strong>
-                  <small>提升普攻與物理爆發傷害</small>
-                </div>
-                <div class="stat-ctrl">
-                  <span id="val-str" class="stat-val">10</span>
-                  <button id="btn-add-str" class="plus-btn" type="button">+</button>
-                </div>
-              </div>
-              <div class="stat-row">
-                <div>
-                  <strong>INT 靈力</strong>
-                  <small>提升四大技能倍率與螺旋波</small>
-                </div>
-                <div class="stat-ctrl">
-                  <span id="val-int" class="stat-val">10</span>
-                  <button id="btn-add-int" class="plus-btn" type="button">+</button>
-                </div>
-              </div>
-              <div class="stat-row">
-                <div>
-                  <strong>AGI 敏捷</strong>
-                  <small>提升暴擊率、攻速與冷卻縮減</small>
-                </div>
-                <div class="stat-ctrl">
-                  <span id="val-agi" class="stat-val">10</span>
-                  <button id="btn-add-agi" class="plus-btn" type="button">+</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="weapon-upgrade-box">
-              <div class="weapon-info">
-                <strong id="weapon-title">蒼嵐結晶刃 +0</strong>
-                <small id="weapon-bonus">全攻擊倍率：+0% · 消耗金幣與強化星石</small>
-              </div>
-              <button id="btn-enhance-weapon" class="primary-action-btn" type="button">
-                強化武器 (<span id="enhance-cost">20金 + 1星石</span>)
-              </button>
-            </div>
-
-            <div class="weapon-upgrade-box amulet-box">
-              <div class="weapon-info">
-                <strong id="amulet-title">星辰守護符 +0</strong>
-                <small id="amulet-bonus">減傷：0% · 最大生命 +0</small>
-              </div>
-              <button id="btn-enhance-amulet" class="primary-action-btn amulet-btn" type="button">
-                強化護符 (<span id="amulet-cost">18金 + 1星石</span>)
-              </button>
-            </div>
+          <div id="joystick-base" class="joystick-base">
+            <div id="joystick-knob" class="joystick-knob"></div>
           </div>
-        </dialog>
+        </div>
 
-        <!-- 視覺化可拖曳縮放科技樹面板 -->
-        <dialog id="tech-tree-modal" class="pastel-modal tech-modal" aria-labelledby="tech-title">
-          <div class="modal-header">
-            <div class="tech-header-title">
-              <h2 id="tech-title">星核科技樹</h2>
-              <span class="tech-pts-pill">可用星核：<strong id="tech-points-display">1</strong> ★</span>
-            </div>
-            <div class="tech-header-actions">
-              <button id="btn-reset-tech" class="reset-chip-btn" type="button">重置</button>
-              <button id="btn-close-tech" class="close-btn" type="button" aria-label="關閉">✕</button>
-            </div>
-          </div>
-
-          <div id="tech-stage" aria-label="可拖曳縮放科技樹畫布">
-            <div id="tech-canvas">
-              <svg id="tech-lines-svg" viewBox="0 0 880 620" width="880" height="620"></svg>
-              <div class="tech-root-core" style="left: 440px; top: 310px">
-                <span>蒼嵐</span>
-                <small>星核</small>
-              </div>
-            </div>
-            <div class="tech-zoom-bar">
-              <button id="btn-tech-zoom-in" type="button" title="放大">＋</button>
-              <button id="btn-tech-zoom-out" type="button" title="縮小">－</button>
-              <button id="btn-tech-recenter" type="button" title="置中">置中</button>
-            </div>
-            <div class="tech-drag-hint">拖曳平移 · 滾輪／按鈕縮放</div>
-          </div>
-
-          <div id="tech-inspector">
-            <div class="tech-insp-meta">
-              <span id="tech-insp-branch" class="insp-branch">疾風連擊線</span>
-              <strong id="tech-insp-name">疾風迅刃 (1 星核)</strong>
-            </div>
-            <p id="tech-insp-desc" class="tech-insp-desc">
-              普攻攻速大幅提升 +35%，弧形光刃揮砍範圍擴大 +25%。
-            </p>
-            <button id="btn-unlock-tech" class="primary-action-btn" type="button">
-              解鎖 (1 星核)
+        <!-- Right Ergonomic Combat Buttons -->
+        <div id="action-cluster" aria-label="戰鬥技能按鍵區">
+          <div class="skill-row">
+            <button id="btn-skill-1" type="button" class="action-btn skill-btn" data-skill="1">
+              <span class="key-cap">1</span>
+              <span class="skill-icon">💨</span>
+              <span class="btn-label">蒼嵐閃</span>
+              <span class="cd-mask"></span>
+              <span class="cd-text"></span>
+            </button>
+            <button id="btn-skill-2" type="button" class="action-btn skill-btn" data-skill="2">
+              <span class="key-cap">2</span>
+              <span class="skill-icon">🌀</span>
+              <span class="btn-label">螺旋破</span>
+              <span class="cd-mask"></span>
+              <span class="cd-text"></span>
+            </button>
+            <button id="btn-skill-3" type="button" class="action-btn skill-btn" data-skill="3">
+              <span class="key-cap">3</span>
+              <span class="skill-icon">✨</span>
+              <span class="btn-label">鏡華影</span>
+              <span class="cd-mask"></span>
+              <span class="cd-text"></span>
+            </button>
+            <button id="btn-skill-4" type="button" class="action-btn skill-btn ult-btn" data-skill="4">
+              <span class="key-cap">4</span>
+              <span class="skill-icon">☄️</span>
+              <span class="btn-label">星河崩</span>
+              <span class="cd-mask"></span>
+              <span class="cd-text"></span>
             </button>
           </div>
-        </dialog>
-
-        <!-- 設定與控制說明 -->
-        <dialog id="settings-modal" class="pastel-modal" aria-labelledby="settings-title">
-          <div class="modal-header">
-            <h2 id="settings-title">設定與操作說明</h2>
-            <button id="btn-close-settings" class="close-btn" type="button" aria-label="關閉">✕</button>
+          <div class="primary-row">
+            <button id="btn-dodge" type="button" class="action-btn dodge-btn">
+              <span class="key-cap">SP</span>
+              <span class="btn-sub-icon">⚡</span>
+              <span class="btn-label">閃避</span>
+              <span class="cd-mask"></span>
+              <span class="cd-text"></span>
+            </button>
+            <button id="btn-attack" type="button" class="action-btn attack-btn">
+              <span class="key-cap">J</span>
+              <span class="attack-icon">⚔️</span>
+              <span class="btn-label">普攻</span>
+            </button>
           </div>
-          <div class="modal-body">
-            <div class="setting-row">
-              <span>攻擊方向畫面震動</span>
-              <label class="toggle-chip">
-                <input id="chk-screen-shake" type="checkbox" checked />
-                <span>開啟</span>
-              </label>
-            </div>
-            <div class="setting-row">
-              <span>顯示 FPS 與物件池統計</span>
-              <label class="toggle-chip">
-                <input id="chk-show-perf" type="checkbox" />
-                <span>顯示</span>
-              </label>
-            </div>
-            <div class="setting-row">
-              <span>BGM 音量</span>
-              <input id="slider-bgm-vol" type="range" min="0" max="1" step="0.05" value="0.45" />
-            </div>
-            <div class="setting-row">
-              <span>SFX 打擊音效</span>
-              <input id="slider-sfx-vol" type="range" min="0" max="1" step="0.05" value="0.8" />
-            </div>
-
-            <div class="controls-guide">
-              <h3>雙端操作與 v2.0 探索指引</h3>
-              <ul>
-                <li><strong>電腦：</strong><code>WASD</code> 移動 · <code>Space</code> 閃避 · <code>J / 左鍵</code> 普攻 · <code>1~4</code> 施放技能</li>
-                <li><strong>手機：</strong>左半螢幕滑動召喚動態搖桿 · 右下角大按鈕連擊與放招</li>
-                <li><strong>刷寶變強：</strong>接取左側懸賞任務、開啟黃金寶箱與神殿祝福，升級拿星核解鎖科技樹流派！</li>
-              </ul>
-            </div>
-          </div>
-        </dialog>
+        </div>
       </div>
-    </main>
+    </div>
 
-    <script type="module" src="/src/main.ts"></script>
+    <script type="module" src="./src/main.ts"></script>
   </body>
 </html>
