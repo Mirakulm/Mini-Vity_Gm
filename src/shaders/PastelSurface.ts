@@ -116,8 +116,9 @@ export function createTerrainMaterial(
 
 export function createSculptMaterial(
   env: PastelEnvUniforms,
-  options: { doubleSide?: boolean; cutaway?: boolean } = {},
+  options: { doubleSide?: boolean; cutaway?: boolean; instanced?: boolean } = {},
 ): THREE.ShaderMaterial {
+  const isInstanced = Boolean(options.instanced);
   return new THREE.ShaderMaterial({
     uniforms: {
       ...env,
@@ -133,7 +134,8 @@ export function createSculptMaterial(
       varying float vKind;
 
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
+        ${isInstanced ? 'mat4 worldMat = modelMatrix * instanceMatrix;' : 'mat4 worldMat = modelMatrix;'}
+        vec4 wp = worldMat * vec4(position, 1.0);
         vKind = kind;
         vCol = color;
 
@@ -145,7 +147,7 @@ export function createSculptMaterial(
         }
 
         vPos = wp.xyz;
-        vNormal = normalize(mat3(modelMatrix) * normal);
+        vNormal = normalize(mat3(worldMat) * normal);
         vShadow = (uShadowMatrix * wp).xyz * 0.5 + 0.5;
         gl_Position = projectionMatrix * viewMatrix * wp;
       }

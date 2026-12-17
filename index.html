@@ -20,20 +20,20 @@
       <canvas id="game-canvas"></canvas>
       <canvas id="combat-overlay"></canvas>
 
-      <!-- Live 3D World Title Overlay (zero background dim, zero scene switch) -->
+      <!-- Live 3D World Title Overlay -->
       <section id="title-overlay" aria-label="遊戲標題畫面">
         <div class="title-card">
-          <div class="title-eyebrow">PURE 3D · SOUTHWIND HIGHLANDS</div>
+          <div class="title-eyebrow">PURE 3D · FOUR ELEMENTAL REALMS</div>
           <h1 class="title-logo">蒼嵐物語</h1>
           <div class="title-en">PASTEL STORMBLADE</div>
-          <p class="title-sub">明亮粉彩 3D 原野 × 零延遲青藍螺旋連擊</p>
+          <p class="title-sub">四境 3D 奇幻原野 × 視覺化星核科技樹 × 零延遲螺旋連擊</p>
           <button id="btn-start-game" type="button" class="btn-start">
             <span class="btn-start-glow"></span>
             <span>開始冒險</span>
           </button>
           <div class="title-hints">
-            <span class="hint-desktop">WASD 移動 · J / 左鍵 普攻 · Space 閃避 · 1~4 屬性技 · Q 切屬性</span>
-            <span class="hint-mobile">點擊開始後，左下虛擬搖桿移動 · 右下放招割草</span>
+            <span class="hint-desktop">WASD 移動 · J/左鍵 普攻 · Space 閃避 · 1~4 技能 · T 科技樹 · Q 切屬性</span>
+            <span class="hint-mobile">點擊開始後，左下搖桿移動 · 右下放招 · 右上科技樹與小地圖傳送</span>
           </div>
         </div>
       </section>
@@ -52,7 +52,7 @@
                     風
                   </button>
                   <span class="hero-stat-tag">ATK <strong id="hero-atk">46</strong></span>
-                  <span class="hero-stat-tag">擊倒 <strong id="hero-kills">0</strong></span>
+                  <span class="hero-stat-tag core-tag">★<strong id="hero-cores">2</strong></span>
                 </div>
                 <div class="bar-track hp-track">
                   <div id="hp-fill" class="bar-fill hp-fill"></div>
@@ -63,10 +63,13 @@
                 </div>
               </div>
             </div>
-            <div id="perf-badge" class="perf-badge">60 FPS · 0 DC · DPR 1.50</div>
+            <div class="hero-footer-row">
+              <span id="perf-badge" class="perf-badge">60 FPS · 0 DC · DPR 1.00</span>
+              <span class="gold-badge">🪙<strong id="hero-gold">0</strong> · 擊倒 <strong id="hero-kills">0</strong></span>
+            </div>
           </div>
 
-          <!-- Boss HP bar (visible when Thunder Sheep King is nearby) -->
+          <!-- Boss HP bar -->
           <div id="boss-bar" class="pastel-panel is-hidden">
             <div class="boss-header">
               <span id="boss-name" class="boss-name">[雷] 雷雲羊王 · 奧拉</span>
@@ -74,18 +77,48 @@
             </div>
             <div class="bar-track boss-track">
               <div id="boss-hp-fill" class="bar-fill boss-fill"></div>
-              <span id="boss-hp-text" class="bar-text">4200 / 4200</span>
+              <span id="boss-hp-text" class="bar-text">5400 / 5400</span>
             </div>
           </div>
 
-          <!-- Quick toggles -->
+          <!-- Quick toggles (Tech Tree, AUTO, Mood, Quality, Audio, Reset Save) -->
           <div id="top-controls" class="pastel-panel">
+            <button id="btn-tech-tree" type="button" class="ctrl-btn ctrl-tech" title="快捷鍵 T">
+              🌿科技 <span id="tech-btn-badge" class="tech-badge">★2</span>
+            </button>
             <button id="btn-auto" type="button" class="ctrl-btn">AUTO 關</button>
             <button id="btn-mood" type="button" class="ctrl-btn">晴晝</button>
             <button id="btn-quality" type="button" class="ctrl-btn">畫質:高</button>
             <button id="btn-mute" type="button" class="ctrl-btn ctrl-icon" title="音效開關">音效</button>
+            <button id="btn-reset-save" type="button" class="ctrl-btn ctrl-reset" title="重置進度存檔">重置</button>
           </div>
         </header>
+
+        <!-- Left Compact Bounty Quest Tracker -->
+        <aside id="quest-tracker" class="pastel-panel" aria-label="懸賞任務追蹤">
+          <div class="quest-top-row">
+            <span class="quest-eyebrow">📜 懸賞推進</span>
+            <span id="shrine-buff-tag" class="shrine-buff-tag is-hidden">⚡狂熱 20s</span>
+            <span id="quest-reward-tag" class="quest-reward-tag">+2★</span>
+          </div>
+          <div id="quest-title" class="quest-title">南風試煉：擊退 6 隻原野魔物</div>
+          <div class="quest-bottom-row">
+            <div class="quest-bar-track">
+              <div id="quest-progress-fill" class="quest-bar-fill"></div>
+              <span id="quest-progress-text" class="quest-bar-text">0 / 6</span>
+            </div>
+            <button id="btn-claim-quest" type="button" class="btn-claim-quest is-hidden">領取 ★</button>
+          </div>
+        </aside>
+
+        <!-- Top-Right Live Minimap & Quick Teleport Trigger -->
+        <button id="minimap-card" type="button" class="pastel-panel minimap-card" title="點擊展開四境快速傳送">
+          <div class="minimap-header">
+            <span id="minimap-zone-name" class="minimap-zone">南風高地</span>
+            <span class="minimap-tp-hint">傳送 ▾</span>
+          </div>
+          <canvas id="minimap-canvas"></canvas>
+        </button>
 
         <!-- Dynamic Combo Counter -->
         <div id="combo-badge" class="combo-badge is-hidden">
@@ -144,6 +177,7 @@
           <div class="primary-row">
             <button id="btn-dodge" type="button" class="action-btn dodge-btn">
               <span class="key-cap">SP</span>
+              <span id="dodge-charge-badge" class="charge-badge is-hidden">×2</span>
               <span class="btn-sub-icon">⚡</span>
               <span class="btn-label">閃避</span>
               <span class="cd-mask"></span>
@@ -157,6 +191,51 @@
           </div>
         </div>
       </div>
+
+      <!-- Visualized Pastel Fantasy SVG Tech Tree Modal (Shortcut: T) -->
+      <section id="tech-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="星核科技樹面板">
+        <div class="modal-window tech-window">
+          <header class="modal-header">
+            <div class="modal-title-group">
+              <span class="modal-title">🌿 星核科技樹</span>
+              <span class="core-balance-pill">可用星核 ★ <strong id="tech-cores-count">2</strong></span>
+            </div>
+            <div class="modal-actions">
+              <button id="btn-respec-tech" type="button" class="modal-sub-btn">重置天賦</button>
+              <button id="btn-close-tech" type="button" class="modal-close-btn">✕ 關閉</button>
+            </div>
+          </header>
+
+          <div id="tech-branch-tabs" class="tech-branch-tabs"></div>
+
+          <div id="tech-scroll-area" class="tech-scroll-area">
+            <div id="tech-graph-stage" class="tech-graph-stage">
+              <svg id="tech-svg" class="tech-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+            </div>
+          </div>
+
+          <footer class="tech-detail-footer">
+            <div class="tech-detail-copy">
+              <div id="tech-detail-title" class="tech-detail-title">⚔️ 疾風迅刃（1★）</div>
+              <div id="tech-detail-desc" class="tech-detail-desc">點擊任一亮起節點即可點亮並改變 3D 招式形態。</div>
+            </div>
+            <button id="btn-unlock-node" type="button" class="btn-unlock-node">點亮 (1★)</button>
+          </footer>
+        </div>
+      </section>
+
+      <!-- Four Elemental Realms Quick Teleport Modal -->
+      <section id="teleport-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="四境快速傳送選單">
+        <div class="modal-window tp-window">
+          <header class="modal-header">
+            <div class="modal-title-group">
+              <span class="modal-title">🌀 四境星盤傳送</span>
+            </div>
+            <button id="btn-close-teleport" type="button" class="modal-close-btn">✕ 關閉</button>
+          </header>
+          <div id="teleport-zone-list" class="tp-zone-list"></div>
+        </div>
+      </section>
     </div>
 
     <script type="module" src="./src/main.ts"></script>

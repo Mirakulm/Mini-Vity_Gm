@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { ZoneId } from '../types';
+import { ZONE_CONFIGS } from '../world/ZoneConfigs';
 
 export interface PastelEnvUniforms {
   uTime: { value: number };
@@ -28,72 +30,25 @@ export interface PastelEnvUniforms {
   [uniform: string]: { value: unknown };
 }
 
-interface MoodPalette {
-  zenith: THREE.Color;
-  middle: THREE.Color;
-  horizon: THREE.Color;
-  cloudLit: THREE.Color;
-  cloudShade: THREE.Color;
-  sunColor: THREE.Color;
-  keyColor: THREE.Color;
-  fogColor: THREE.Color;
-  bounceCool: THREE.Color;
-  bounceWarm: THREE.Color;
-  sunDir: THREE.Vector3;
-  keyDir: THREE.Vector3;
-  fogDist: number;
-}
-
-const MORNING_PALETTE: MoodPalette = {
-  zenith: new THREE.Color(0x3a99f2),
-  middle: new THREE.Color(0x8cd5ff),
-  horizon: new THREE.Color(0xfff0db),
-  cloudLit: new THREE.Color(0xffffff),
-  cloudShade: new THREE.Color(0xb2cef5),
-  sunColor: new THREE.Color(0xfff4d2),
-  keyColor: new THREE.Color(0xffeec9),
-  fogColor: new THREE.Color(0xd5efff),
-  bounceCool: new THREE.Color(0x78a2de),
-  bounceWarm: new THREE.Color(0xa6e4c4),
-  sunDir: new THREE.Vector3(0.42, 0.42, -0.80).normalize(),
-  keyDir: new THREE.Vector3(0.55, 0.74, 0.38).normalize(),
-  fogDist: 158,
-};
-
-const DUSK_PALETTE: MoodPalette = {
-  zenith: new THREE.Color(0x3d3b7e),
-  middle: new THREE.Color(0xc96fa0),
-  horizon: new THREE.Color(0xffbe89),
-  cloudLit: new THREE.Color(0xffe0c4),
-  cloudShade: new THREE.Color(0x906eb0),
-  sunColor: new THREE.Color(0xffc87d),
-  keyColor: new THREE.Color(0xffba82),
-  fogColor: new THREE.Color(0xf0a89b),
-  bounceCool: new THREE.Color(0x8470b8),
-  bounceWarm: new THREE.Color(0xdea08e),
-  sunDir: new THREE.Vector3(0.48, 0.24, -0.84).normalize(),
-  keyDir: new THREE.Vector3(0.58, 0.66, 0.48).normalize(),
-  fogDist: 138,
-};
-
 export function createPastelEnvUniforms(noiseTex: THREE.DataTexture): PastelEnvUniforms {
+  const base = ZONE_CONFIGS.southwind.primaryPalette;
   return {
     uTime: { value: 0 },
     uMood: { value: 0 },
     uNoiseTex: { value: noiseTex },
-    uSunDir: { value: MORNING_PALETTE.sunDir.clone() },
-    uKeyDir: { value: MORNING_PALETTE.keyDir.clone() },
-    uSkyZenith: { value: MORNING_PALETTE.zenith.clone() },
-    uSkyMiddle: { value: MORNING_PALETTE.middle.clone() },
-    uSkyHorizon: { value: MORNING_PALETTE.horizon.clone() },
-    uCloudLit: { value: MORNING_PALETTE.cloudLit.clone() },
-    uCloudShade: { value: MORNING_PALETTE.cloudShade.clone() },
-    uSunColor: { value: MORNING_PALETTE.sunColor.clone() },
-    uKeyColor: { value: MORNING_PALETTE.keyColor.clone() },
-    uFogColor: { value: MORNING_PALETTE.fogColor.clone() },
-    uBounceCool: { value: MORNING_PALETTE.bounceCool.clone() },
-    uBounceWarm: { value: MORNING_PALETTE.bounceWarm.clone() },
-    uFogDist: { value: MORNING_PALETTE.fogDist },
+    uSunDir: { value: base.sunDir.clone() },
+    uKeyDir: { value: base.keyDir.clone() },
+    uSkyZenith: { value: base.zenith.clone() },
+    uSkyMiddle: { value: base.middle.clone() },
+    uSkyHorizon: { value: base.horizon.clone() },
+    uCloudLit: { value: base.cloudLit.clone() },
+    uCloudShade: { value: base.cloudShade.clone() },
+    uSunColor: { value: base.sunColor.clone() },
+    uKeyColor: { value: base.keyColor.clone() },
+    uFogColor: { value: base.fogColor.clone() },
+    uBounceCool: { value: base.bounceCool.clone() },
+    uBounceWarm: { value: base.bounceWarm.clone() },
+    uFogDist: { value: base.fogDist },
     uShadowTex: { value: null },
     uShadowMatrix: { value: new THREE.Matrix4() },
     uShadowEnabled: { value: 0 },
@@ -105,23 +60,31 @@ export function createPastelEnvUniforms(noiseTex: THREE.DataTexture): PastelEnvU
   };
 }
 
-export function updateAtmosphere(env: PastelEnvUniforms, elapsed: number, mood: number): void {
+export function updateAtmosphere(
+  env: PastelEnvUniforms,
+  elapsed: number,
+  mood: number,
+  zoneId: ZoneId = 'southwind',
+): void {
+  const cfg = ZONE_CONFIGS[zoneId];
+  const pA = cfg.primaryPalette;
+  const pB = cfg.altPalette;
   const m = Math.max(0, Math.min(1, mood));
   env.uTime.value = elapsed;
   env.uMood.value = m;
-  env.uSkyZenith.value.lerpColors(MORNING_PALETTE.zenith, DUSK_PALETTE.zenith, m);
-  env.uSkyMiddle.value.lerpColors(MORNING_PALETTE.middle, DUSK_PALETTE.middle, m);
-  env.uSkyHorizon.value.lerpColors(MORNING_PALETTE.horizon, DUSK_PALETTE.horizon, m);
-  env.uCloudLit.value.lerpColors(MORNING_PALETTE.cloudLit, DUSK_PALETTE.cloudLit, m);
-  env.uCloudShade.value.lerpColors(MORNING_PALETTE.cloudShade, DUSK_PALETTE.cloudShade, m);
-  env.uSunColor.value.lerpColors(MORNING_PALETTE.sunColor, DUSK_PALETTE.sunColor, m);
-  env.uKeyColor.value.lerpColors(MORNING_PALETTE.keyColor, DUSK_PALETTE.keyColor, m);
-  env.uFogColor.value.lerpColors(MORNING_PALETTE.fogColor, DUSK_PALETTE.fogColor, m);
-  env.uBounceCool.value.lerpColors(MORNING_PALETTE.bounceCool, DUSK_PALETTE.bounceCool, m);
-  env.uBounceWarm.value.lerpColors(MORNING_PALETTE.bounceWarm, DUSK_PALETTE.bounceWarm, m);
-  env.uSunDir.value.lerpVectors(MORNING_PALETTE.sunDir, DUSK_PALETTE.sunDir, m).normalize();
-  env.uKeyDir.value.lerpVectors(MORNING_PALETTE.keyDir, DUSK_PALETTE.keyDir, m).normalize();
-  env.uFogDist.value = MORNING_PALETTE.fogDist + (DUSK_PALETTE.fogDist - MORNING_PALETTE.fogDist) * m;
+  env.uSkyZenith.value.lerpColors(pA.zenith, pB.zenith, m);
+  env.uSkyMiddle.value.lerpColors(pA.middle, pB.middle, m);
+  env.uSkyHorizon.value.lerpColors(pA.horizon, pB.horizon, m);
+  env.uCloudLit.value.lerpColors(pA.cloudLit, pB.cloudLit, m);
+  env.uCloudShade.value.lerpColors(pA.cloudShade, pB.cloudShade, m);
+  env.uSunColor.value.lerpColors(pA.sunColor, pB.sunColor, m);
+  env.uKeyColor.value.lerpColors(pA.keyColor, pB.keyColor, m);
+  env.uFogColor.value.lerpColors(pA.fogColor, pB.fogColor, m);
+  env.uBounceCool.value.lerpColors(pA.bounceCool, pB.bounceCool, m);
+  env.uBounceWarm.value.lerpColors(pA.bounceWarm, pB.bounceWarm, m);
+  env.uSunDir.value.lerpVectors(pA.sunDir, pB.sunDir, m).normalize();
+  env.uKeyDir.value.lerpVectors(pA.keyDir, pB.keyDir, m).normalize();
+  env.uFogDist.value = pA.fogDist + (pB.fogDist - pA.fogDist) * m;
 }
 
 export const PASTEL_COMMON_GLSL = /* glsl */ `
@@ -210,9 +173,10 @@ void main() {
   col = mix(col, uSkyZenith, smoothstep(0.14, 0.74, h));
   col += uSunColor * (0.18 * sunGlow + 0.06 * exp(-abs(h - 0.03) * 10.0));
 
-  if (h > 0.02 && uMood > 0.35) {
-    float twilightFactor = smoothstep(0.35, 0.95, uMood);
-    col += renderStars(ray, 42.0) * smoothstep(0.06, 0.38, h) * twilightFactor * 0.68;
+  float zenithLuma = dot(uSkyZenith, vec3(0.299, 0.587, 0.114));
+  float starFactor = max(smoothstep(0.35, 0.95, uMood), smoothstep(0.32, 0.10, zenithLuma));
+  if (h > 0.02 && starFactor > 0.01) {
+    col += renderStars(ray, 42.0) * smoothstep(0.06, 0.38, h) * starFactor * 0.72;
   }
 
   // Soft painterly RO cumulus & cirrus cloud sea

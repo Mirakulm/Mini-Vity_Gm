@@ -1,0 +1,409 @@
+{
+  "version": 1,
+  "pivot": "bottom-center",
+  "totalMobs": 28,
+  "zoneRosters": {
+    "southwind": [
+      1062,
+      1004,
+      1010,
+      1060,
+      1096,
+      1059,
+      3810
+    ],
+    "emerald_lake": [
+      1120,
+      1065,
+      1312,
+      1630,
+      20774,
+      1252,
+      2529
+    ],
+    "flame_canyon": [
+      1101,
+      1385,
+      1366,
+      1283,
+      1098,
+      1039,
+      1719
+    ],
+    "thunder_altar": [
+      1509,
+      1191,
+      1131,
+      20844,
+      1219,
+      1751,
+      1373
+    ]
+  },
+  "mobs": {
+    "1062": {
+      "mobId": 1062,
+      "frames": 4,
+      "frameWidth": 45,
+      "frameHeight": 48,
+      "sheetWidth": 180,
+      "sheetHeight": 48,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1062_sheet.png",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "1004": {
+      "mobId": 1004,
+      "frames": 10,
+      "frameWidth": 39,
+      "frameHeight": 53,
+      "sheetWidth": 390,
+      "sheetHeight": 53,
+      "fps": 15.0,
+      "sheetUrl": "./assets/mobs/1004_sheet.png",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "1010": {
+      "mobId": 1010,
+      "frames": 5,
+      "frameWidth": 66,
+      "frameHeight": 71,
+      "sheetWidth": 330,
+      "sheetHeight": 71,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1010_sheet.png",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "1060": {
+      "mobId": 1060,
+      "frames": 21,
+      "frameWidth": 82,
+      "frameHeight": 115,
+      "sheetWidth": 1722,
+      "sheetHeight": 115,
+      "fps": 15.0,
+      "sheetUrl": "./assets/mobs/1060_sheet.png",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "1096": {
+      "mobId": 1096,
+      "frames": 27,
+      "frameWidth": 70,
+      "frameHeight": 49,
+      "sheetWidth": 1890,
+      "sheetHeight": 49,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1096_sheet.png",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "1059": {
+      "mobId": 1059,
+      "frames": 12,
+      "frameWidth": 43,
+      "frameHeight": 69,
+      "sheetWidth": 516,
+      "sheetHeight": 69,
+      "fps": 15.0,
+      "sheetUrl": "./assets/mobs/1059_sheet.png",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "3810": {
+      "mobId": 3810,
+      "frames": 8,
+      "frameWidth": 206,
+      "frameHeight": 206,
+      "sheetWidth": 1648,
+      "sheetHeight": 206,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/3810_sheet.png",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "1120": {
+      "mobId": 1120,
+      "frames": 5,
+      "frameWidth": 44,
+      "frameHeight": 50,
+      "sheetWidth": 220,
+      "sheetHeight": 50,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1120_sheet.png",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "1065": {
+      "mobId": 1065,
+      "frames": 7,
+      "frameWidth": 93,
+      "frameHeight": 232,
+      "sheetWidth": 651,
+      "sheetHeight": 232,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1065_sheet.png",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "1312": {
+      "mobId": 1312,
+      "frames": 4,
+      "frameWidth": 80,
+      "frameHeight": 105,
+      "sheetWidth": 320,
+      "sheetHeight": 105,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1312_sheet.png",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "1630": {
+      "mobId": 1630,
+      "frames": 12,
+      "frameWidth": 67,
+      "frameHeight": 98,
+      "sheetWidth": 804,
+      "sheetHeight": 98,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1630_sheet.png",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "20774": {
+      "mobId": 20774,
+      "frames": 6,
+      "frameWidth": 82,
+      "frameHeight": 127,
+      "sheetWidth": 492,
+      "sheetHeight": 127,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/20774_sheet.png",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "1252": {
+      "mobId": 1252,
+      "frames": 4,
+      "frameWidth": 125,
+      "frameHeight": 105,
+      "sheetWidth": 500,
+      "sheetHeight": 105,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1252_sheet.png",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "2529": {
+      "mobId": 2529,
+      "frames": 8,
+      "frameWidth": 250,
+      "frameHeight": 222,
+      "sheetWidth": 2000,
+      "sheetHeight": 222,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2529_sheet.png",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "1101": {
+      "mobId": 1101,
+      "frames": 4,
+      "frameWidth": 42,
+      "frameHeight": 60,
+      "sheetWidth": 168,
+      "sheetHeight": 60,
+      "fps": 11.11,
+      "sheetUrl": "./assets/mobs/1101_sheet.png",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1385": {
+      "mobId": 1385,
+      "frames": 5,
+      "frameWidth": 51,
+      "frameHeight": 87,
+      "sheetWidth": 255,
+      "sheetHeight": 87,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1385_sheet.png",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1366": {
+      "mobId": 1366,
+      "frames": 6,
+      "frameWidth": 80,
+      "frameHeight": 108,
+      "sheetWidth": 480,
+      "sheetHeight": 108,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1366_sheet.png",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1283": {
+      "mobId": 1283,
+      "frames": 6,
+      "frameWidth": 136,
+      "frameHeight": 148,
+      "sheetWidth": 816,
+      "sheetHeight": 148,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1283_sheet.png",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1098": {
+      "mobId": 1098,
+      "frames": 7,
+      "frameWidth": 120,
+      "frameHeight": 169,
+      "sheetWidth": 840,
+      "sheetHeight": 169,
+      "fps": 15.0,
+      "sheetUrl": "./assets/mobs/1098_sheet.png",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1039": {
+      "mobId": 1039,
+      "frames": 8,
+      "frameWidth": 101,
+      "frameHeight": 121,
+      "sheetWidth": 808,
+      "sheetHeight": 121,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1039_sheet.png",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1719": {
+      "mobId": 1719,
+      "frames": 6,
+      "frameWidth": 190,
+      "frameHeight": 155,
+      "sheetWidth": 1140,
+      "sheetHeight": 155,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1719_sheet.png",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1509": {
+      "mobId": 1509,
+      "frames": 14,
+      "frameWidth": 52,
+      "frameHeight": 65,
+      "sheetWidth": 728,
+      "sheetHeight": 65,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1509_sheet.png",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "1191": {
+      "mobId": 1191,
+      "frames": 2,
+      "frameWidth": 39,
+      "frameHeight": 39,
+      "sheetWidth": 78,
+      "sheetHeight": 39,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1191_sheet.png",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "1131": {
+      "mobId": 1131,
+      "frames": 5,
+      "frameWidth": 124,
+      "frameHeight": 178,
+      "sheetWidth": 620,
+      "sheetHeight": 178,
+      "fps": 8.33,
+      "sheetUrl": "./assets/mobs/1131_sheet.png",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "20844": {
+      "mobId": 20844,
+      "frames": 7,
+      "frameWidth": 88,
+      "frameHeight": 131,
+      "sheetWidth": 616,
+      "sheetHeight": 131,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20844_sheet.png",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "1219": {
+      "mobId": 1219,
+      "frames": 10,
+      "frameWidth": 183,
+      "frameHeight": 279,
+      "sheetWidth": 1830,
+      "sheetHeight": 279,
+      "fps": 8.2,
+      "sheetUrl": "./assets/mobs/1219_sheet.png",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "1751": {
+      "mobId": 1751,
+      "frames": 6,
+      "frameWidth": 173,
+      "frameHeight": 146,
+      "sheetWidth": 1038,
+      "sheetHeight": 146,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1751_sheet.png",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "1373": {
+      "mobId": 1373,
+      "frames": 12,
+      "frameWidth": 218,
+      "frameHeight": 257,
+      "sheetWidth": 2616,
+      "sheetHeight": 257,
+      "fps": 7.69,
+      "sheetUrl": "./assets/mobs/1373_sheet.png",
+      "zones": [
+        "thunder_altar"
+      ]
+    }
+  }
+}

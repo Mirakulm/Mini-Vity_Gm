@@ -1,3 +1,5 @@
+import type { ZoneId } from '../types';
+
 export const WORLD_HALF = 46;
 export const WATER_Y = -0.36;
 
@@ -20,6 +22,20 @@ export const ALTAR_X = -1.5;
 export const ALTAR_Z = -27.5;
 export const ALTAR_BASE_Y = 5.25;
 
+// Emerald Lake timber-stone boardwalk piers extending out over West & East shallow lagoons
+export const WEST_PIER = { xMin: -13.6, xMax: -3.0, zCenter: -3.5, halfW: 1.75, deckY: 2.08 };
+export const EAST_PIER = { xMin: 6.8, xMax: 14.2, zCenter: 1.5, halfW: 1.75, deckY: 2.08 };
+
+let activeTerrainZone: ZoneId = 'southwind';
+
+export function getActiveTerrainZone(): ZoneId {
+  return activeTerrainZone;
+}
+
+export function setActiveTerrainZone(zoneId: ZoneId): void {
+  activeTerrainZone = zoneId;
+}
+
 export function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
@@ -38,7 +54,8 @@ export function riverCenterZ(x: number): number {
 }
 
 export function riverHalfWidth(x: number): number {
-  return 4.9 + 0.75 * Math.sin(x * 0.11 + 0.7);
+  const base = activeTerrainZone === 'emerald_lake' ? 6.4 : 4.9;
+  return base + 0.75 * Math.sin(x * 0.11 + 0.7);
 }
 
 export function roadCenterX(z: number): number {
@@ -63,8 +80,42 @@ export function roadDistance(x: number, z: number): number {
   return dx;
 }
 
+/** Signed distance to any water/lava basin (< 0 means inside water/lava basin) */
 export function getRiverSignedDist(x: number, z: number): number {
-  return Math.abs(z - riverCenterZ(x)) - riverHalfWidth(x);
+  let d = Math.abs(z - riverCenterZ(x)) - riverHalfWidth(x);
+
+  if (activeTerrainZone === 'emerald_lake') {
+    // Two expansive crystal-clear shallow lagoons flanking Blossom Plaza!
+    const dWestLagoon = Math.hypot((x + 11.8) * 0.82, (z + 3.2) * 0.92) - 6.6;
+    const dEastLagoon = Math.hypot((x - 13.8) * 0.85, (z - 1.8) * 0.95) - 5.8;
+    d = Math.min(d, dWestLagoon, dEastLagoon);
+  } else if (activeTerrainZone === 'flame_canyon') {
+    // Glowing molten magma trenches curving along the outer canyon walls!
+    const dWestLava = Math.hypot((x + 15.2) * 1.15, (z + 3.5) * 0.52) - 3.6;
+    const dEastLava = Math.hypot((x - 15.6) * 1.15, (z + 6.5) * 0.55) - 3.4;
+    d = Math.min(d, dWestLava, dEastLava);
+  }
+
+  return d;
+}
+
+export function getBoardwalkDeckY(x: number, z: number): number | null {
+  if (activeTerrainZone !== 'emerald_lake') return null;
+  if (
+    x >= WEST_PIER.xMin &&
+    x <= WEST_PIER.xMax &&
+    Math.abs(z - WEST_PIER.zCenter) <= WEST_PIER.halfW
+  ) {
+    return WEST_PIER.deckY;
+  }
+  if (
+    x >= EAST_PIER.xMin &&
+    x <= EAST_PIER.xMax &&
+    Math.abs(z - EAST_PIER.zCenter) <= EAST_PIER.halfW
+  ) {
+    return EAST_PIER.deckY;
+  }
+  return null;
 }
 
 export function getTerrainHeight(x: number, z: number): number {
@@ -84,31 +135,60 @@ export function getTerrainHeight(x: number, z: number): number {
 
   let y = 0.58 + tMid * (2.05 - 0.58) + tUpper * (ALTAR_BASE_Y - 2.05);
 
-  // 3. Soft pastoral knolls outside walkways & plazas
+  // 3. Zone-specific topography Outside Walkways & Plazas
   const roadFlatten = smoothstep(1.9, 5.4, roadDistance(x, z));
   const altarFlatten = smoothstep(7.2, 13.5, Math.hypot(x - ALTAR_X, z - ALTAR_Z));
-  const windmillKnoll =
-    1.15 * Math.exp(-((x - 18.5) ** 2 + (z + 2.5) ** 2) / 56.0) * smoothstep(24.0, 12.0, z);
-  const westKnoll = 0.85 * Math.exp(-((x + 19.5) ** 2 + (z + 1.0) ** 2) / 62.0);
-  const gentleRoll =
-    (0.32 * Math.sin(x * 0.14 + 0.4) * Math.cos(z * 0.13) +
-      0.18 * Math.sin(x * 0.27 - z * 0.21)) *
-    roadFlatten *
-    altarFlatten;
 
-  y += windmillKnoll + westKnoll + gentleRoll;
+  if (activeTerrainZone === 'flame_canyon') {
+    // Dramatic warm canyon mesas & rocky ridges
+    const eastForgeMesa =
+      1.65 * Math.exp(-((x - 18.5) ** 2 + (z + 2.5) ** 2) / 48.0) * smoothstep(24.0, 12.0, z);
+    const westMesa = 1.85 * Math.exp(-((x + 22.0) ** 2 + (z - 3.5) ** 2) / 52.0);
+    const canyonWaves =
+      (0.54 * Math.sin(x * 0.16 + 0.6) * Math.cos(z * 0.15) +
+        0.26 * Math.cos(x * 0.31 + z * 0.24)) *
+      roadFlatten *
+      altarFlatten;
+    y += eastForgeMesa + westMesa + canyonWaves;
+  } else if (activeTerrainZone === 'thunder_altar') {
+    // Flatter, monumental royal battle arena plateau in the center
+    const arenaFlat = smoothstep(8.5, 15.0, Math.hypot(x - 0.5, z + 2.5));
+    const obeliskKnoll =
+      0.95 * Math.exp(-((x - 18.5) ** 2 + (z + 2.5) ** 2) / 54.0) * smoothstep(24.0, 12.0, z);
+    const roll = 0.22 * Math.sin(x * 0.14) * Math.cos(z * 0.14) * roadFlatten * altarFlatten * arenaFlat;
+    y += obeliskKnoll + roll;
+  } else if (activeTerrainZone === 'emerald_lake') {
+    // Gentle coral islands & crystal banks
+    const crystalKnoll =
+      0.9 * Math.exp(-((x - 20.5) ** 2 + (z + 6.5) ** 2) / 46.0) * smoothstep(24.0, 12.0, z);
+    const roll =
+      0.24 * Math.sin(x * 0.15 + 0.3) * Math.cos(z * 0.14) * roadFlatten * altarFlatten;
+    y += crystalKnoll + roll;
+  } else {
+    const windmillKnoll =
+      1.15 * Math.exp(-((x - 18.5) ** 2 + (z + 2.5) ** 2) / 56.0) * smoothstep(24.0, 12.0, z);
+    const westKnoll = 0.85 * Math.exp(-((x + 19.5) ** 2 + (z + 1.0) ** 2) / 62.0);
+    const gentleRoll =
+      (0.32 * Math.sin(x * 0.14 + 0.4) * Math.cos(z * 0.13) +
+        0.18 * Math.sin(x * 0.27 - z * 0.21)) *
+      roadFlatten *
+      altarFlatten;
+    y += windmillKnoll + westKnoll + gentleRoll;
+  }
 
-  // 4. Outer valley scenic framing ridges (never blocking main road or south vista)
+  // 4. Outer valley scenic framing ridges
+  const rimScale = activeTerrainZone === 'flame_canyon' ? 1.42 : 1.0;
   const rimX = smoothstep(26.0, 44.0, Math.abs(x)) * smoothstep(26.0, 8.0, z);
   const rimZ = smoothstep(-32.5, -45.5, z);
-  y += rimX * (3.6 + 1.2 * Math.sin(z * 0.18)) + rimZ * (4.4 + 1.3 * Math.cos(x * 0.2));
+  y += (rimX * (3.6 + 1.2 * Math.sin(z * 0.18)) + rimZ * (4.4 + 1.3 * Math.cos(x * 0.2))) * rimScale;
 
-  // 5. Carve continuous emerald creek channel across South Lower Tier
+  // 5. Carve continuous creek / shallow lagoons / molten lava trenches
   const rEdge = getRiverSignedDist(x, z);
-  const riverCut = 1.0 - smoothstep(-1.4, 2.5, rEdge);
-  const centerDepth = 1.0 - smoothstep(0.0, riverHalfWidth(x) + 1.2, Math.abs(z - riverCenterZ(x)));
-  const riverFloorY = -1.15 - 0.85 * centerDepth;
-  y = mix(y, Math.min(y, riverFloorY), riverCut);
+  const riverCut = 1.0 - smoothstep(-1.4, 2.4, rEdge);
+  const floorBase = activeTerrainZone === 'emerald_lake' ? -0.98 : -1.15;
+  const depthBoost = clamp(-rEdge / 5.2, 0, 1) * 0.82;
+  const basinFloorY = floorBase - depthBoost;
+  y = mix(y, Math.min(y, basinFloorY), riverCut);
 
   return y;
 }
@@ -157,8 +237,9 @@ export function getWalkableHeight(x: number, z: number): number {
   if (bY !== null) y = Math.max(y, bY);
   const sY = getStairDeckY(x, z);
   if (sY !== null) y = Math.max(y, sY);
+  const pY = getBoardwalkDeckY(x, z);
+  if (pY !== null) y = Math.max(y, pY);
 
-  // Fountain plaza rim & Altar lower outer dais step (+0.18m) remain effortlessly walkable
   const altarDist = Math.hypot(x - ALTAR_X, z - ALTAR_Z);
   if (altarDist < 4.8 && altarDist > 2.0) {
     y = Math.max(y, ALTAR_BASE_Y + 0.22);
@@ -166,68 +247,21 @@ export function getWalkableHeight(x: number, z: number): number {
   return y;
 }
 
-export interface WalkabilityReport {
-  ok: boolean;
-  samples: number;
-  maxStepDelta: number;
-  maxSlopeDeg: number;
-  minY: number;
-  maxY: number;
-  bridgeMidY: number;
-  plazaY: number;
-  altarEdgeY: number;
-}
-
-export function verifyWalkabilityPath(): WalkabilityReport {
-  const startZ = 30.0;
-  const endZ = -23.6;
-  const samples = 140;
-  let prevY = getWalkableHeight(roadCenterX(startZ), startZ);
-  let prevX = roadCenterX(startZ);
-  let prevZ = startZ;
-  let maxStepDelta = 0;
-  let maxSlopeDeg = 0;
-  let minY = prevY;
-  let maxY = prevY;
-
-  for (let i = 1; i <= samples; i++) {
-    const z = mix(startZ, endZ, i / samples);
-    const x = roadCenterX(z);
-    const y = getWalkableHeight(x, z);
-    const dy = Math.abs(y - prevY);
-    const ds = Math.hypot(x - prevX, z - prevZ) || 1;
-    const slope = (Math.atan2(dy, ds) * 180) / Math.PI;
-    if (dy > maxStepDelta) maxStepDelta = dy;
-    if (slope > maxSlopeDeg) maxSlopeDeg = slope;
-    if (y < minY) minY = y;
-    if (y > maxY) maxY = y;
-    prevX = x;
-    prevZ = z;
-    prevY = y;
+function getSolidCirclesForZone(zoneId: ZoneId): ReadonlyArray<{ x: number; z: number; r: number }> {
+  const base: Array<{ x: number; z: number; r: number }> = [
+    { x: ALTAR_X, z: ALTAR_Z, r: 2.1 },
+    ...[-2.55, -2.0, -1.35, 1.35, 2.0, 2.55].map((a) => ({
+      x: ALTAR_X + Math.sin(a) * 6.9,
+      z: ALTAR_Z + Math.cos(a) * 6.9,
+      r: 0.72,
+    })),
+  ];
+  if (zoneId !== 'emerald_lake') {
+    // East Knoll Windmill / Flame Forge / Storm Obelisk tower collider
+    base.push({ x: 18.5, z: -2.5, r: 3.45 });
   }
-
-  return {
-    ok: maxStepDelta < 0.36 && maxSlopeDeg < 30 && minY > 0.35,
-    samples,
-    maxStepDelta: Number(maxStepDelta.toFixed(4)),
-    maxSlopeDeg: Number(maxSlopeDeg.toFixed(2)),
-    minY: Number(minY.toFixed(3)),
-    maxY: Number(maxY.toFixed(3)),
-    bridgeMidY: Number(getWalkableHeight(BRIDGE_CENTER_X, 17.9).toFixed(3)),
-    plazaY: Number(getWalkableHeight(PLAZA_CENTER_X, PLAZA_CENTER_Z).toFixed(3)),
-    altarEdgeY: Number(getWalkableHeight(ALTAR_X, -23.6).toFixed(3)),
-  };
+  return base;
 }
-
-const SOLID_CIRCLES: ReadonlyArray<{ x: number; z: number; r: number }> = [
-  { x: 18.5, z: -2.5, r: 3.55 },
-  { x: ALTAR_X, z: ALTAR_Z, r: 2.1 },
-  ...[-2.55, -2.0, -1.35, 1.35, 2.0, 2.55].map((a) => ({
-    x: ALTAR_X + Math.sin(a) * 6.9,
-    z: ALTAR_Z + Math.cos(a) * 6.9,
-    r: 0.72,
-  })),
-];
 
 export function isPositionWalkable(x: number, z: number, radius = 0.45): boolean {
   if (Math.abs(x) > 33.0 || z < -33.5 || z > 33.0) return false;
@@ -237,9 +271,13 @@ export function isPositionWalkable(x: number, z: number, radius = 0.45): boolean
     z >= BRIDGE_Z_START - 0.35 &&
     z <= BRIDGE_Z_END + 0.35;
   const onSteppingStones =
-    Math.abs(x - 13.3) <= 1.25 && z >= 11.8 && z <= 22.2;
+    activeTerrainZone === 'southwind' &&
+    Math.abs(x - 13.3) <= 1.25 &&
+    z >= 11.8 &&
+    z <= 22.2;
+  const onBoardwalk = getBoardwalkDeckY(x, z) !== null;
 
-  if (!onBridge && !onSteppingStones && getRiverSignedDist(x, z) < -0.15) {
+  if (!onBridge && !onSteppingStones && !onBoardwalk && getRiverSignedDist(x, z) < -0.15) {
     return false;
   }
 
@@ -250,12 +288,13 @@ export function isPositionWalkable(x: number, z: number, radius = 0.45): boolean
   const onSouthRamp =
     z >= 4.5 && z <= 11.2 && Math.abs(x - roadCenterX(z)) <= 3.6;
 
-  if (!onBridge && !onStairs && !onSouthRamp) {
+  if (!onBridge && !onStairs && !onSouthRamp && !onBoardwalk) {
     const [, ny] = getTerrainNormal(x, z);
     if (ny < 0.72) return false;
   }
 
-  for (const c of SOLID_CIRCLES) {
+  const solids = getSolidCirclesForZone(activeTerrainZone);
+  for (const c of solids) {
     if (Math.hypot(x - c.x, z - c.z) < c.r + radius * 0.5) {
       return false;
     }
@@ -284,7 +323,8 @@ export function resolveWalkableMove(
     }
   }
 
-  for (const c of SOLID_CIRCLES) {
+  const solids = getSolidCirclesForZone(activeTerrainZone);
+  for (const c of solids) {
     const dx = rx - c.x;
     const dz = rz - c.z;
     const minDist = c.r + radius * 0.5;
@@ -299,4 +339,3 @@ export function resolveWalkableMove(
 
   return { x: rx, z: rz, y: getWalkableHeight(rx, rz) };
 }
-

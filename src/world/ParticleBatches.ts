@@ -125,6 +125,7 @@ export class SakuraPetalBatch {
   public readonly mesh: THREE.InstancedMesh;
   private readonly slots: PetalSlot[] = [];
   private readonly dummy = new THREE.Object3D();
+  private riseMode = false;
 
   constructor(
     scene: THREE.Scene,
@@ -172,18 +173,42 @@ export class SakuraPetalBatch {
     scene.add(this.mesh);
   }
 
+  public setTheme(palette: readonly number[], riseMode: boolean): void {
+    this.riseMode = riseMode;
+    const mat = this.mesh.material as THREE.MeshBasicMaterial;
+    mat.blending = riseMode ? THREE.AdditiveBlending : THREE.NormalBlending;
+    for (let i = 0; i < this.slots.length; i++) {
+      const slot = this.slots[i];
+      slot.color.setHex(palette[i % palette.length], THREE.SRGBColorSpace);
+      this.mesh.setColorAt(i, slot.color);
+    }
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
   public update(dt: number, elapsed: number, sampleGroundY: (x: number, z: number) => number): void {
     const d = this.dummy;
     for (let i = 0; i < this.slots.length; i++) {
       const s = this.slots[i];
-      s.y -= dt * s.speed;
-      s.x -= dt * 1.15;
-      s.z += dt * 0.85;
+      if (this.riseMode) {
+        s.y += dt * (s.speed * 1.25);
+        s.x += dt * 0.45 * Math.sin(elapsed + s.phase);
+        s.z -= dt * 0.35;
+      } else {
+        s.y -= dt * s.speed;
+        s.x -= dt * 1.15;
+        s.z += dt * 0.85;
+      }
       const gx = s.x + Math.sin(elapsed * 1.6 + s.phase) * s.sway;
       const gz = s.z + Math.cos(elapsed * 1.3 + s.phase) * s.sway * 0.75;
       const floorY = sampleGroundY(gx, gz) + 0.15;
 
-      if (s.y < floorY || s.x < -34 || s.z > 34) {
+      if (this.riseMode) {
+        if (s.y > floorY + 13.5 || Math.abs(s.x) > 35 || Math.abs(s.z) > 35) {
+          s.x = -26 + ((i * 19.3) % 58);
+          s.z = -30 + ((i * 23.7) % 56);
+          s.y = sampleGroundY(s.x, s.z) + 0.25 + (i % 5) * 0.35;
+        }
+      } else if (s.y < floorY || s.x < -34 || s.z > 34) {
         s.x = -26 + ((i * 19.3) % 58);
         s.z = -32 + ((i * 23.7) % 56);
         s.y = sampleGroundY(s.x, s.z) + 10.0 + (i % 7) * 0.9;
@@ -195,7 +220,7 @@ export class SakuraPetalBatch {
         elapsed * 1.5 + s.phase * 0.7,
         Math.sin(elapsed * 2.8 + s.phase) * 0.9,
       );
-      d.scale.setScalar(s.scale);
+      d.scale.setScalar(this.riseMode ? s.scale * 0.82 : s.scale);
       d.updateMatrix();
       this.mesh.setMatrixAt(i, d.matrix);
     }

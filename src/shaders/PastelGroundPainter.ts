@@ -13,6 +13,7 @@ import {
   getTerrainNormal,
   roadCenterX,
 } from '../world/TerrainHeightmap';
+import { ZONE_CONFIGS, type ZoneConfig } from '../world/ZoneConfigs';
 
 function makeRng(seed: number): () => number {
   let s = seed | 0;
@@ -28,7 +29,6 @@ export function createTileableNoiseTexture(seed = 409, size = 256): THREE.DataTe
   const base = new Float32Array(size * size);
   for (let i = 0; i < base.length; i++) base[i] = rng();
 
-  // Smooth value noise slightly so bilinear FBM feels silky and organic
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const idx = y * size + x;
@@ -65,7 +65,6 @@ export function createRiverDepthTexture(size = 256): THREE.DataTexture {
       const x = (px / (size - 1)) * span - WORLD_HALF;
       const h = getTerrainHeight(x, z);
       const depth = clamp((WATER_Y - h) / 1.75, 0, 1);
-      // Distance to shoreline (plus subtle pier circles around bridge abutments)
       const signedBank = -getRiverSignedDist(x, z);
       const pier1 = Math.hypot(x - -3.9, z - 14.3) - 1.05;
       const pier2 = Math.hypot(x - -0.1, z - 14.3) - 1.05;
@@ -91,28 +90,29 @@ export function createRiverDepthTexture(size = 256): THREE.DataTexture {
   return tex;
 }
 
-export function createSouthwindGroundTexture(size = 2048): THREE.CanvasTexture {
+export function createZoneGroundTexture(
+  zoneCfg: ZoneConfig = ZONE_CONFIGS.southwind,
+  size = 1024,
+): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
-  const rng = makeRng(202603);
+  const rng = makeRng(202603 + zoneCfg.id.length * 7919);
   const rand = (a: number, b: number) => a + (b - a) * rng();
+  const gPal = zoneCfg.ground;
 
   const span = WORLD_HALF * 2;
-  const toPx = (wx: number) => ((wx + WORLD_HALF) / span) * size;
-  const toPy = (wz: number) => ((wz + WORLD_HALF) / span) * size;
   const mToPx = size / span;
 
-  // 1. Base luminous spring meadow gradient
+  // 1. Base zone terrain gradient
   const baseGrad = ctx.createLinearGradient(0, 0, 0, size);
-  baseGrad.addColorStop(0, '#a2e496');
-  baseGrad.addColorStop(0.48, '#95df88');
-  baseGrad.addColorStop(1, '#8ad68c');
+  baseGrad.addColorStop(0, gPal.gradTop);
+  baseGrad.addColorStop(0.48, gPal.gradMid);
+  baseGrad.addColorStop(1, gPal.gradBot);
   ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, size, size);
 
-  // Switch context transform to world coordinates (-46..+46)
   ctx.save();
   ctx.scale(mToPx, mToPx);
   ctx.translate(WORLD_HALF, WORLD_HALF);
@@ -131,61 +131,66 @@ export function createSouthwindGroundTexture(size = 2048): THREE.CanvasTexture {
     ctx.restore();
   };
 
-  // 2. Watercolor pastoral patches across meadow & hills
-  const grassTones = ['#b9f09d', '#7fd184', '#c9f3a3', '#8be19f', '#a4e895'];
-  for (let i = 0; i < 420; i++) {
+  // 2. Watercolor terrain washes
+  for (let i = 0; i < 360; i++) {
     wash(
       rand(-44, 44),
       rand(-44, 44),
-      rand(2.0, 9.5),
-      rand(1.6, 7.5),
-      grassTones[i % grassTones.length],
-      rand(0.18, 0.42),
+      rand(2.2, 9.5),
+      rand(1.8, 7.5),
+      gPal.washes[i % gPal.washes.length],
+      rand(0.20, 0.44),
     );
   }
 
-  // 3. Soft limestone strata where slope is steep (cliff terraces)
-  for (let gz = -44; gz <= 44; gz += 1.0) {
-    for (let gx = -44; gx <= 44; gx += 1.0) {
+  // 3. Cliff strata shading where slope is steep
+  for (let gz = -44; gz <= 44; gz += 1.15) {
+    for (let gx = -44; gx <= 44; gx += 1.15) {
       const [, ny] = getTerrainNormal(gx, gz);
       const h = getTerrainHeight(gx, gz);
-      if (ny < 0.87 && h > 0.6) {
-        const rockTint = ny < 0.72 ? '#cfbebe' : '#e6d8cb';
-        wash(gx + rand(-0.3, 0.3), gz + rand(-0.3, 0.3), 1.65, 1.55, rockTint, clamp((0.89 - ny) * 3.1, 0.25, 0.9));
+      if (ny < 0.87 && h > 0.5) {
+        const rockTint = ny < 0.72 ? gPal.cliffDark : gPal.cliffLight;
+        wash(
+          gx + rand(-0.3, 0.3),
+          gz + rand(-0.3, 0.3),
+          1.7,
+          1.6,
+          rockTint,
+          clamp((0.89 - ny) * 3.1, 0.25, 0.9),
+        );
       }
     }
   }
 
-  // 4. Creamy river sand & wet mint-pebble riverbed
-  for (let gx = -45; gx <= 45; gx += 0.65) {
-    for (let gz = 7; gz <= 28; gz += 0.65) {
+  // 4. Shoreline sand / lagoon coral / molten lava bank glow
+  for (let gx = -44; gx <= 44; gx += 0.85) {
+    for (let gz = -18; gz <= 28; gz += 0.85) {
       const rDist = getRiverSignedDist(gx, gz);
-      if (rDist < 2.2) {
-        const sandAlpha = clamp(1 - (rDist + 0.3) / 2.5, 0, 0.9);
-        wash(gx, gz, 1.35, 1.25, rDist < -0.8 ? '#9adfd2' : '#f4e3c4', sandAlpha * 0.78);
+      if (rDist < 2.3) {
+        const sandAlpha = clamp(1 - (rDist + 0.3) / 2.6, 0, 0.92);
+        wash(gx, gz, 1.4, 1.3, rDist < -0.7 ? gPal.bankDeep : gPal.bankSand, sandAlpha * 0.8);
       }
     }
   }
 
-  // Riverbank pebbles
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < 340; i++) {
     const px = rand(-42, 42);
-    const pz = rand(9, 26);
+    const pz = rand(-14, 26);
     const rDist = getRiverSignedDist(px, pz);
-    if (rDist > -2.4 && rDist < 1.9) {
+    if (rDist > -2.2 && rDist < 1.9) {
       ctx.save();
       ctx.translate(px, pz);
       ctx.rotate(rand(0, Math.PI));
-      ctx.fillStyle = ['#efe1cf', '#d7cdca', '#c5dfd9', '#e5caba'][i % 4];
-      ctx.globalAlpha = rand(0.45, 0.82);
+      ctx.fillStyle = gPal.pebbles[i % gPal.pebbles.length];
+      ctx.globalAlpha = rand(0.45, 0.84);
       ctx.beginPath();
-      ctx.ellipse(0, 0, rand(0.11, 0.32), rand(0.08, 0.22), 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, rand(0.12, 0.34), rand(0.08, 0.22), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
   }
 
-  // 5. Hand-painted bevelled cream/apricot flagstones along Road, Blossom Plaza & Altar Terrace
+  // 5. Hand-painted flagstones along Road, Plaza & Sanctuary
   const drawFlagstone = (x: number, z: number, w: number, h: number, angle: number, alpha: number) => {
     const hw = w * 0.5;
     const hh = h * 0.5;
@@ -193,8 +198,9 @@ export function createSouthwindGroundTexture(size = 2048): THREE.CanvasTexture {
     ctx.translate(x, z);
     ctx.rotate(angle);
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = rng() < 0.55 ? '#fbf2e3' : rng() < 0.7 ? '#f4e4d1' : '#edd9c7';
-    ctx.strokeStyle = '#97808f';
+    ctx.fillStyle =
+      rng() < 0.52 ? gPal.tileColors[0] : rng() < 0.68 ? gPal.tileColors[1] : gPal.tileColors[2];
+    ctx.strokeStyle = gPal.tileStroke;
     ctx.lineWidth = 0.055;
     ctx.beginPath();
     ctx.moveTo(-hw + rand(0.02, 0.14), -hh);
@@ -209,9 +215,8 @@ export function createSouthwindGroundTexture(size = 2048): THREE.CanvasTexture {
     ctx.fill();
     ctx.stroke();
 
-    // Sunny top-left rim highlight
-    ctx.globalAlpha = 0.42 * alpha;
-    ctx.strokeStyle = '#ffffff';
+    ctx.globalAlpha = 0.36 * alpha;
+    ctx.strokeStyle = zoneCfg.id === 'flame_canyon' ? '#ffb066' : '#ffffff';
     ctx.lineWidth = 0.045;
     ctx.beginPath();
     ctx.moveTo(-hw + 0.08, -hh + 0.06);
@@ -220,24 +225,21 @@ export function createSouthwindGroundTexture(size = 2048): THREE.CanvasTexture {
     ctx.restore();
   };
 
-  // Warm sand bedding beneath path
-  for (let z = -34; z <= 36; z += 0.7) {
-    if (z > 10.6 && z < 25.0) continue; // under bridge is creek water
+  for (let z = -34; z <= 36; z += 0.75) {
+    if (z > 10.6 && z < 25.0) continue;
     const rx = roadCenterX(z);
-    wash(rx, z, 3.0, 1.5, '#e8dcc7', 0.48);
+    wash(rx, z, 3.0, 1.5, gPal.roadBed, 0.55);
   }
-  wash(PLAZA_CENTER_X, PLAZA_CENTER_Z, PLAZA_RADIUS + 1.4, PLAZA_RADIUS + 1.4, '#ede2cf', 0.75);
-  wash(ALTAR_X, ALTAR_Z, 8.6, 8.6, '#ece5dc', 0.85);
+  wash(PLAZA_CENTER_X, PLAZA_CENTER_Z, PLAZA_RADIUS + 1.6, PLAZA_RADIUS + 1.6, gPal.roadBed, 0.78);
+  wash(ALTAR_X, ALTAR_Z, 8.6, 8.6, gPal.roadBed, 0.85);
 
-  // Path tiles
   for (let z = -34; z <= 35; z += 0.92) {
     if (z > 10.3 && z < 25.5) continue;
-    if (z > -20.7 && z < -12.1) continue; // stairs are sculpted 3D meshes
+    if (z > -20.7 && z < -12.1) continue;
     const cx = roadCenterX(z);
     const nx = roadCenterX(z - 0.5);
     const pathAngle = Math.atan2(nx - cx, -0.5);
-    const cols = [-1.1, 0, 1.1];
-    for (const cOff of cols) {
+    for (const cOff of [-1.1, 0, 1.1]) {
       if (Math.abs(cOff) > 0.8 && rng() < 0.15) continue;
       drawFlagstone(
         cx + cOff + rand(-0.1, 0.1) + (Math.round(z) % 2) * 0.18,
@@ -245,12 +247,11 @@ export function createSouthwindGroundTexture(size = 2048): THREE.CanvasTexture {
         rand(0.95, 1.28),
         rand(0.72, 0.9),
         pathAngle + rand(-0.06, 0.06),
-        rand(0.78, 0.95),
+        rand(0.80, 0.96),
       );
     }
   }
 
-  // Plaza radial stones & Sanctuary marble paving
   const paveDisc = (cx: number, cz: number, radius: number, rings: number) => {
     for (let r = 1; r <= rings; r++) {
       const rr = (r / rings) * radius;
@@ -268,28 +269,29 @@ export function createSouthwindGroundTexture(size = 2048): THREE.CanvasTexture {
       }
     }
   };
-  paveDisc(PLAZA_CENTER_X, PLAZA_CENTER_Z, PLAZA_RADIUS - 0.4, 5);
+  const plazaRad = zoneCfg.id === 'thunder_altar' ? PLAZA_RADIUS + 2.2 : PLAZA_RADIUS - 0.4;
+  paveDisc(PLAZA_CENTER_X, PLAZA_CENTER_Z, plazaRad, zoneCfg.id === 'thunder_altar' ? 7 : 5);
   paveDisc(ALTAR_X, ALTAR_Z, 7.2, 6);
 
-  // Inlaid RO golden-aqua magic compass seals on Blossom Plaza & Crystal Altar Plaza
-  const drawCompassSeal = (cx: number, cz: number, rad: number, goldHex: string, cyanHex: string) => {
+  // Inlaid magic compass seals on Plaza, Altar, and Warp Portal pads
+  const drawCompassSeal = (cx: number, cz: number, rad: number, colA: string, colB: string) => {
     ctx.save();
     ctx.translate(cx, cz);
-    ctx.strokeStyle = goldHex;
-    ctx.globalAlpha = 0.62;
+    ctx.strokeStyle = colA;
+    ctx.globalAlpha = 0.72;
     for (const [r, lw] of [
-      [rad, 0.12],
-      [rad * 0.88, 0.05],
-      [rad * 0.68, 0.09],
-      [rad * 0.38, 0.06],
+      [rad, 0.13],
+      [rad * 0.86, 0.055],
+      [rad * 0.66, 0.095],
+      [rad * 0.38, 0.065],
     ] as const) {
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.lineWidth = lw;
       ctx.stroke();
     }
-    ctx.strokeStyle = cyanHex;
-    ctx.lineWidth = 0.065;
+    ctx.strokeStyle = colB;
+    ctx.lineWidth = 0.07;
     for (let i = 0; i < 8; i++) {
       ctx.rotate(Math.PI / 4);
       ctx.beginPath();
@@ -302,25 +304,61 @@ export function createSouthwindGroundTexture(size = 2048): THREE.CanvasTexture {
     }
     ctx.restore();
   };
-  drawCompassSeal(PLAZA_CENTER_X, PLAZA_CENTER_Z, 3.6, '#e2b25c', '#54c7d9');
-  drawCompassSeal(ALTAR_X, ALTAR_Z, 5.2, '#e6b85c', '#3fd6e8');
 
-  // 6. Delicate grass micro-strokes & fallen sakura petals
-  for (let i = 0; i < 16000; i++) {
+  drawCompassSeal(
+    PLAZA_CENTER_X,
+    PLAZA_CENTER_Z,
+    zoneCfg.id === 'thunder_altar' ? 5.2 : 3.6,
+    gPal.sealPrimary,
+    gPal.sealSecondary,
+  );
+  drawCompassSeal(ALTAR_X, ALTAR_Z, 5.2, gPal.sealPrimary, gPal.sealSecondary);
+  for (const portal of zoneCfg.portals) {
+    drawCompassSeal(portal.x, portal.z, 2.0, gPal.sealSecondary, gPal.sealPrimary);
+  }
+
+  // 6. Micro-details (meadow blades / crystal frost / glowing lava cracks / runic flecks)
+  const microColA =
+    zoneCfg.id === 'flame_canyon'
+      ? '#ff9d42'
+      : zoneCfg.id === 'thunder_altar'
+        ? '#c4b5fd'
+        : zoneCfg.id === 'emerald_lake'
+          ? '#ccfbf1'
+          : '#e4ffb8';
+  const microColB =
+    zoneCfg.id === 'flame_canyon'
+      ? '#7c2d12'
+      : zoneCfg.id === 'thunder_altar'
+        ? '#4c1d95'
+        : zoneCfg.id === 'emerald_lake'
+          ? '#0d9488'
+          : '#58a964';
+
+  for (let i = 0; i < 9000; i++) {
     const px = rand(-44, 44);
     const pz = rand(-44, 44);
     if (getRiverSignedDist(px, pz) < 0.8) continue;
-    ctx.fillStyle = rng() < 0.55 ? '#e4ffb8' : '#58a964';
-    ctx.globalAlpha = rand(0.12, 0.3);
-    const w = rand(0.05, 0.16);
+    ctx.fillStyle = rng() < 0.52 ? microColA : microColB;
+    ctx.globalAlpha = rand(0.12, 0.28);
+    const w = rand(0.06, 0.17);
     ctx.fillRect(px, pz, w, w * rand(1.4, 2.6));
   }
 
-  for (let i = 0; i < 2400; i++) {
+  const speckCols =
+    zoneCfg.id === 'flame_canyon'
+      ? ['#ffb74d', '#ff7043', '#ffe082', '#ff5722']
+      : zoneCfg.id === 'thunder_altar'
+        ? ['#e879f9', '#67e8f9', '#fef08a', '#c4b5fd']
+        : zoneCfg.id === 'emerald_lake'
+          ? ['#a5f3fc', '#99f6e4', '#ffffff', '#bae6fd']
+          : ['#ffb8d6', '#ffd9ea', '#fff6bd', '#baefff'];
+
+  for (let i = 0; i < 1600; i++) {
     const px = rand(-40, 40);
     const pz = rand(-36, 36);
     if (getRiverSignedDist(px, pz) < 0.2) continue;
-    ctx.fillStyle = ['#ffb8d6', '#ffd9ea', '#fff6bd', '#baefff'][i % 4];
+    ctx.fillStyle = speckCols[i % 4];
     ctx.globalAlpha = rand(0.35, 0.78);
     ctx.beginPath();
     ctx.arc(px, pz, rand(0.05, 0.14), 0, Math.PI * 2);
@@ -328,21 +366,6 @@ export function createSouthwindGroundTexture(size = 2048): THREE.CanvasTexture {
   }
 
   ctx.restore();
-
-  // 7. Gentle film grain across canvas for organic painted texture
-  const img = ctx.getImageData(0, 0, size, size);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    const g = (rng() + rng() - 1) * 7;
-    d[i] = clamp(d[i] + g, 0, 255);
-    d[i + 1] = clamp(d[i + 1] + g, 0, 255);
-    d[i + 2] = clamp(d[i + 2] + g, 0, 255);
-  }
-  ctx.putImageData(img, 0, 0);
-
-  // Unused helper check prevention
-  void toPx;
-  void toPy;
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.ClampToEdgeWrapping;

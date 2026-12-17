@@ -4,6 +4,31 @@ export type ElementType = 'wind' | 'fire' | 'water' | 'thunder';
 
 export type HeroActionKey = 'idle' | 'run' | 'slash' | 'ultimate';
 
+export type ZoneId = 'southwind' | 'emerald_lake' | 'flame_canyon' | 'thunder_altar';
+
+export const ZONE_ORDER: readonly ZoneId[] = [
+  'southwind',
+  'emerald_lake',
+  'flame_canyon',
+  'thunder_altar',
+] as const;
+
+export type TechBranchId = 'wind' | 'star' | 'survive';
+
+export type TechNodeId =
+  | 'wind_1'
+  | 'wind_2'
+  | 'wind_3'
+  | 'wind_4'
+  | 'star_1'
+  | 'star_2'
+  | 'star_3'
+  | 'star_4'
+  | 'surv_1'
+  | 'surv_2'
+  | 'surv_3'
+  | 'surv_4';
+
 export interface ElementMeta {
   id: ElementType;
   label: string;
@@ -69,13 +94,14 @@ export const SKILL_ELEMENT_MAP: Record<SkillId, ElementType> = {
 
 export const ELEMENT_COUNTER_MULTIPLIER = 1.35;
 
-/** Blueprint elemental matrix: Fire > Wind > Thunder > Water > Fire (1.35x) */
+/** Blueprint elemental matrix: Fire > Wind > Thunder > Water > Fire */
 export function getElementCounterInfo(
   attackElement: ElementType,
   targetElement: ElementType,
+  counterMult = ELEMENT_COUNTER_MULTIPLIER,
 ): { multiplier: number; isCounter: boolean } {
   if (ELEMENT_META[attackElement].counters === targetElement) {
-    return { multiplier: ELEMENT_COUNTER_MULTIPLIER, isCounter: true };
+    return { multiplier: counterMult, isCounter: true };
   }
   return { multiplier: 1.0, isCounter: false };
 }
@@ -93,7 +119,28 @@ export interface InputSnapshot {
   isManualMoving: boolean;
 }
 
+export interface MinimapMarker {
+  kind: 'portal' | 'chest' | 'shrine' | 'elite' | 'boss';
+  x: number;
+  z: number;
+  label?: string;
+  targetZone?: ZoneId;
+}
+
+export interface QuestSnapshot {
+  id: string;
+  title: string;
+  progress: number;
+  target: number;
+  completed: boolean;
+  rewardExp: number;
+  rewardCores: number;
+  targetZone?: ZoneId;
+}
+
 export interface HudStateSnapshot {
+  zoneId: ZoneId;
+  zoneName: string;
   level: number;
   exp: number;
   expToNext: number;
@@ -101,11 +148,17 @@ export interface HudStateSnapshot {
   maxHp: number;
   atk: number;
   kills: number;
+  gold: number;
+  starCores: number;
   combo: number;
   comboRatio: number;
   heroElement: ElementType;
   autoEnabled: boolean;
+  shrineBuffRemaining: number;
   cooldowns: Record<SkillId, { remaining: number; total: number }>;
-  dodgeCooldown: { remaining: number; total: number };
-  boss: { name: string; hp: number; maxHp: number; phase2: boolean; element: ElementType } | null;
+  dodgeCooldown: { remaining: number; total: number; charges: number; maxCharges: number };
+  boss: { name: string; roTag: string; hp: number; maxHp: number; phase2: boolean } | null;
+  quest: QuestSnapshot;
+  heroPos: { x: number; z: number; dirX: number; dirZ: number };
+  minimapMarkers: MinimapMarker[];
 }

@@ -3,12 +3,16 @@ import { V3Renderer, type QualityTier } from './core/Renderer';
 import { createPastelEnvUniforms, updateAtmosphere } from './shaders/PastelAtmosphere';
 import { createTileableNoiseTexture } from './shaders/PastelGroundPainter';
 import { SouthwindHighlands } from './world/SouthwindHighlands';
+import { ZONE_CONFIGS } from './world/ZoneConfigs';
 import { loadActorSprites } from './entities/ActorSprites';
 import { CombatOverlay2D } from './vfx/CombatOverlay2D';
 import { CombatWorld3D } from './entities/CombatWorld3D';
 import { FollowCamera3D } from './camera/FollowCamera3D';
 import { InputManager } from './input/InputManager';
 import { SoundManager } from './audio/SoundManager';
+import { ProgressionStore } from './progression/ProgressionStore';
+import { MinimapController } from './ui/MinimapController';
+import { TechTreeModal } from './ui/TechTreeModal';
 import { ELEMENT_META, type SkillId } from './types';
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -35,11 +39,13 @@ async function bootstrap(): Promise<void> {
   const heroLvEl = byId<HTMLDivElement>('hero-level');
   const elementBtn = byId<HTMLButtonElement>('btn-element');
   const heroAtkEl = byId<HTMLElement>('hero-atk');
+  const heroCoresEl = byId<HTMLElement>('hero-cores');
+  const heroGoldEl = byId<HTMLElement>('hero-gold');
   const heroKillsEl = byId<HTMLElement>('hero-kills');
   const hpFillEl = byId<HTMLDivElement>('hp-fill');
   const hpTextEl = byId<HTMLSpanElement>('hp-text');
   const expFillEl = byId<HTMLDivElement>('exp-fill');
-  const perfBadgeEl = byId<HTMLDivElement>('perf-badge');
+  const perfBadgeEl = byId<HTMLElement>('perf-badge');
 
   const bossBarEl = byId<HTMLDivElement>('boss-bar');
   const bossNameEl = byId<HTMLSpanElement>('boss-name');
@@ -47,10 +53,21 @@ async function bootstrap(): Promise<void> {
   const bossHpFillEl = byId<HTMLDivElement>('boss-hp-fill');
   const bossHpTextEl = byId<HTMLSpanElement>('boss-hp-text');
 
+  const techTreeBtn = byId<HTMLButtonElement>('btn-tech-tree');
+  const techBtnBadge = byId<HTMLElement>('tech-btn-badge');
   const autoBtn = byId<HTMLButtonElement>('btn-auto');
   const moodBtn = byId<HTMLButtonElement>('btn-mood');
   const qualityBtn = byId<HTMLButtonElement>('btn-quality');
   const muteBtn = byId<HTMLButtonElement>('btn-mute');
+  const resetSaveBtn = byId<HTMLButtonElement>('btn-reset-save');
+
+  const questTrackerEl = byId<HTMLElement>('quest-tracker');
+  const shrineBuffTagEl = byId<HTMLElement>('shrine-buff-tag');
+  const questRewardTagEl = byId<HTMLElement>('quest-reward-tag');
+  const questTitleEl = byId<HTMLElement>('quest-title');
+  const questFillEl = byId<HTMLDivElement>('quest-progress-fill');
+  const questTextEl = byId<HTMLElement>('quest-progress-text');
+  const claimQuestBtn = byId<HTMLButtonElement>('btn-claim-quest');
 
   const comboBadgeEl = byId<HTMLDivElement>('combo-badge');
   const comboCountEl = byId<HTMLSpanElement>('combo-count');
@@ -63,6 +80,7 @@ async function bootstrap(): Promise<void> {
 
   const attackBtn = byId<HTMLButtonElement>('btn-attack');
   const dodgeBtn = byId<HTMLButtonElement>('btn-dodge');
+  const dodgeChargeBadge = byId<HTMLElement>('dodge-charge-badge');
   const skillNodes: Array<{
     id: SkillId;
     btn: HTMLButtonElement;
@@ -80,6 +98,9 @@ async function bootstrap(): Promise<void> {
   const dodgeMask = dodgeBtn.querySelector('.cd-mask') as HTMLElement;
   const dodgeText = dodgeBtn.querySelector('.cd-text') as HTMLElement;
 
+  const progression = new ProgressionStore();
+  const initialZone = progression.state.zoneId;
+
   const isMobileLikely =
     window.innerWidth <= 900 || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0);
   const initialQuality: QualityTier = isMobileLikely ? 1 : 2;
@@ -92,21 +113,85 @@ async function bootstrap(): Promise<void> {
 
   let curMood = 0;
   let targetMood = 0;
-  updateAtmosphere(env, 0, curMood);
+  updateAtmosphere(env, 0, curMood, initialZone);
 
-  const world = new SouthwindHighlands(env);
+  const world = new SouthwindHighlands(env, initialZone);
   renderer.bakeSunShadow(world.staticShadowGroup, env, 2048);
 
-  const sprites = await loadActorSprites();
-  const overlay = new CombatOverlay2D(overlayCanvas, 96);
+  const syncMoodButtonLabel = (): void => {
+    const zCfg = ZONE_CONFIGS[world.zoneId];
+    moodBtn.textContent = targetMood > 0.5 ? zCfg.moodAltLabel : zCfg.moodPrimaryLabel;
+    moodBtn.classList.toggle('is-active', targetMood > 0.5);
+  };
+  syncMoodButtonLabel();
+
+  const sprites = await loadActorSprites(initialZone);
+  const overlay = new CombatOverlay2D(overlayCanvas, 112);
   const sound = new SoundManager();
   const camRig = new FollowCamera3D(window.innerWidth / Math.max(1, window.innerHeight));
 
-  const combat = new CombatWorld3D(world, env, sprites, overlay, sound, {
+  const combat = new CombatWorld3D(world, env, sprites, overlay, sound, progression, {
     onCameraImpulse: (power, fovKick) => {
       camRig.addImpulse(power, fovKick);
     },
+    onZoneChanged: (newZone) => {
+      targetMood = 0;
+      curMood = 0;
+      updateAtmosphere(env, elapsed, curMood, newZone);
+      renderer.bakeSunShadow(world.staticShadowGroup, env, 2048);
+      syncMoodButtonLabel();
+    },
   });
+
+  // Minimap & 4-Zone Quick Teleport Controller
+  const minimap = new MinimapController(
+    byId<HTMLElement>('minimap-card'),
+    byId<HTMLElement>('minimap-zone-name'),
+    byId<HTMLCanvasElement>('minimap-canvas'),
+    byId<HTMLElement>('teleport-modal'),
+    byId<HTMLElement>('teleport-zone-list'),
+    byId<HTMLButtonElement>('btn-close-teleport'),
+    (targetZone) => {
+      combat.warpToZone(targetZone);
+    },
+  );
+
+  // Visualized SVG Tech Tree Modal Controller
+  const techModal = new TechTreeModal(
+    progression,
+    byId<HTMLElement>('tech-modal'),
+    byId<HTMLElement>('tech-scroll-area'),
+    byId<HTMLElement>('tech-graph-stage'),
+    document.getElementById('tech-svg') as unknown as SVGSVGElement,
+    byId<HTMLElement>('tech-cores-count'),
+    byId<HTMLElement>('tech-branch-tabs'),
+    byId<HTMLElement>('tech-detail-title'),
+    byId<HTMLElement>('tech-detail-desc'),
+    byId<HTMLButtonElement>('btn-unlock-node'),
+    byId<HTMLButtonElement>('btn-respec-tech'),
+    byId<HTMLButtonElement>('btn-close-tech'),
+    (node) => {
+      sound.playLevelUp();
+      combat.syncStatsFromStore(false);
+      if (progression.modifiers.maxDodgeCharges > 1) {
+        combat.hero.dodgeCharges = progression.modifiers.maxDodgeCharges;
+      }
+      overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.2, combat.hero.z, 0, {
+        label: `科技點亮 · ${node.title}!`,
+        color: '#5eead4',
+      });
+    },
+    (refunded) => {
+      sound.playSkill1Ding();
+      combat.syncStatsFromStore(false);
+      overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.1, combat.hero.z, 0, {
+        label: `天賦重置 · 退還 ${refunded}★`,
+        color: '#fde047',
+      });
+    },
+  );
+
+  let playing = false;
 
   const input = new InputManager({
     stageEl: canvas,
@@ -120,10 +205,21 @@ async function bootstrap(): Promise<void> {
     onFirstInteract: () => {
       sound.unlock();
     },
+    onStageTap: (clientX, clientY) => {
+      if (!playing) return false;
+      return combat.tryInteractAtScreenPoint(
+        clientX,
+        clientY,
+        camRig.camera,
+        window.innerWidth,
+        window.innerHeight,
+      );
+    },
   });
   input.setEnabled(false);
 
   const syncSize = (): void => {
+    window.scrollTo(0, 0);
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
     renderer.resize(w, h);
@@ -133,18 +229,15 @@ async function bootstrap(): Promise<void> {
   syncSize();
   window.addEventListener('resize', syncSize);
 
-  // Allow mouse wheel camera zoom during combat
   canvas.addEventListener(
     'wheel',
     (e: WheelEvent) => {
-      if (!playing) return;
+      if (!playing || techModal.isOpen() || minimap.isOpen()) return;
       e.preventDefault();
       camRig.zoomBy(e.deltaY);
     },
     { passive: false },
   );
-
-  let playing = false;
 
   const startAdventure = (): void => {
     if (playing) return;
@@ -164,10 +257,43 @@ async function bootstrap(): Promise<void> {
     if (!playing && (e.code === 'Enter' || e.code === 'Space')) {
       e.preventDefault();
       startAdventure();
-    } else if (playing && e.code === 'KeyQ' && !e.repeat) {
+      return;
+    }
+    if (!playing || e.repeat) return;
+
+    if (e.code === 'Escape') {
+      if (techModal.isOpen()) techModal.close();
+      if (minimap.isOpen()) minimap.closeTeleportModal();
+      return;
+    }
+    if (e.code === 'KeyT') {
+      e.preventDefault();
+      if (minimap.isOpen()) minimap.closeTeleportModal();
+      techModal.toggle();
+      return;
+    }
+    if (e.code === 'KeyM') {
+      e.preventDefault();
+      if (techModal.isOpen()) techModal.close();
+      if (minimap.isOpen()) minimap.closeTeleportModal();
+      else minimap.openTeleportModal(world.zoneId);
+      return;
+    }
+    if (e.code === 'KeyQ' && !techModal.isOpen() && !minimap.isOpen()) {
       e.preventDefault();
       combat.cycleHeroElement();
     }
+  });
+
+  techTreeBtn.addEventListener('click', () => {
+    if (!playing) return;
+    if (minimap.isOpen()) minimap.closeTeleportModal();
+    techModal.toggle();
+  });
+
+  claimQuestBtn.addEventListener('click', () => {
+    combat.claimActiveQuest();
+    updateHudDom();
   });
 
   elementBtn.addEventListener('click', () => {
@@ -183,8 +309,7 @@ async function bootstrap(): Promise<void> {
 
   moodBtn.addEventListener('click', () => {
     targetMood = targetMood < 0.5 ? 1 : 0;
-    moodBtn.textContent = targetMood > 0.5 ? '晚霞' : '晴晝';
-    moodBtn.classList.toggle('is-active', targetMood > 0.5);
+    syncMoodButtonLabel();
   });
 
   qualityBtn.addEventListener('click', () => {
@@ -201,7 +326,24 @@ async function bootstrap(): Promise<void> {
     muteBtn.classList.toggle('is-muted', muted);
   });
 
-  // Expose live runtime telemetry handle on window for headless checks if needed
+  // Non-blocking 2-tap Reset Save confirmation (works cleanly on mobile WebViews & headless QA)
+  let resetConfirmTimer = 0;
+  resetSaveBtn.addEventListener('click', () => {
+    if (resetConfirmTimer <= 0) {
+      resetConfirmTimer = 3.2;
+      resetSaveBtn.classList.add('is-confirming');
+      resetSaveBtn.textContent = '確認?';
+      return;
+    }
+    resetConfirmTimer = 0;
+    resetSaveBtn.classList.remove('is-confirming');
+    resetSaveBtn.textContent = '重置';
+    techModal.close();
+    minimap.closeTeleportModal();
+    combat.resetToFreshSave();
+    updateHudDom();
+  });
+
   const projVec = new THREE.Vector3();
   let elapsed = 0;
   let lastTs = performance.now();
@@ -211,7 +353,11 @@ async function bootstrap(): Promise<void> {
     const snap = combat.getHudSnapshot();
     heroLvEl.textContent = `Lv.${snap.level}`;
     heroAtkEl.textContent = String(snap.atk);
+    heroCoresEl.textContent = String(snap.starCores);
+    heroGoldEl.textContent = String(snap.gold);
     heroKillsEl.textContent = String(snap.kills);
+
+    techBtnBadge.textContent = `★${snap.starCores}`;
 
     const elemMeta = ELEMENT_META[snap.heroElement];
     elementBtn.textContent = elemMeta.label;
@@ -224,11 +370,28 @@ async function bootstrap(): Promise<void> {
     const expPct = Math.max(0, Math.min(100, (snap.exp / Math.max(1, snap.expToNext)) * 100));
     expFillEl.style.width = `${expPct.toFixed(1)}%`;
 
+    if (snap.shrineBuffRemaining > 0.1) {
+      shrineBuffTagEl.classList.remove('is-hidden');
+      shrineBuffTagEl.textContent = `⚡狂熱 ${Math.ceil(snap.shrineBuffRemaining)}s`;
+    } else {
+      shrineBuffTagEl.classList.add('is-hidden');
+    }
+
+    // Bounty Quest Tracker
+    const q = snap.quest;
+    questTitleEl.textContent = q.title;
+    questRewardTagEl.textContent = `+${q.rewardCores}★`;
+    const qPct = Math.max(0, Math.min(100, (q.progress / Math.max(1, q.target)) * 100));
+    questFillEl.style.width = `${qPct.toFixed(0)}%`;
+    questTextEl.textContent = `${q.progress} / ${q.target}`;
+    questTrackerEl.classList.toggle('is-ready', q.completed);
+    claimQuestBtn.classList.toggle('is-hidden', !q.completed);
+
+    // Boss HP Bar
     if (snap.boss) {
       bossBarEl.classList.remove('is-hidden');
-      const bossElem = ELEMENT_META[snap.boss.element];
-      bossNameEl.textContent = `[${bossElem.label}] ${snap.boss.name}`;
-      bossPhaseEl.textContent = snap.boss.phase2 ? '狂暴雷獄' : '一階巡弋';
+      bossNameEl.textContent = `${snap.boss.roTag} ${snap.boss.name}`;
+      bossPhaseEl.textContent = snap.boss.phase2 ? 'MVP 狂暴' : 'MVP 巡弋';
       bossPhaseEl.classList.toggle('phase2', snap.boss.phase2);
       const bPct = Math.max(0, Math.min(100, (snap.boss.hp / Math.max(1, snap.boss.maxHp)) * 100));
       bossHpFillEl.style.width = `${bPct.toFixed(1)}%`;
@@ -250,27 +413,37 @@ async function bootstrap(): Promise<void> {
       if (cd.remaining > 0.04) {
         const pct = Math.min(100, (cd.remaining / Math.max(0.01, cd.total)) * 100);
         node.mask.style.height = `${pct.toFixed(0)}%`;
-        node.text.textContent = cd.remaining >= 1 ? cd.remaining.toFixed(1) : cd.remaining.toFixed(1);
+        node.text.textContent = cd.remaining.toFixed(1);
       } else {
         node.mask.style.height = '0%';
         node.text.textContent = '';
       }
     }
 
-    if (snap.dodgeCooldown.remaining > 0.04) {
-      const pct = Math.min(
-        100,
-        (snap.dodgeCooldown.remaining / Math.max(0.01, snap.dodgeCooldown.total)) * 100,
-      );
+    const dcd = snap.dodgeCooldown;
+    if (dcd.maxCharges > 1) {
+      dodgeChargeBadge.classList.remove('is-hidden');
+      dodgeChargeBadge.textContent = `×${dcd.charges}`;
+    } else {
+      dodgeChargeBadge.classList.add('is-hidden');
+    }
+
+    if (dcd.charges === 0 && dcd.remaining > 0.04) {
+      const pct = Math.min(100, (dcd.remaining / Math.max(0.01, dcd.total)) * 100);
       dodgeMask.style.height = `${pct.toFixed(0)}%`;
-      dodgeText.textContent = snap.dodgeCooldown.remaining.toFixed(1);
+      dodgeText.textContent = dcd.remaining.toFixed(1);
     } else {
       dodgeMask.style.height = '0%';
       dodgeText.textContent = '';
     }
 
+    minimap.render(snap);
+
     const stats = renderer.getStats(env);
-    perfBadgeEl.textContent = `${stats.fps} FPS · ${stats.drawCalls} DC · DPR ${stats.dpr.toFixed(2)}`;
+    const compactHud = window.innerWidth <= 560 || window.innerHeight <= 480;
+    perfBadgeEl.textContent = compactHud
+      ? `${stats.fps}FPS·${stats.drawCalls}DC`
+      : `${stats.fps} FPS · ${stats.drawCalls} DC · DPR ${stats.dpr.toFixed(2)}`;
   };
 
   const tick = (now: number): void => {
@@ -281,12 +454,20 @@ async function bootstrap(): Promise<void> {
     lastTs = now;
     elapsed += dt;
 
+    if (resetConfirmTimer > 0) {
+      resetConfirmTimer = Math.max(0, resetConfirmTimer - dt);
+      if (resetConfirmTimer === 0) {
+        resetSaveBtn.classList.remove('is-confirming');
+        resetSaveBtn.textContent = '重置';
+      }
+    }
+
     if (Math.abs(curMood - targetMood) > 0.002) {
       curMood += (targetMood - curMood) * Math.min(1, dt * 2.8);
     } else {
       curMood = targetMood;
     }
-    updateAtmosphere(env, elapsed, curMood);
+    updateAtmosphere(env, elapsed, curMood, world.zoneId);
 
     let inputSnap = null;
     if (playing) {

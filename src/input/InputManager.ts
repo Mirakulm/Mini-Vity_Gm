@@ -34,6 +34,7 @@ export class InputManager {
   private skillQueued: SkillId | null = null;
 
   private readonly onFirstInteract: () => void;
+  private readonly onStageTap?: (clientX: number, clientY: number) => boolean;
 
   constructor(options: {
     stageEl: HTMLElement;
@@ -45,6 +46,7 @@ export class InputManager {
     dodgeBtn: HTMLElement;
     skillBtns: Array<{ id: SkillId; el: HTMLElement }>;
     onFirstInteract: () => void;
+    onStageTap?: (clientX: number, clientY: number) => boolean;
   }) {
     this.stageEl = options.stageEl;
     this.joystickZone = options.joystickZone;
@@ -52,6 +54,7 @@ export class InputManager {
     this.joystickKnob = options.joystickKnob;
     this.joystickHint = options.joystickHint;
     this.onFirstInteract = options.onFirstInteract;
+    this.onStageTap = options.onStageTap;
 
     this.bindKeyboard();
     this.bindStageMouse();
@@ -73,7 +76,7 @@ export class InputManager {
   }
 
   private isModalOpen(): boolean {
-    return Boolean(document.querySelector('dialog[open]'));
+    return Boolean(document.querySelector('dialog[open], .modal-overlay:not(.is-hidden)'));
   }
 
   private bindKeyboard(): void {
@@ -124,6 +127,9 @@ export class InputManager {
     this.stageEl.addEventListener('pointerdown', (e) => {
       this.onFirstInteract();
       if (!this.enabled || this.isModalOpen()) return;
+      if (this.onStageTap && this.onStageTap(e.clientX, e.clientY)) {
+        return;
+      }
       if (e.pointerType === 'mouse' && e.button === 0) {
         this.mouseClientX = e.clientX;
         this.mouseClientY = e.clientY;
