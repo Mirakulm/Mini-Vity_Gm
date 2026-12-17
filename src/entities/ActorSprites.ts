@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { HERO_CLASSES, getHeroClassDef } from '../data/hero_classes';
 import {
   RO_ELEMENT_META,
   RO_SIZE_META,
@@ -6,14 +7,46 @@ import {
   getRoMobById,
   type RoMobRecord,
 } from '../data/mob_db';
-import type { HeroActionKey, ZoneId } from '../types';
+import type { HeroActionKey, HeroClassId, ZoneId } from '../types';
 
-export interface SpriteAssetEntry {
-  texture: THREE.Texture;
+export interface HeroActionManifestEntry {
+  url: string;
+  frames: number;
+  frameWidth: number;
+  frameHeight: number;
+  sheetWidth?: number;
+  sheetHeight?: number;
+  fps: number;
+  loop: boolean;
   worldWidth: number;
   worldHeight: number;
   naturalFacing: 1 | -1;
-  name?: string;
+}
+
+export interface HeroClassManifestEntry {
+  id: HeroClassId;
+  avatarUrl: string;
+  naturalFacing?: 1 | -1;
+  actions: Partial<Record<HeroActionKey, HeroActionManifestEntry>>;
+}
+
+export interface HeroesManifestFile {
+  version: number;
+  pivot: string;
+  classes: Partial<Record<HeroClassId, HeroClassManifestEntry>>;
+}
+
+export interface HeroSheetAsset {
+  classId: HeroClassId;
+  action: HeroActionKey;
+  texture: THREE.Texture;
+  frames: number;
+  fps: number;
+  loop: boolean;
+  worldWidth: number;
+  worldHeight: number;
+  naturalFacing: 1 | -1;
+  ready: boolean;
 }
 
 export interface MobSheetManifestEntry {
@@ -50,28 +83,27 @@ export interface MobSheetAsset {
 }
 
 export interface LoadedActorSprites {
-  hero: Record<HeroActionKey, SpriteAssetEntry>;
+  heroes: HeroSheetLoader;
   mobSheets: MobSheetLoader;
   shadowTex: THREE.CanvasTexture;
 }
 
-interface ManifestSpriteSpec {
-  url: string;
-  name?: string;
-  worldWidth: number;
-  worldHeight: number;
-  naturalFacing?: 1 | -1;
-}
+const ALL_HERO_ACTIONS: readonly HeroActionKey[] = [
+  'idle',
+  'move',
+  'attack',
+  'skill',
+  'ultimate',
+  'hurt',
+] as const;
 
-interface V3Manifest {
-  hero?: Partial<Record<HeroActionKey, ManifestSpriteSpec>>;
-}
-
-const DEFAULT_HERO_SPECS: Record<HeroActionKey, ManifestSpriteSpec> = {
-  idle: { url: './assets/v3/hero_idle.png', worldWidth: 2.475, worldHeight: 2.48, naturalFacing: -1 },
-  run: { url: './assets/v3/hero_run.png', worldWidth: 3.027, worldHeight: 2.436, naturalFacing: -1 },
-  slash: { url: './assets/v3/hero_slash.png', worldWidth: 2.722, worldHeight: 2.364, naturalFacing: -1 },
-  ultimate: { url: './assets/v3/hero_ultimate.png', worldWidth: 3.231, worldHeight: 3.118, naturalFacing: -1 },
+const DEFAULT_ACTION_FPS: Record<HeroActionKey, { fps: number; loop: boolean }> = {
+  idle: { fps: 10, loop: true },
+  move: { fps: 12, loop: true },
+  attack: { fps: 15, loop: false },
+  skill: { fps: 14, loop: false },
+  ultimate: { fps: 12, loop: false },
+  hurt: { fps: 14, loop: false },
 };
 
 function loadImageTexture(
@@ -125,13 +157,14 @@ function makeCanvasFallback(
   return tex;
 }
 
-function drawHeroFallback(action: HeroActionKey): THREE.CanvasTexture {
+function drawHeroFallback(classId: HeroClassId, action: HeroActionKey): THREE.CanvasTexture {
+  const cls = getHeroClassDef(classId);
   return makeCanvasFallback(256, 256, (c) => {
     c.lineJoin = 'round';
     c.strokeStyle = '#35273d';
     c.lineWidth = 6;
-    if (action === 'ultimate') {
-      c.strokeStyle = '#38bdf8';
+    if (action === 'ultimate' || action === 'skill') {
+      c.strokeStyle = cls.glowColor;
       c.lineWidth = 10;
       c.beginPath();
       c.arc(128, 72, 54, 0, Math.PI * 1.8);
@@ -139,7 +172,7 @@ function drawHeroFallback(action: HeroActionKey): THREE.CanvasTexture {
       c.strokeStyle = '#35273d';
       c.lineWidth = 6;
     }
-    c.fillStyle = '#38bdf8';
+    c.fillStyle = cls.glowColor;
     c.beginPath();
     c.ellipse(166, 152, 42, 16, 0.2, 0, Math.PI * 2);
     c.fill();
@@ -159,14 +192,14 @@ function drawHeroFallback(action: HeroActionKey): THREE.CanvasTexture {
     c.arc(128, 82, 48, Math.PI * 0.9, Math.PI * 2.1);
     c.fill();
     c.stroke();
-    c.fillStyle = '#0ea5e9';
+    c.fillStyle = cls.accentColor;
     c.beginPath();
     c.arc(110, 102, 7, 0, Math.PI * 2);
     c.arc(142, 102, 7, 0, Math.PI * 2);
     c.fill();
-    c.fillStyle = '#67e8f9';
+    c.fillStyle = cls.glowColor;
     c.beginPath();
-    c.moveTo(28, action === 'slash' ? 128 : 184);
+    c.moveTo(28, action === 'attack' ? 128 : 184);
     c.lineTo(100, 152);
     c.lineTo(106, 166);
     c.closePath();
@@ -207,6 +240,108 @@ function makeContactShadowTexture(): THREE.CanvasTexture {
   });
 }
 
+/**
+ * On-demand 6-Class Hero Animated Sprite Sheet Loader (Lazy Load).
+ * Startup loads ONLY the active class's 6 action sprite sheets (`idle`, `move`, `attack`, `skill`,
+ * `ultimate`, `hurt`). Switching class fetches that class's 6 sheets on demand and caches them.
+ */
+export class HeroSheetLoader {
+  private readonly loaded = new Map<HeroClassId, Record<HeroActionKey, HeroSheetAsset>>();
+  private readonly inflight = new Map<HeroClassId, Promise<void>>();
+  private readonly fallbacks = new Map<string, HeroSheetAsset>();
+  private lastReadyClass: HeroClassId | null = null;
+
+  constructor(private readonly manifest: HeroesManifestFile | null) {}
+
+  public isClassReady(classId: HeroClassId): boolean {
+    return this.loaded.has(classId);
+  }
+
+  public isClassLoading(classId: HeroClassId): boolean {
+    return this.inflight.has(classId);
+  }
+
+  public getAvatarUrl(classId: HeroClassId): string {
+    return this.manifest?.classes?.[classId]?.avatarUrl ?? HERO_CLASSES[classId].avatarUrl;
+  }
+
+  public preloadClass(classId: HeroClassId): Promise<void> {
+    if (this.loaded.has(classId)) return Promise.resolve();
+    const existing = this.inflight.get(classId);
+    if (existing) return existing;
+
+    const clsEntry = this.manifest?.classes?.[classId];
+
+    const promise = Promise.all(
+      ALL_HERO_ACTIONS.map(async (action) => {
+        const spec = clsEntry?.actions?.[action];
+        const url = spec?.url ?? `./assets/heroes/${classId}_${action}.png`;
+        const tex = await loadImageTexture(url, () => drawHeroFallback(classId, action), true);
+        const frames = Math.max(1, spec?.frames ?? 1);
+        tex.repeat.set(1 / frames, 1);
+        const defMeta = DEFAULT_ACTION_FPS[action];
+        return [
+          action,
+          {
+            classId,
+            action,
+            texture: tex,
+            frames,
+            fps: spec?.fps ?? defMeta.fps,
+            loop: spec?.loop ?? defMeta.loop,
+            worldWidth: spec?.worldWidth ?? 2.48,
+            worldHeight: spec?.worldHeight ?? 2.48,
+            naturalFacing: spec?.naturalFacing ?? clsEntry?.naturalFacing ?? -1,
+            ready: true,
+          } satisfies HeroSheetAsset,
+        ] as const;
+      }),
+    ).then((entries) => {
+      const record = Object.fromEntries(entries) as Record<HeroActionKey, HeroSheetAsset>;
+      this.loaded.set(classId, record);
+      this.lastReadyClass = classId;
+      this.inflight.delete(classId);
+    });
+
+    this.inflight.set(classId, promise);
+    return promise;
+  }
+
+  public getActionSheet(classId: HeroClassId, action: HeroActionKey): HeroSheetAsset {
+    const classRecord = this.loaded.get(classId);
+    if (classRecord) {
+      return classRecord[action];
+    }
+
+    // Kick off lazy load in the background while smoothly displaying the last ready class
+    void this.preloadClass(classId);
+    if (this.lastReadyClass) {
+      const readyRec = this.loaded.get(this.lastReadyClass);
+      if (readyRec) return readyRec[action];
+    }
+
+    const key = `${classId}_${action}`;
+    let fb = this.fallbacks.get(key);
+    if (!fb) {
+      const defMeta = DEFAULT_ACTION_FPS[action];
+      fb = {
+        classId,
+        action,
+        texture: drawHeroFallback(classId, action),
+        frames: 1,
+        fps: defMeta.fps,
+        loop: defMeta.loop,
+        worldWidth: 2.48,
+        worldHeight: 2.48,
+        naturalFacing: -1,
+        ready: false,
+      };
+      this.fallbacks.set(key, fb);
+    }
+    return fb;
+  }
+}
+
 /** Computes proportional 3D world dimensions from RO sprite cell size & RO Size/MVP tier */
 function computeMobWorldDimensions(
   frameW: number,
@@ -216,7 +351,6 @@ function computeMobWorldDimensions(
   const safeH = Math.max(24, frameH);
   const safeW = Math.max(20, frameW);
   const aspect = Math.min(2.15, Math.max(0.42, safeW / safeH));
-  // Normalize RO pixel height (~39..279px) into cohesive 3D world height relative to 2.48m Hero
   const baseNormalizedH = Math.min(2.45, Math.max(1.18, safeH / 72));
   const sizeScale = RO_SIZE_META[roMob.size].scaleMultiplier;
   const bossScale = roMob.isBoss ? 1.48 : 1.0;
@@ -227,8 +361,6 @@ function computeMobWorldDimensions(
 
 /**
  * On-demand per-zone RO Animated Sprite Sheet Loader & Cache.
- * Only loads the 7 monster sprite sheets assigned to the active zone at startup,
- * dynamically fetching other zones' monster sheets upon zone warp.
  */
 export class MobSheetLoader {
   private readonly manifestMap = new Map<number, MobSheetManifestEntry>();
@@ -268,7 +400,6 @@ export class MobSheetLoader {
 
     const promise = loadImageTexture(meta.sheetUrl, () => drawRoMobFallback(roMob), true).then((tex) => {
       const frames = Math.max(1, meta.frames);
-      // Set repeat metadata for standard UV offset compatibility as well
       tex.repeat.set(1 / frames, 1);
       const dims = computeMobWorldDimensions(meta.frameWidth, meta.frameHeight, roMob);
       const asset: MobSheetAsset = {
@@ -292,7 +423,6 @@ export class MobSheetLoader {
     return promise;
   }
 
-  /** Synchronously returns the cached sheet or kicks off lazy loading & returns a pastel placeholder */
   public getSheet(mobId: number): MobSheetAsset {
     const loaded = this.loadedAssets.get(mobId);
     if (loaded) return loaded;
@@ -334,37 +464,23 @@ async function fetchJsonOrNull<T>(url: string): Promise<T | null> {
   }
 }
 
-export async function loadActorSprites(initialZone: ZoneId = 'southwind'): Promise<LoadedActorSprites> {
-  const [heroManifest, mobsManifest] = await Promise.all([
-    fetchJsonOrNull<V3Manifest>('./assets/v3/manifest.json'),
+export async function loadActorSprites(
+  initialZone: ZoneId = 'southwind',
+  initialClass: HeroClassId = 'knight',
+): Promise<LoadedActorSprites> {
+  const [heroesManifest, mobsManifest] = await Promise.all([
+    fetchJsonOrNull<HeroesManifestFile>('./assets/heroes/heroes_manifest.json'),
     fetchJsonOrNull<MobsManifestFile>('./assets/mobs/mobs_manifest.json'),
   ]);
 
-  const heroActions: HeroActionKey[] = ['idle', 'run', 'slash', 'ultimate'];
+  const heroes = new HeroSheetLoader(heroesManifest);
   const mobSheets = new MobSheetLoader(mobsManifest);
 
-  const [heroEntries] = await Promise.all([
-    Promise.all(
-      heroActions.map(async (key) => {
-        const spec = { ...DEFAULT_HERO_SPECS[key], ...(heroManifest?.hero?.[key] ?? {}) };
-        const texture = await loadImageTexture(spec.url, () => drawHeroFallback(key), false);
-        return [
-          key,
-          {
-            texture,
-            worldWidth: spec.worldWidth,
-            worldHeight: spec.worldHeight,
-            naturalFacing: spec.naturalFacing ?? -1,
-          } satisfies SpriteAssetEntry,
-        ] as const;
-      }),
-    ),
-    // Lazy loading discipline: ONLY preload the active starting zone's 7 RO monster sprite sheets!
-    mobSheets.preloadZone(initialZone),
-  ]);
+  // Lazy loading discipline: ONLY preload active Hero Class (6 sheets) + starting Zone mobs (7 sheets)!
+  await Promise.all([heroes.preloadClass(initialClass), mobSheets.preloadZone(initialZone)]);
 
   return {
-    hero: Object.fromEntries(heroEntries) as Record<HeroActionKey, SpriteAssetEntry>,
+    heroes,
     mobSheets,
     shadowTex: makeContactShadowTexture(),
   };

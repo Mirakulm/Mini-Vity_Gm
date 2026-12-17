@@ -23,26 +23,41 @@ import {
 import type { LoadedActorSprites } from './ActorSprites';
 import type { SoundManager } from '../audio/SoundManager';
 import type { ProgressionStore } from '../progression/ProgressionStore';
+import { getHeroClassDef } from '../data/hero_classes';
+import {
+  RO_JOBS_DB,
+  getSkillById,
+  type ComputedJobCombatProfile,
+  type RoSkillDef,
+} from '../data/jobs_db';
 import {
   RO_ELEMENT_META,
   computeRoDefenseFactor,
   evaluateRoElementalDamage,
+  evaluateRoFullElementDamage,
   formatRoAttrSizeTag,
   formatRoBossSubTag,
   getBestSkillAgainstRoMob,
   getRoMobById,
+  roElemToVisualElement,
+  type RoElementType,
   type RoMobRecord,
 } from '../data/mob_db';
 import {
   ELEMENT_META,
   ELEMENT_ORDER,
-  SKILL_ELEMENT_MAP,
+  type ActiveBuffBadge,
   type ElementType,
+  type EquippedSkillHudSlot,
   type HeroActionKey,
+  type HeroClassId,
   type HudStateSnapshot,
   type InputSnapshot,
   type MinimapMarker,
+  type PotionHudSlot,
+  type PotionSlotIndex,
   type SkillId,
+  type SkillPageIndex,
   type ZoneId,
 } from '../types';
 
@@ -90,6 +105,10 @@ interface MonsterUnit {
   specialCd: number;
   dashCd: number;
   phase2: boolean;
+  ashTimer: number;
+  poisonTimer: number;
+  chillTimer: number;
+  poisonTickTimer: number;
 }
 
 interface GoldenChestUnit {
@@ -111,7 +130,9 @@ interface AfterimageGhost {
   rollZ: number;
   scaleX: number;
   scaleY: number;
+  classId: HeroClassId;
   action: HeroActionKey;
+  frameIdx: number;
   age: number;
   duration: number;
   tint: [number, number, number];
@@ -167,6 +188,14 @@ interface Skill2Orb {
   detonated: boolean;
   stormTimer: number;
   tickTimer: number;
+  dmg?: number;
+  roElem?: RoElementType;
+  radiusMult?: number;
+  chillSec?: number;
+  ashSec?: number;
+  poisonSec?: number;
+  piercing?: boolean;
+  hitIds?: Set<number>;
 }
 
 interface Skill3Stage {
@@ -178,6 +207,9 @@ interface Skill3Stage {
   totalSteps: number;
   cloneCount: number;
   finished: boolean;
+  dmgMult?: number;
+  roElem?: RoElementType;
+  isMagic?: boolean;
 }
 
 interface Skill4Vortex {
@@ -187,6 +219,11 @@ interface Skill4Vortex {
   timer: number;
   tickIdx: number;
   slammed: boolean;
+  dmgMult?: number;
+  roElem?: RoElementType;
+  isMagic?: boolean;
+  lingeringField?: boolean;
+  sanctuaryHeal?: boolean;
 }
 
 interface ActiveHomingTornado {
@@ -195,6 +232,8 @@ interface ActiveHomingTornado {
   z: number;
   timer: number;
   tickTimer: number;
+  dmg?: number;
+  roElem?: RoElementType;
 }
 
 interface ActiveChainBolt {
@@ -210,6 +249,69 @@ interface ActiveAstralField {
   timer: number;
   maxTimer: number;
   tickTimer: number;
+  roElem?: RoElementType;
+  dmg?: number;
+}
+
+interface ActiveFalconStrike {
+  x: number;
+  y: number;
+  z: number;
+  tx: number;
+  tz: number;
+  age: number;
+  duration: number;
+  hit: boolean;
+  dmg: number;
+}
+
+interface ActiveArrowRain {
+  x: number;
+  z: number;
+  radius: number;
+  timer: number;
+  tickTimer: number;
+  dmg: number;
+  roElem: RoElementType;
+}
+
+interface ActiveSkyMeteor {
+  x: number;
+  y: number;
+  z: number;
+  vy: number;
+  radius: number;
+  hit: boolean;
+  dmg: number;
+  roElem: RoElementType;
+}
+
+interface ActiveHolySanctuary {
+  x: number;
+  z: number;
+  radius: number;
+  timer: number;
+  maxTimer: number;
+  tickTimer: number;
+  healAmt: number;
+  dmg: number;
+}
+
+interface ActiveBuffEffect {
+  id: string;
+  icon: string;
+  label: string;
+  remaining: number;
+  duration: number;
+  color: string;
+  atkPct: number;
+  matkPct: number;
+  aspdPct: number;
+  movePct: number;
+  critBonus: number;
+  dmgRedPct: number;
+  kyrieShield: number;
+  cdRateBonus: number;
 }
 
 interface LightningStrikeZone {
@@ -306,6 +408,7 @@ const _clickProj = new THREE.Vector3();
 
 export class CombatWorld3D {
   public readonly hero = {
+    classId: 'knight' as HeroClassId,
     x: 0.6,
     y: 2.05,
     z: 4.6,
@@ -334,17 +437,24 @@ export class CombatWorld3D {
     expToNext: 120,
     hp: 360,
     maxHp: 360,
+    sp: 180,
+    maxSp: 180,
     atk: 46,
+    matk: 42,
+    aspd: 1.0,
+    crit: 18,
+    moveSpeedMult: 1.0,
     combo: 0,
     comboExpire: 0,
     dodgeCharges: 1,
     dodgeRechargeTimer: 0,
-    dodgeMaxCd: 1.0,
-    skillCds: { 1: 0, 2: 0, 3: 0, 4: 0 } as Record<SkillId, number>,
-    skillMaxCds: { 1: 3.4, 2: 5.0, 3: 6.8, 4: 11.0 } as Record<SkillId, number>,
+    dodgeMaxCd: 1.15,
+    skillCds: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } as Record<SkillId, number>,
+    skillMaxCds: { 1: 3.4, 2: 5.0, 3: 6.8, 4: 11.0, 5: 14.0 } as Record<SkillId, number>,
   };
 
   public autoEnabled = false;
+  private combatProfile!: ComputedJobCombatProfile;
 
   private readonly addStream: Stream3D;
   private readonly normStream: Stream3D;
@@ -367,11 +477,20 @@ export class CombatWorld3D {
   private readonly tornadoes: ActiveHomingTornado[] = [];
   private readonly chainBolts: ActiveChainBolt[] = [];
   private readonly astralFields: ActiveAstralField[] = [];
+  private readonly falconStrikes: ActiveFalconStrike[] = [];
+  private readonly arrowRains: ActiveArrowRain[] = [];
+  private readonly skyMeteors: ActiveSkyMeteor[] = [];
+  private readonly sanctuaries: ActiveHolySanctuary[] = [];
   private readonly lightningZones: LightningStrikeZone[] = [];
   private readonly chargeLanes: BossChargeLane[] = [];
   private readonly overheadBars: OverheadBar[] = [];
   private readonly worldTags: WorldPromptTag[] = [];
   private readonly minimapMarkers: MinimapMarker[] = [];
+
+  private readonly skillCdsById = new Map<string, { remaining: number; total: number }>();
+  private readonly activeBuffs = new Map<string, ActiveBuffEffect>();
+  private readonly triResonanceElements = new Set<'fire' | 'water' | 'wind'>();
+  private readonly potionCds: [number, number, number] = [0, 0, 0];
 
   private readonly dummy = new THREE.Object3D();
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -379,18 +498,29 @@ export class CombatWorld3D {
   private readonly titleDummyCam = new THREE.PerspectiveCamera();
 
   private elapsed = 0;
+  private currentHeroFrame = 0;
+  private classLoading = false;
+  private pendingClassRequest: HeroClassId | null = null;
   private hitstopTimer = 0;
   private slowMoTimer = 0;
   private portalArrivalCooldown = 2.0;
   private shrineCooldown = 0;
   private shrineBuffTimer = 0;
   private chainBoltCd = 0;
+  private autoBowlingCd = 0;
+  private swordWaveCd = 0;
+  private falconDiveCd = 0;
+  private divinePunishCd = 0;
+  private cicadaCd = 0;
   private nextEntityId = 1;
   private footDustAccum = 0;
   private dashTrailAccum = 0;
   private skill1TrailAccum = 0;
   private skill1DirX = 0;
   private skill1DirZ = -1;
+  private activeDashRatio = 2.35;
+  private activeDashRoElem: RoElementType = 'wind';
+  private activeDashIsMagic = false;
   private readonly skill1HitIds = new Set<number>();
 
   constructor(
@@ -405,16 +535,23 @@ export class CombatWorld3D {
     this.addStream = new Stream3D(world.scene, true, 42000, 6);
     this.normStream = new Stream3D(world.scene, false, 16000, 4);
 
-    this.heroBody = createActorBatch(env, sprites.hero.idle.texture, 1, 'HeroBodyOpaque', {
+    this.hero.classId = progression.state.heroClass;
+    this.hero.element = getHeroClassDef(this.hero.classId).defaultElement;
+
+    const initIdleSheet = sprites.heroes.getActionSheet(this.hero.classId, 'idle');
+    this.heroBody = createActorBatch(env, initIdleSheet.texture, 1, 'HeroBodyOpaque', {
       transparent: false,
       renderOrder: 4,
       alphaTest: 0.36,
+      sheetFrames: initIdleSheet.frames,
     });
     world.scene.add(this.heroBody.mesh);
 
-    this.heroGhosts = createActorBatch(env, sprites.hero.slash.texture, 16, 'HeroGhostsTranslucent', {
+    const initSkillSheet = sprites.heroes.getActionSheet(this.hero.classId, 'skill');
+    this.heroGhosts = createActorBatch(env, initSkillSheet.texture, 16, 'HeroGhostsTranslucent', {
       transparent: true,
       renderOrder: 5,
+      sheetFrames: initSkillSheet.frames,
     });
     this.heroGhosts.mesh.visible = false;
     world.scene.add(this.heroGhosts.mesh);
@@ -470,22 +607,85 @@ export class CombatWorld3D {
   public syncStatsFromStore(refillHp = false): void {
     const s = this.progression.state;
     const h = this.hero;
+    this.combatProfile = this.progression.getComputedProfile(h.classId);
+    const p = this.combatProfile;
     h.level = s.level;
     h.exp = s.exp;
     h.expToNext = s.expToNext;
-    h.maxHp = 360 + (s.level - 1) * 55;
-    h.atk = 52 + (s.level - 1) * 10 + (s.jobLevel - 1) * 3;
+    h.maxHp = Math.max(120, Math.round(p.maxHp));
+    h.maxSp = Math.max(60, Math.round(p.maxSp));
+    h.atk = Math.max(15, Math.round(p.atk));
+    h.matk = Math.max(15, Math.round(p.matk));
+    h.aspd = p.aspd;
+    h.crit = Math.round(p.critPct * 100);
+    h.moveSpeedMult = p.moveSpeedMult;
     if (refillHp || h.hp > h.maxHp) {
       h.hp = h.maxHp;
     }
-    const maxCharges = this.progression.modifiers.maxDodgeCharges;
+    if (refillHp || h.sp > h.maxSp) {
+      h.sp = h.maxSp;
+    }
+    const maxCharges = this.getEffectiveMaxDodgeCharges();
     if (h.dodgeCharges > maxCharges) h.dodgeCharges = maxCharges;
     if (refillHp) h.dodgeCharges = maxCharges;
+  }
+
+  private getEffectiveMaxDodgeCharges(): number {
+    let maxCharges = this.combatProfile?.extraDodgeCharges ?? 1;
+    if (this.combatProfile?.affixSet.has('nj_cicada_blink')) {
+      maxCharges = Math.max(maxCharges, 2);
+    }
+    return maxCharges;
+  }
+
+  public async switchHeroClass(classId: HeroClassId): Promise<void> {
+    if (this.hero.classId === classId && this.sprites.heroes.isClassReady(classId)) return;
+    this.pendingClassRequest = classId;
+    this.classLoading = true;
+    await this.sprites.heroes.preloadClass(classId);
+    if (this.pendingClassRequest !== classId) return;
+
+    this.classLoading = false;
+    this.hero.classId = classId;
+    this.progression.setHeroClass(classId);
+    const cls = getHeroClassDef(classId);
+    this.hero.element = cls.defaultElement;
+    this.hero.imbueTimer = 0;
+    this.activeBuffs.clear();
+    this.triResonanceElements.clear();
+    this.skillCdsById.clear();
+    this.syncStatsFromStore(true);
+
+    this.sound.playSkill1Ding();
+    const elemHex = ELEMENT_META[cls.defaultElement].hex;
+    this.rings.push({
+      x: this.hero.x,
+      z: this.hero.z,
+      r0: 0.45,
+      r1: 3.8,
+      width: 0.52,
+      hex: elemHex,
+      age: 0,
+      duration: 0.44,
+    });
+    this.emitSparkBurst(this.hero.x, this.hero.y + 1.2, this.hero.z, 28, elemHex, 0xffffff);
+    this.overlay.spawnDamage(this.hero.x, this.hero.y + 3.05, this.hero.z, 0, {
+      label: `轉職覺醒 · ${cls.name}!`,
+      color: cls.glowColor,
+    });
   }
 
   public resetToFreshSave(): void {
     this.progression.resetAll();
     this.shrineBuffTimer = 0;
+    this.activeBuffs.clear();
+    this.triResonanceElements.clear();
+    this.skillCdsById.clear();
+    this.potionCds[0] = 0;
+    this.potionCds[1] = 0;
+    this.potionCds[2] = 0;
+    this.hero.classId = this.progression.state.heroClass;
+    this.hero.element = getHeroClassDef(this.hero.classId).defaultElement;
     this.hero.combo = 0;
     this.hero.comboExpire = 0;
     this.syncStatsFromStore(true);
@@ -517,6 +717,134 @@ export class CombatWorld3D {
       color: '#fde047',
     });
     return true;
+  }
+
+  public usePotion(idx: PotionSlotIndex): boolean {
+    if (this.potionCds[idx] > 0) return false;
+    const h = this.hero;
+    const potBonus = this.combatProfile?.potionHealBonus ?? 1.0;
+    if (idx === 0) {
+      if (!this.progression.consumePotion('hp')) return false;
+      this.potionCds[0] = 2.5;
+      const heal = Math.max(120, Math.round(h.maxHp * 0.35 * potBonus));
+      h.hp = Math.min(h.maxHp, h.hp + heal);
+      this.sound.playSkill1Ding();
+      this.emitSparkBurst(h.x, h.y + 1.1, h.z, 16, 0x4ade80, 0x86efac);
+      this.overlay.spawnDamage(h.x, h.y + 2.5, h.z, heal, { heal: true });
+      return true;
+    }
+    if (idx === 1) {
+      if (!this.progression.consumePotion('sp')) return false;
+      this.potionCds[1] = 2.5;
+      const spGain = Math.max(70, Math.round(h.maxSp * 0.4 * potBonus));
+      h.sp = Math.min(h.maxSp, h.sp + spGain);
+      this.sound.playSkill1Ding();
+      this.emitSparkBurst(h.x, h.y + 1.1, h.z, 16, 0x38bdf8, 0xbae6fd);
+      this.overlay.spawnDamage(h.x, h.y + 2.5, h.z, 0, {
+        label: `+${spGain} SP`,
+        color: '#7dd3fc',
+      });
+      return true;
+    }
+    if (!this.progression.consumePotion('awake')) return false;
+    this.potionCds[2] = 8.0;
+    this.activeBuffs.set('awake_pot', {
+      id: 'awake_pot',
+      icon: '⚡',
+      label: '覺醒藥水',
+      remaining: 25,
+      duration: 25,
+      color: '#fbbf24',
+      atkPct: 0.1,
+      matkPct: 0.1,
+      aspdPct: 0.22,
+      movePct: 0.12,
+      critBonus: 8,
+      dmgRedPct: 0,
+      kyrieShield: 0,
+      cdRateBonus: 0.15,
+    });
+    this.sound.playLevelUp();
+    this.rings.push({ x: h.x, z: h.z, r0: 0.4, r1: 3.4, width: 0.46, hex: 0xfacc15, age: 0, duration: 0.36 });
+    this.emitSparkBurst(h.x, h.y + 1.2, h.z, 22, 0xfacc15, 0xfef08a);
+    this.overlay.spawnDamage(h.x, h.y + 2.8, h.z, 0, {
+      label: '⚡ 覺醒藥水 · 攻速+22%·移速+12%!',
+      color: '#fde047',
+    });
+    return true;
+  }
+
+  public toggleSkillPage(): SkillPageIndex {
+    const next = this.progression.toggleSkillPage();
+    this.overlay.spawnDamage(this.hero.x, this.hero.y + 2.5, this.hero.z, 0, {
+      label: `技能頁切換 · 第 ${next + 1} 頁`,
+      color: '#a5f3fc',
+    });
+    return next;
+  }
+
+  public gmAddLevels(): void {
+    const s = this.progression.state;
+    const h = this.hero;
+    s.level += 5;
+    s.jobLevel += 3;
+    s.exp = 0;
+    s.jobExp = 0;
+    s.expToNext = Math.round(s.expToNext * Math.pow(1.26, 5));
+    s.jobExpToNext = Math.round(s.jobExpToNext * Math.pow(1.24, 3));
+    s.starCores += 5;
+    this.progression.save();
+    this.syncStatsFromStore(true);
+    this.sound.playLevelUp();
+    this.pillars.push({ x: h.x, y: h.y, z: h.z, height: 11, radius: 1.3, hex: 0xffe474, age: 0, duration: 0.72 });
+    this.emitSparkBurst(h.x, h.y + 1.4, h.z, 36, 0xffe474, 0x76f6ff);
+    this.overlay.spawnDamage(h.x, h.y + 3.4, h.z, 0, {
+      label: `GM +5 Base / +3 Job! (Lv.${h.level})`,
+      color: '#fde047',
+    });
+  }
+
+  public gmFullRestore(): void {
+    const h = this.hero;
+    this.syncStatsFromStore(true);
+    this.skillCdsById.clear();
+    this.potionCds[0] = 0;
+    this.potionCds[1] = 0;
+    this.potionCds[2] = 0;
+    h.dodgeCharges = this.getEffectiveMaxDodgeCharges();
+    this.sound.playSkill1Ding();
+    this.rings.push({ x: h.x, z: h.z, r0: 0.4, r1: 3.8, width: 0.55, hex: 0x4ade80, age: 0, duration: 0.4 });
+    this.emitSparkBurst(h.x, h.y + 1.2, h.z, 26, 0x4ade80, 0x67e8f9);
+    this.overlay.spawnDamage(h.x, h.y + 3.0, h.z, 0, {
+      label: 'GM 全滿回復 + 清除冷卻!',
+      color: '#4ade80',
+    });
+  }
+
+  public gmSpawnOrRespawnBoss(): void {
+    const boss = this.monsters.find((m) => m.kind === 'boss');
+    if (boss) {
+      boss.alive = true;
+      boss.hp = boss.maxHp;
+      boss.phase2 = false;
+      boss.x = boss.spawnX;
+      boss.z = boss.spawnZ;
+      boss.y = getWalkableHeight(boss.x, boss.z);
+      boss.vx = 0;
+      boss.vz = 0;
+      boss.ashTimer = 0;
+      boss.poisonTimer = 0;
+      boss.chillTimer = 0;
+      boss.poisonTickTimer = 0;
+      this.sound.playBossWarn();
+      this.pillars.push({ x: boss.x, y: boss.y, z: boss.z, height: 14, radius: 1.6, hex: 0xf43f5e, age: 0, duration: 0.7 });
+      this.overlay.spawnDamage(boss.x, boss.y + 4.0, boss.z, 0, {
+        label: `GM 召喚 MVP · ${boss.roDef.name}!`,
+        color: '#fda4af',
+      });
+      return;
+    }
+    this.warpToZone('thunder_altar');
   }
 
   public warpToZone(targetZone: ZoneId, forceRebuild = false): void {
@@ -566,6 +894,10 @@ export class CombatWorld3D {
     this.tornadoes.length = 0;
     this.chainBolts.length = 0;
     this.astralFields.length = 0;
+    this.falconStrikes.length = 0;
+    this.arrowRains.length = 0;
+    this.skyMeteors.length = 0;
+    this.sanctuaries.length = 0;
     this.lightningZones.length = 0;
     this.chargeLanes.length = 0;
 
@@ -617,10 +949,14 @@ export class CombatWorld3D {
         squashX: 1,
         squashY: 1,
         hopPhase: idx * 0.85,
-        attackCd: 1.0 + (idx % 4) * 0.35,
-        specialCd: isElite ? 3.8 : 0,
+        attackCd: 1.2 + (idx % 4) * 0.4,
+        specialCd: isElite ? 4.4 : 0,
         dashCd: 0,
         phase2: false,
+        ashTimer: 0,
+        poisonTimer: 0,
+        chillTimer: 0,
+        poisonTickTimer: 0,
       });
     });
 
@@ -657,10 +993,14 @@ export class CombatWorld3D {
         squashX: 1,
         squashY: 1,
         hopPhase: 0,
-        attackCd: 1.2,
-        specialCd: 3.4,
-        dashCd: 5.8,
+        attackCd: 1.5,
+        specialCd: 4.2,
+        dashCd: 6.8,
         phase2: false,
+        ashTimer: 0,
+        poisonTimer: 0,
+        chillTimer: 0,
+        poisonTickTimer: 0,
       });
     }
 
@@ -747,6 +1087,37 @@ export class CombatWorld3D {
     return this.posVec.set(this.hero.x, this.hero.y + this.hero.jumpY * 0.45 + 1.0, this.hero.z);
   }
 
+  private getActiveBuffTotals() {
+    let atkPct = 0;
+    let matkPct = 0;
+    let aspdPct = 0;
+    let movePct = 0;
+    let critBonus = 0;
+    let dmgRedPct = 0;
+    let cdRateBonus = 0;
+    for (const b of this.activeBuffs.values()) {
+      atkPct += b.atkPct;
+      matkPct += b.matkPct;
+      aspdPct += b.aspdPct;
+      movePct += b.movePct;
+      critBonus += b.critBonus;
+      dmgRedPct = Math.min(0.65, dmgRedPct + b.dmgRedPct);
+      cdRateBonus += b.cdRateBonus;
+    }
+    return { atkPct, matkPct, aspdPct, movePct, critBonus, dmgRedPct, cdRateBonus };
+  }
+
+  private getEquippedSkillForSlot(slot: SkillId): { def: RoSkillDef; level: number } | null {
+    const build = this.progression.getBuild(this.hero.classId);
+    const page = this.progression.state.activeSkillPage;
+    const skillId = build.hotbar[page * 5 + (slot - 1)];
+    if (!skillId) return null;
+    const def = getSkillById(this.hero.classId, skillId);
+    if (!def) return null;
+    const level = Math.max(1, build.skillLevels[skillId] ?? 1);
+    return { def, level };
+  }
+
   public update(
     dt: number,
     playing: boolean,
@@ -755,23 +1126,51 @@ export class CombatWorld3D {
     camPitch: number,
   ): void {
     this.elapsed += dt;
-    const mods = this.progression.modifiers;
     const h = this.hero;
+    const cls = getHeroClassDef(h.classId);
+    const p = this.combatProfile;
+    const buffTotals = this.getActiveBuffTotals();
 
     this.portalArrivalCooldown = Math.max(0, this.portalArrivalCooldown - dt);
     this.shrineCooldown = Math.max(0, this.shrineCooldown - dt);
     this.shrineBuffTimer = Math.max(0, this.shrineBuffTimer - dt);
     this.chainBoltCd = Math.max(0, this.chainBoltCd - dt);
+    this.autoBowlingCd = Math.max(0, this.autoBowlingCd - dt);
+    this.swordWaveCd = Math.max(0, this.swordWaveCd - dt);
+    this.falconDiveCd = Math.max(0, this.falconDiveCd - dt);
+    this.divinePunishCd = Math.max(0, this.divinePunishCd - dt);
+    this.cicadaCd = Math.max(0, this.cicadaCd - dt);
 
-    const cdRate = this.shrineBuffTimer > 0 ? 2.0 : 1.0;
+    for (let i = 0; i < 3; i++) {
+      this.potionCds[i] = Math.max(0, this.potionCds[i] - dt);
+    }
+    for (const [bid, b] of this.activeBuffs.entries()) {
+      b.remaining -= dt;
+      if (b.remaining <= 0) {
+        this.activeBuffs.delete(bid);
+      }
+    }
 
-    // Multi-charge dodge regeneration (Tech Surv-2 unlocks 2 charges!)
-    if (h.dodgeCharges < mods.maxDodgeCharges) {
+    const cdRate = (this.shrineBuffTimer > 0 ? 2.0 : 1.0) * p.cdRateMult * (1 + buffTotals.cdRateBonus);
+
+    if (playing) {
+      const hpRegen = cls.perks.hpRegenPerSec + p.hpRegenPct;
+      if (hpRegen > 0 && h.hp < h.maxHp) {
+        h.hp = Math.min(h.maxHp, h.hp + h.maxHp * hpRegen * dt);
+      }
+      if (h.sp < h.maxSp) {
+        const spRegen = 0.045 + p.spRegenPct + (this.shrineBuffTimer > 0 ? 0.08 : 0);
+        h.sp = Math.min(h.maxSp, h.sp + h.maxSp * spRegen * dt);
+      }
+    }
+
+    const maxCharges = this.getEffectiveMaxDodgeCharges();
+    if (h.dodgeCharges < maxCharges) {
       h.dodgeRechargeTimer += dt * cdRate;
       if (h.dodgeRechargeTimer >= h.dodgeMaxCd) {
         h.dodgeRechargeTimer -= h.dodgeMaxCd;
-        h.dodgeCharges = Math.min(mods.maxDodgeCharges, h.dodgeCharges + 1);
-        if (h.dodgeCharges >= mods.maxDodgeCharges) {
+        h.dodgeCharges = Math.min(maxCharges, h.dodgeCharges + 1);
+        if (h.dodgeCharges >= maxCharges) {
           h.dodgeRechargeTimer = 0;
         }
       }
@@ -789,12 +1188,35 @@ export class CombatWorld3D {
     if (h.imbueTimer > 0) {
       h.imbueTimer = Math.max(0, h.imbueTimer - dt);
       if (h.imbueTimer === 0) {
-        h.element = 'wind';
+        h.element = cls.defaultElement;
       }
     }
 
-    for (const sid of [1, 2, 3, 4] as SkillId[]) {
-      h.skillCds[sid] = Math.max(0, h.skillCds[sid] - dt * cdRate);
+    for (const [skillId, entry] of this.skillCdsById.entries()) {
+      entry.remaining = Math.max(0, entry.remaining - dt * cdRate);
+      if (entry.remaining <= 0) {
+        this.skillCdsById.delete(skillId);
+      }
+    }
+    for (const sid of [1, 2, 3, 4, 5] as SkillId[]) {
+      const equipped = this.getEquippedSkillForSlot(sid);
+      if (equipped) {
+        const entry = this.skillCdsById.get(equipped.def.id);
+        h.skillCds[sid] = entry ? entry.remaining : 0;
+        h.skillMaxCds[sid] = entry ? entry.total : equipped.def.cooldown;
+      } else {
+        h.skillCds[sid] = 0;
+        h.skillMaxCds[sid] = 1;
+      }
+    }
+
+    if (playing && input) {
+      if (input.pageTogglePressed) {
+        this.toggleSkillPage();
+      }
+      if (input.potionPressed !== null) {
+        this.usePotion(input.potionPressed);
+      }
     }
 
     const freezeActors = this.hitstopTimer > 0;
@@ -810,8 +1232,8 @@ export class CombatWorld3D {
     if (!playing) {
       h.actionKey = 'idle';
       h.jumpY = 0;
-      h.squashX = 1 + Math.sin(this.elapsed * 2.8) * 0.022;
-      h.squashY = 1 - Math.sin(this.elapsed * 2.8) * 0.022;
+      h.squashX = 1 + Math.sin(this.elapsed * 2.4) * 0.02;
+      h.squashY = 1 - Math.sin(this.elapsed * 2.4) * 0.02;
       this.updateMonstersIdle(dt);
       this.syncTransforms(camYaw, camPitch, dt);
       this.renderVfxStreams(dt, camYaw);
@@ -900,16 +1322,16 @@ export class CombatWorld3D {
     ch.opened = true;
     ch.respawnTimer = 26.0;
 
-    const mods = this.progression.modifiers;
-    const bonusCore = ch.isRoyal ? 2 : mods.rewardMult > 1.1 && Math.random() < 0.45 ? 2 : 1;
-    const goldGain = Math.round((ch.isRoyal ? 160 : 72) * mods.rewardMult);
-    const expGain = Math.round((ch.isRoyal ? 140 : 65) * mods.rewardMult);
+    const rewardMult = 1.0;
+    const bonusCore = ch.isRoyal ? 2 : rewardMult > 1.1 && Math.random() < 0.45 ? 2 : 1;
+    const goldGain = Math.round((ch.isRoyal ? 160 : 72) * rewardMult);
+    const expGain = Math.round((ch.isRoyal ? 140 : 65) * rewardMult);
 
     this.sound.playLevelUp();
     this.progression.addStarCores(bonusCore);
     this.progression.addGold(goldGain);
     this.progression.recordChestOpened();
-    this.grantExp(expGain);
+    this.grantExp(expGain, Math.round(expGain * 0.75));
 
     this.pillars.push({
       x: ch.x,
@@ -1030,25 +1452,41 @@ export class CombatWorld3D {
   }
 
   private computeAutoAiInput(manual: InputSnapshot | null, camYaw: number): InputSnapshot {
-    if (manual && (manual.isManualMoving || manual.attackPressed || manual.dodgePressed || manual.skillPressed)) {
+    if (
+      manual &&
+      (manual.isManualMoving ||
+        manual.attackPressed ||
+        manual.dodgePressed ||
+        manual.skillPressed ||
+        manual.potionPressed !== null ||
+        manual.pageTogglePressed)
+    ) {
       return manual;
     }
 
     const h = this.hero;
-    const mods = this.progression.modifiers;
+    const p = this.combatProfile;
     let moveX = 0;
     let moveY = 0;
     let dodgePressed = false;
     let attackHeld = false;
     let skillPressed: SkillId | null = null;
+    let potionPressed: PotionSlotIndex | null = null;
 
+    if (h.hp < h.maxHp * 0.45 && this.potionCds[0] <= 0 && this.progression.state.potions.hp > 0) {
+      potionPressed = 0;
+    } else if (h.sp < h.maxSp * 0.2 && this.potionCds[1] <= 0 && this.progression.state.potions.sp > 0) {
+      potionPressed = 1;
+    }
+
+    const smartAutoLoot = true;
     // 1. Dodge out of Boss crimson lightning circles
     for (const lz of this.lightningZones) {
       if (lz.struck) continue;
       const dx = h.x - lz.x;
       const dz = h.z - lz.z;
       const d = Math.hypot(dx, dz);
-      const triggerFrac = mods.smartAutoLoot ? 0.25 : 0.42;
+      const triggerFrac = smartAutoLoot ? 0.25 : 0.42;
       if (d < lz.radius + 0.9 && h.dodgeCharges > 0 && lz.elapsed > lz.delay * triggerFrac) {
         const outX = d > 0.05 ? dx / d : 1;
         const outZ = d > 0.05 ? dz / d : 0;
@@ -1060,8 +1498,8 @@ export class CombatWorld3D {
       }
     }
 
-    // Smart Auto (Tech Surv-4): also dodge sideways out of Boss charge lanes!
-    if (!dodgePressed && mods.smartAutoLoot && h.dodgeCharges > 0) {
+    // Smart Auto: dodge sideways out of Boss charge lanes
+    if (!dodgePressed && smartAutoLoot && h.dodgeCharges > 0) {
       for (const cl of this.chargeLanes) {
         if (cl.charging) continue;
         const relX = h.x - cl.x0;
@@ -1079,8 +1517,8 @@ export class CombatWorld3D {
       }
     }
 
-    // Smart Auto (Tech Surv-4): prioritize looting nearby unopened Golden Chests or ready Buff Shrine!
-    if (!dodgePressed && mods.smartAutoLoot) {
+    // Smart Auto: prioritize looting nearby unopened Golden Chests or ready Buff Shrine
+    if (!dodgePressed && smartAutoLoot) {
       let lootTarget: { x: number; z: number } | null = null;
       let bestLootD = 16.5;
       for (const ch of this.chests) {
@@ -1108,6 +1546,8 @@ export class CombatWorld3D {
           attackHeld: false,
           dodgePressed: false,
           skillPressed: null,
+          potionPressed,
+          pageTogglePressed: false,
           aimDirX: 1,
           aimDirY: 0,
           hasAimOverride: false,
@@ -1116,7 +1556,7 @@ export class CombatWorld3D {
       }
     }
 
-    // 2. Acquire nearest living enemy & prefer RO elemental counter skill when ready
+    // 2. Acquire nearest living enemy & fire equipped active hotbar skills
     const target = this.findNearestEnemy(h.x, h.z, 28);
     if (target && !dodgePressed) {
       const dx = target.x - h.x;
@@ -1129,21 +1569,21 @@ export class CombatWorld3D {
         moveY = scr.y;
       }
 
-      if (dist <= 6.8) {
+      if (dist <= 7.2) {
         const preferred = getBestSkillAgainstRoMob(target.roDef);
-        if (h.skillCds[preferred] <= 0 && dist <= 5.8) {
-          skillPressed = preferred;
-        } else if (h.skillCds[4] <= 0 && dist <= 5.8) {
-          skillPressed = 4;
-        } else if (h.skillCds[2] <= 0) {
-          skillPressed = 2;
-        } else if (h.skillCds[3] <= 0 && dist <= 5.4) {
-          skillPressed = 3;
-        } else if (h.skillCds[1] <= 0 && dist <= 7.2) {
-          skillPressed = 1;
+        const order: SkillId[] = [preferred, 5, 4, 3, 2, 1];
+        const spMult = p.activeGemSet?.setDef.id === 'elemental_sage' ? 0.8 : 1.0;
+        for (const sid of order) {
+          if (h.skillCds[sid] > 0) continue;
+          const eq = this.getEquippedSkillForSlot(sid);
+          if (!eq) continue;
+          if (h.sp < Math.max(4, Math.round(eq.def.spCost * spMult))) continue;
+          if (eq.def.type === 'buff' && this.activeBuffs.has(eq.def.id)) continue;
+          skillPressed = sid;
+          break;
         }
       }
-      if (dist <= 3.3 && !skillPressed) {
+      if (dist <= 3.45 && !skillPressed) {
         attackHeld = true;
       }
     }
@@ -1155,6 +1595,8 @@ export class CombatWorld3D {
       attackHeld,
       dodgePressed,
       skillPressed,
+      potionPressed,
+      pageTogglePressed: false,
       aimDirX: 1,
       aimDirY: 0,
       hasAimOverride: false,
@@ -1182,11 +1624,11 @@ export class CombatWorld3D {
   }
 
   private resolveHeroActionKey(state: HeroState): HeroActionKey {
-    if (state === 'run' || state === 'dodge') return 'run';
-    if (state === 'attack') return 'slash';
-    if (state === 'skill1' || state === 'skill2' || state === 'skill3' || state === 'skill4') {
-      return 'ultimate';
-    }
+    if (state === 'run' || state === 'dodge') return 'move';
+    if (state === 'attack') return 'attack';
+    if (state === 'skill1' || state === 'skill2' || state === 'skill3') return 'skill';
+    if (state === 'skill4') return 'ultimate';
+    if (state === 'hurt') return 'hurt';
     return 'idle';
   }
 
@@ -1209,7 +1651,8 @@ export class CombatWorld3D {
 
   private updateHero(dt: number, input: InputSnapshot, camYaw: number): void {
     const h = this.hero;
-    const mods = this.progression.modifiers;
+    const p = this.combatProfile;
+    const buffTotals = this.getActiveBuffTotals();
     const hasMove = Math.hypot(input.moveX, input.moveY) > 0.06;
     if (hasMove) {
       const wDir = this.screenToWorldDir(input.moveX, input.moveY, camYaw);
@@ -1225,7 +1668,7 @@ export class CombatWorld3D {
       return;
     }
     if (input.skillPressed && h.skillCds[input.skillPressed] <= 0 && h.state !== 'skill4') {
-      this.startSkill(input.skillPressed, camYaw);
+      this.startSkill(input.skillPressed, camYaw, !this.autoEnabled);
       h.actionKey = this.resolveHeroActionKey(h.state);
       return;
     }
@@ -1237,10 +1680,11 @@ export class CombatWorld3D {
         return;
       }
 
-      const speed = this.shrineBuffTimer > 0 ? 8.4 : 7.4;
+      const speed =
+        (this.shrineBuffTimer > 0 ? 6.2 : 5.2) * h.moveSpeedMult * (1 + buffTotals.movePct);
       if (hasMove) {
         h.state = 'run';
-        h.actionKey = 'run';
+        h.actionKey = 'move';
         const nextX = h.x + h.dirX * speed * dt;
         const nextZ = h.z + h.dirZ * speed * dt;
         const resolved = resolveWalkableMove(h.x, h.z, nextX, nextZ, 0.45);
@@ -1248,14 +1692,14 @@ export class CombatWorld3D {
         h.z = resolved.z;
         h.y = resolved.y;
 
-        const stride = Math.sin(this.elapsed * 14);
-        h.jumpY = Math.abs(stride) * 0.11;
-        h.rollZ = -h.facing * 0.08 + stride * 0.045;
-        h.squashX = 1.03 - Math.abs(stride) * 0.04;
-        h.squashY = 0.97 + Math.abs(stride) * 0.05;
+        const stride = Math.sin(this.elapsed * 10.5);
+        h.jumpY = Math.abs(stride) * 0.08;
+        h.rollZ = -h.facing * 0.06 + stride * 0.035;
+        h.squashX = 1.02 - Math.abs(stride) * 0.03;
+        h.squashY = 0.98 + Math.abs(stride) * 0.03;
 
         this.footDustAccum += dt;
-        if (this.footDustAccum >= 0.16) {
+        if (this.footDustAccum >= 0.2) {
           this.footDustAccum = 0;
           this.emitFootDust(h.x - h.dirX * 0.35, h.y, h.z - h.dirZ * 0.35);
         }
@@ -1264,32 +1708,32 @@ export class CombatWorld3D {
         h.actionKey = 'idle';
         h.jumpY = 0;
         h.rollZ *= Math.exp(-dt * 14);
-        h.squashX = 1 + Math.sin(this.elapsed * 2.8) * 0.022;
-        h.squashY = 1 - Math.sin(this.elapsed * 2.8) * 0.022;
+        h.squashX = 1 + Math.sin(this.elapsed * 2.3) * 0.016;
+        h.squashY = 1 - Math.sin(this.elapsed * 2.3) * 0.016;
       }
       return;
     }
 
     h.stateTimer += dt;
-    const p = h.stateDuration > 0 ? Math.min(1, h.stateTimer / h.stateDuration) : 1;
+    const prog = h.stateDuration > 0 ? Math.min(1, h.stateTimer / h.stateDuration) : 1;
 
     if (h.state === 'attack') {
-      const stepSpeed = h.comboStep === 1 ? 6.4 : 4.2;
-      const moveAmt = stepSpeed * (1 - p) * dt;
+      const stepSpeed = h.comboStep === 1 ? 4.8 : 3.2;
+      const moveAmt = stepSpeed * (1 - prog) * dt;
       const res = resolveWalkableMove(h.x, h.z, h.x + h.dirX * moveAmt, h.z + h.dirZ * moveAmt, 0.45);
       h.x = res.x;
       h.z = res.z;
       h.y = res.y;
       const isFinisher = h.comboStep === 1;
       if (isFinisher) {
-        h.jumpY = Math.sin(p * Math.PI) * 0.52;
-        h.rollZ = h.facing * p * Math.PI * 2;
+        h.jumpY = Math.sin(prog * Math.PI) * 0.42;
+        h.rollZ = h.facing * (0.15 * Math.sin(prog * Math.PI));
       } else {
-        h.jumpY = Math.sin(p * Math.PI) * 0.08;
-        h.rollZ = h.facing * (h.comboStep === 2 ? -0.18 : 0.16) * Math.sin(p * Math.PI);
+        h.jumpY = Math.sin(prog * Math.PI) * 0.06;
+        h.rollZ = h.facing * (h.comboStep === 2 ? -0.14 : 0.12) * Math.sin(prog * Math.PI);
       }
-      h.squashX = 1 + Math.sin(p * Math.PI) * 0.11;
-      h.squashY = 1 - Math.sin(p * Math.PI) * 0.08;
+      h.squashX = 1 + Math.sin(prog * Math.PI) * 0.07;
+      h.squashY = 1 - Math.sin(prog * Math.PI) * 0.05;
 
       if (h.stateTimer >= h.stateDuration) {
         h.state = 'idle';
@@ -1298,7 +1742,7 @@ export class CombatWorld3D {
         if (input.attackHeld) this.startComboAttack(camYaw);
       }
     } else if (h.state === 'dodge') {
-      const dashSpeed = 23.0 * (1 - p * 0.35);
+      const dashSpeed = 16.8 * h.moveSpeedMult * (1 - prog * 0.35);
       const res = resolveWalkableMove(
         h.x,
         h.z,
@@ -1309,15 +1753,15 @@ export class CombatWorld3D {
       h.x = res.x;
       h.z = res.z;
       h.y = res.y;
-      h.rollZ = h.facing * p * Math.PI * 2;
-      h.jumpY = Math.sin(p * Math.PI) * 0.36;
-      h.squashX = 1.14;
-      h.squashY = 0.88;
+      h.rollZ = h.facing * prog * Math.PI * 2;
+      h.jumpY = Math.sin(prog * Math.PI) * 0.34;
+      h.squashX = 1.12;
+      h.squashY = 0.89;
 
       this.dashTrailAccum += dt;
-      if (this.dashTrailAccum >= 0.045) {
+      if (this.dashTrailAccum >= 0.055) {
         this.dashTrailAccum = 0;
-        this.spawnAfterimage([0.36, 0.9, 1.0], 0.32, 'run');
+        this.spawnAfterimage([0.36, 0.9, 1.0], 0.32, 'move');
       }
       if (h.stateTimer >= h.stateDuration) {
         h.state = 'idle';
@@ -1325,14 +1769,15 @@ export class CombatWorld3D {
         h.jumpY = 0;
       }
     } else if (h.state === 'skill1') {
-      const windMeta = ELEMENT_META.wind;
-      if (p < 0.2) {
-        h.squashX = 1.18;
-        h.squashY = 0.82;
-        h.rollZ = -h.facing * 0.15;
+      const visElem = h.element;
+      const windMeta = ELEMENT_META[visElem];
+      if (prog < 0.22) {
+        h.squashX = 1.14;
+        h.squashY = 0.86;
+        h.rollZ = -h.facing * 0.12;
         this.world.addTransientLight(h.x, h.y + 1.1, h.z, 10, windMeta.lightRgb, 0.95);
       } else {
-        const dashSpeed = 36.0;
+        const dashSpeed = 25.5;
         const res = resolveWalkableMove(
           h.x,
           h.z,
@@ -1343,38 +1788,59 @@ export class CombatWorld3D {
         h.x = res.x;
         h.z = res.z;
         h.y = res.y;
-        h.squashX = 1.18;
-        h.squashY = 0.88;
-        h.rollZ = h.facing * 0.22;
-        h.jumpY = 0.22;
+        h.squashX = 1.12;
+        h.squashY = 0.9;
+        h.rollZ = h.facing * 0.18;
+        h.jumpY = 0.2;
 
         this.world.addTransientLight(h.x, h.y + 1.1, h.z, 12.5, windMeta.lightRgb, 1.25);
         this.skill1TrailAccum += dt;
-        if (this.skill1TrailAccum >= 0.032) {
+        if (this.skill1TrailAccum >= 0.04) {
           this.skill1TrailAccum = 0;
-          this.spawnAfterimage([0.32, 0.96, 0.94], 0.38, 'slash');
-          this.world.glows.put(h.x, h.y + 0.9, h.z, 0.45, 0x76f6ff, 0.9, 1, 1);
+          this.spawnAfterimage([0.32, 0.96, 0.94], 0.38, 'skill');
+          this.world.glows.put(h.x, h.y + 0.9, h.z, 0.45, windMeta.hex, 0.9, 1, 1);
         }
 
         let spawnedTornadoThisDash = false;
+        const baseDashStat = this.activeDashIsMagic
+          ? h.matk * (1 + buffTotals.matkPct)
+          : h.atk * (1 + buffTotals.atkPct);
         for (const m of this.monsters) {
           if (!m.alive || this.skill1HitIds.has(m.id)) continue;
           const hitRad = m.kind === 'boss' ? 3.5 : m.elite ? 2.8 : 2.35;
           if (Math.hypot(m.x - h.x, m.z - h.z) <= hitRad) {
             this.skill1HitIds.add(m.id);
             this.sound.playSkill1Ding();
-            this.damageMonster(m, h.atk * 2.45, true, this.skill1DirX, this.skill1DirZ, 6.2, 4.2, 0.065, 'wind');
-            this.emitSparkBurst(m.x, m.y + 1.0, m.z, 22, 0x5eead4, 0x72f6ff);
+            this.damageMonster(
+              m,
+              baseDashStat * this.activeDashRatio,
+              true,
+              this.skill1DirX,
+              this.skill1DirZ,
+              6.2,
+              4.2,
+              0.065,
+              visElem,
+              false,
+              this.activeDashIsMagic,
+              this.activeDashRoElem,
+            );
+            this.emitSparkBurst(m.x, m.y + 1.0, m.z, 22, windMeta.hex, 0xffffff);
 
-            // Tech Wind-3 Morph: Spawn 3-second 3D Homing Cyan Tornado on hit!
-            if (mods.skill1Tornado && !spawnedTornadoThisDash && this.tornadoes.length < 3) {
+            if (
+              (p.affixSet.has('kn_auto_bowling') || p.affixSet.has('ar_pierce_gale') || h.classId === 'ninja') &&
+              !spawnedTornadoThisDash &&
+              this.tornadoes.length < 3
+            ) {
               spawnedTornadoThisDash = true;
               this.tornadoes.push({
                 x: m.x,
                 y: m.y,
                 z: m.z,
                 timer: 3.0,
-                tickTimer: 0.12,
+                tickTimer: 0.14,
+                dmg: baseDashStat * 0.65,
+                roElem: this.activeDashRoElem,
               });
             }
           }
@@ -1386,31 +1852,31 @@ export class CombatWorld3D {
         h.jumpY = 0;
       }
     } else if (h.state === 'skill2') {
-      const fireMeta = ELEMENT_META.fire;
-      this.world.addTransientLight(h.x, h.y + 2.0, h.z, 12, fireMeta.lightRgb, 1.15);
-      if (p < 0.5) {
-        h.squashX = 0.92;
-        h.squashY = 1.1;
-        h.rollZ = -h.facing * 0.1;
-        this.world.glows.put(h.x, h.y + 2.5, h.z, 0.95 + Math.sin(p * 30) * 0.2, 0xfb923c, 0.9, 1, 1);
+      const elemMeta = ELEMENT_META[h.element];
+      this.world.addTransientLight(h.x, h.y + 2.0, h.z, 12, elemMeta.lightRgb, 1.15);
+      if (prog < 0.5) {
+        h.squashX = 0.94;
+        h.squashY = 1.06;
+        h.rollZ = -h.facing * 0.08;
+        this.world.glows.put(h.x, h.y + 2.5, h.z, 0.95 + Math.sin(prog * 30) * 0.2, elemMeta.hex, 0.9, 1, 1);
       } else {
-        h.squashX = 1.12;
-        h.squashY = 0.92;
-        h.rollZ = h.facing * 0.16;
+        h.squashX = 1.08;
+        h.squashY = 0.94;
+        h.rollZ = h.facing * 0.12;
       }
       if (h.stateTimer >= h.stateDuration) {
         h.state = 'idle';
         h.rollZ = 0;
       }
     } else if (h.state === 'skill3') {
-      const thMeta = ELEMENT_META.thunder;
-      this.world.addTransientLight(h.x, h.y + 1.5, h.z, 12.5, thMeta.lightRgb, 1.15);
-      if (p < 0.72) {
-        h.jumpY = 0.5 + p * 2.4;
-        h.squashX = 0.9;
-        h.squashY = 1.08;
+      const elemMeta = ELEMENT_META[h.element];
+      this.world.addTransientLight(h.x, h.y + 1.5, h.z, 12.5, elemMeta.lightRgb, 1.15);
+      if (prog < 0.72) {
+        h.jumpY = 0.5 + prog * 2.4;
+        h.squashX = 0.92;
+        h.squashY = 1.06;
       } else {
-        const dive = (p - 0.72) / 0.28;
+        const dive = (prog - 0.72) / 0.28;
         h.jumpY = (1 - dive) * 2.2;
         h.rollZ = h.facing * dive * Math.PI * 2;
       }
@@ -1420,25 +1886,25 @@ export class CombatWorld3D {
         h.rollZ = 0;
       }
     } else if (h.state === 'skill4') {
-      const waterMeta = ELEMENT_META.water;
-      this.world.addTransientLight(h.x, h.y + 1.8, h.z, 15.5, waterMeta.lightRgb, 1.35);
-      if (p < 0.58) {
-        const rise = Math.sin((p / 0.58) * Math.PI * 0.5);
-        h.jumpY = rise * 3.8;
-        h.rollZ = h.facing * p * 12.0;
-        h.squashX = 0.95;
-        h.squashY = 1.08;
-      } else if (p < 0.78) {
-        const drop = (p - 0.58) / 0.2;
-        h.jumpY = (1 - drop * drop) * 3.8;
-        h.rollZ = h.facing * 10.0;
-        h.squashX = 0.88;
-        h.squashY = 1.18;
+      const elemMeta = ELEMENT_META[h.element];
+      this.world.addTransientLight(h.x, h.y + 1.8, h.z, 15.5, elemMeta.lightRgb, 1.35);
+      if (prog < 0.58) {
+        const rise = Math.sin((prog / 0.58) * Math.PI * 0.5);
+        h.jumpY = rise * 3.2;
+        h.rollZ = h.facing * prog * 0.45;
+        h.squashX = 0.97;
+        h.squashY = 1.05;
+      } else if (prog < 0.78) {
+        const drop = (prog - 0.58) / 0.2;
+        h.jumpY = (1 - drop * drop) * 3.2;
+        h.rollZ = h.facing * 0.2;
+        h.squashX = 0.92;
+        h.squashY = 1.1;
       } else {
         h.jumpY = 0;
         h.rollZ = 0;
-        h.squashX = 1.18;
-        h.squashY = 0.84;
+        h.squashX = 1.1;
+        h.squashY = 0.9;
       }
       if (h.stateTimer >= h.stateDuration) {
         h.state = 'idle';
@@ -1446,7 +1912,7 @@ export class CombatWorld3D {
         h.rollZ = 0;
       }
     } else if (h.state === 'hurt') {
-      h.rollZ = -h.facing * 0.22 * (1 - p);
+      h.rollZ = -h.facing * 0.16 * (1 - prog);
       if (h.stateTimer >= h.stateDuration) {
         h.state = 'idle';
         h.rollZ = 0;
@@ -1472,20 +1938,21 @@ export class CombatWorld3D {
 
   private startComboAttack(camYaw: number): void {
     const h = this.hero;
-    const mods = this.progression.modifiers;
+    const p = this.combatProfile;
+    const buffTotals = this.getActiveBuffTotals();
     this.aimAtNearestEnemy(camYaw, 7.8);
     const step = h.comboStep;
     const elem = h.element;
     const elemMeta = ELEMENT_META[elem];
 
-    const speedMult = mods.atkSpeedMult * (this.shrineBuffTimer > 0 ? 1.85 : 1.0);
-    const slashMult = mods.slashScaleMult;
+    const speedMult = p.aspdMult * (1 + buffTotals.aspdPct) * (this.shrineBuffTimer > 0 ? 1.65 : 1.0);
+    const slashMult = p.slashScaleMult * (this.activeBuffs.has('pr_seraph_grace_buff') ? 1.75 : 1.0);
 
     h.state = 'attack';
-    h.actionKey = 'slash';
+    h.actionKey = 'attack';
     h.stateTimer = 0;
-    h.stateDuration = (step === 3 ? 0.30 : 0.21) / speedMult;
-    h.comboResetTimer = 0.78;
+    h.stateDuration = (step === 3 ? 0.46 : 0.33) / Math.max(0.65, speedMult);
+    h.comboResetTimer = 1.08;
     h.comboStep = (step % 3) + 1;
 
     this.sound.playSlash(step);
@@ -1510,7 +1977,7 @@ export class CombatWorld3D {
       innerHex: step === 3 ? 0xfff3a6 : 0x76f6ff,
       outerHex: elemMeta.hex,
       age: 0,
-      duration: step === 3 ? 0.28 : 0.18,
+      duration: step === 3 ? 0.32 : 0.22,
     });
 
     if (step === 3) {
@@ -1522,20 +1989,25 @@ export class CombatWorld3D {
         width: 0.58,
         hex: elemMeta.hex,
         age: 0,
-        duration: 0.32,
+        duration: 0.34,
       });
       this.world.addTransientLight(h.x, h.y + 1.2, h.z, 10.5, elemMeta.lightRgb, 0.95);
     }
 
-    // Attack also pops open nearby 3D Golden Chests!
+    // Attack pops open nearby 3D Golden Chests
     for (const ch of this.chests) {
       if (!ch.opened && Math.hypot(ch.x - h.x, ch.z - h.z) <= 3.4) {
         this.openGoldenChest(ch);
       }
     }
 
+    const atkPower = h.atk * (1 + buffTotals.atkPct);
+    const matkPower = h.matk * (1 + buffTotals.matkPct);
+    const effectivePower = h.classId === 'mage' || h.classId === 'priest' ? atkPower * 0.45 + matkPower * 0.7 : atkPower;
+
     const reach = (step === 3 ? 3.85 : 3.05) * slashMult;
     let hitAny = false;
+    let firstTarget: MonsterUnit | null = null;
     for (const m of this.monsters) {
       if (!m.alive) continue;
       const dx = m.x - h.x;
@@ -1548,12 +2020,13 @@ export class CombatWorld3D {
         if (dot < -0.15) continue;
       }
       hitAny = true;
+      if (!firstTarget) firstTarget = m;
       const mult = step === 1 ? 1.0 : step === 2 ? 1.22 : 1.72;
       const kx = dist > 0.05 ? dx / dist : h.dirX;
       const kz = dist > 0.05 ? dz / dist : h.dirZ;
       this.damageMonster(
         m,
-        h.atk * mult,
+        effectivePower * mult,
         step === 3,
         kx,
         kz,
@@ -1561,9 +2034,100 @@ export class CombatWorld3D {
         step === 3 ? 3.6 : 0,
         step === 3 ? 0.072 : 0.042,
         elem,
+        false,
+        h.classId === 'mage',
       );
       this.emitSparkBurst(m.x, m.y + 0.9, m.z, step === 3 ? 18 : 9, 0x76f6ff, elemMeta.hex);
     }
+
+    // Affix: Knight Auto Bowling Bash!
+    if (hitAny && p.affixSet.has('kn_auto_bowling') && this.autoBowlingCd <= 0 && (step === 3 || Math.random() < 0.4)) {
+      this.autoBowlingCd = 1.45;
+      this.sound.playSkill1Ding();
+      this.slashes.push({
+        cx: h.x,
+        cy: h.y + 1.2,
+        cz: h.z,
+        radius: 4.5,
+        width: 1.25,
+        startAng: aimAng,
+        sweepAng: Math.PI * 2,
+        tiltX: 0.28,
+        tiltZ: -0.22,
+        innerHex: 0xfde047,
+        outerHex: 0xf97316,
+        age: 0,
+        duration: 0.34,
+      });
+      this.rings.push({ x: h.x, z: h.z, r0: 0.6, r1: 5.0, width: 0.72, hex: 0xfb923c, age: 0, duration: 0.38 });
+      for (const m of this.monsters) {
+        if (!m.alive) continue;
+        const d = Math.hypot(m.x - h.x, m.z - h.z);
+        if (d <= 5.2) {
+          this.damageMonster(m, atkPower * 1.45, true, (m.x - h.x) / (d || 1), (m.z - h.z) / (d || 1), 6.2, 3.8, 0.05, 'fire', true, false, 'fire');
+        }
+      }
+      this.overlay.spawnDamage(h.x, h.y + 2.8, h.z, 0, { label: '🌀 自動連擊·怪物互擊!', color: '#fb923c' });
+    }
+
+    // Affix: Knight Piercing Aura Sword Wave / Archer Piercing Gale Bolt!
+    const launchWave =
+      (p.affixSet.has('kn_sword_wave') && this.swordWaveCd <= 0 && Math.random() < 0.45) ||
+      (p.affixSet.has('ar_pierce_gale') && this.swordWaveCd <= 0 && step === 3);
+    if (launchWave) {
+      this.swordWaveCd = 1.2;
+      if (p.affixSet.has('kn_sword_wave') && h.hp < h.maxHp) {
+        h.hp = Math.min(h.maxHp, h.hp + Math.max(10, Math.round(h.maxHp * 0.02)));
+      }
+      this.orbs.push({
+        x: h.x + h.dirX * 0.9,
+        y: h.y + 1.25,
+        z: h.z + h.dirZ * 0.9,
+        vx: h.dirX * 15.5,
+        vy: 0,
+        vz: h.dirZ * 15.5,
+        age: 0,
+        isMini: false,
+        detonated: false,
+        stormTimer: 0,
+        tickTimer: 0,
+        dmg: atkPower * 1.32,
+        roElem: 'wind',
+        piercing: true,
+        hitIds: new Set<number>(),
+      });
+    }
+
+    // Affix: Archer Sky Falcon Dive on hit
+    if (firstTarget && p.affixSet.has('ar_sky_falcon') && this.falconDiveCd <= 0 && Math.random() < 0.45) {
+      this.falconDiveCd = 1.1;
+      this.falconStrikes.push({
+        x: firstTarget.x - 4.2,
+        y: firstTarget.y + 8.5,
+        z: firstTarget.z - 2.4,
+        tx: firstTarget.x,
+        tz: firstTarget.z,
+        age: 0,
+        duration: 0.34,
+        hit: false,
+        dmg: atkPower * 1.65,
+      });
+    }
+
+    // Affix: Priest Divine Punish Light Pillar!
+    if (firstTarget && p.affixSet.has('pr_divine_punish') && this.divinePunishCd <= 0 && (step === 3 || Math.random() < 0.45)) {
+      this.divinePunishCd = 1.25;
+      this.pillars.push({ x: firstTarget.x, y: firstTarget.y, z: firstTarget.z, height: 11, radius: 1.05, hex: 0xfef08a, age: 0, duration: 0.42 });
+      this.rings.push({ x: firstTarget.x, z: firstTarget.z, r0: 0.4, r1: 3.6, width: 0.52, hex: 0xfef08a, age: 0, duration: 0.36 });
+      this.damageMonster(firstTarget, matkPower * 1.75, true, 0, 0, 1.2, 2.5, 0.03, 'thunder', true, true, 'holy');
+    }
+
+    // Affix: Assassin / Ninja Shadow Strike on 3rd combo hit
+    if (firstTarget && step === 3 && (p.affixSet.has('as_shadow_chain') || p.affixSet.has('nj_shadow_dance'))) {
+      this.spawnAfterimage([0.78, 0.48, 1.0], 0.38, 'attack');
+      this.damageMonster(firstTarget, atkPower * 0.9, false, h.dirX, h.dirZ, 1.8, 1.6, 0, elem, true, false, 'shadow');
+    }
+
     if (hitAny && step === 3) {
       this.events.onCameraImpulse(0.18, 1.2);
     }
@@ -1571,7 +2135,7 @@ export class CombatWorld3D {
 
   private startDodge(camYaw: number): void {
     const h = this.hero;
-    const mods = this.progression.modifiers;
+    const p = this.combatProfile;
     if (Math.hypot(h.dirX, h.dirZ) < 0.1) {
       this.aimAtNearestEnemy(camYaw, 10);
     }
@@ -1581,27 +2145,30 @@ export class CombatWorld3D {
     const originZ = h.z;
 
     h.state = 'dodge';
-    h.actionKey = 'run';
+    h.actionKey = 'move';
     h.stateTimer = 0;
-    h.stateDuration = 0.24;
+    h.stateDuration = 0.31;
     h.dodgeCharges = Math.max(0, h.dodgeCharges - 1);
-    h.invulnTimer = 0.32;
+    h.invulnTimer = 0.42;
     this.dashTrailAccum = 0.05;
     this.sound.playDodge();
+
+    const hasDecoyBlast =
+      p.affixSet.has('ar_elem_trap') || p.affixSet.has('as_phantom_step') || p.affixSet.has('nj_cicada_blink');
 
     this.rings.push({
       x: originX,
       z: originZ,
       r0: 0.4,
-      r1: mods.dodgeWindBlast ? 3.8 : 2.3,
-      width: mods.dodgeWindBlast ? 0.62 : 0.35,
-      hex: mods.dodgeWindBlast ? 0x5eead4 : 0xbae6fd,
+      r1: hasDecoyBlast ? 3.8 : 2.3,
+      width: hasDecoyBlast ? 0.62 : 0.35,
+      hex: hasDecoyBlast ? 0x5eead4 : 0xbae6fd,
       age: 0,
       duration: 0.32,
     });
 
-    // Tech Wind-2 Morph: Explosive 3D Wind-Blast Afterimage left behind at origin!
-    if (mods.dodgeWindBlast) {
+    if (hasDecoyBlast) {
+      const skillFrames = this.sprites.heroes.getActionSheet(h.classId, 'skill').frames;
       this.ghosts.push({
         x: originX,
         y: originY,
@@ -1610,7 +2177,9 @@ export class CombatWorld3D {
         rollZ: 0,
         scaleX: 1.12,
         scaleY: 1.08,
-        action: 'ultimate',
+        classId: h.classId,
+        action: 'skill',
+        frameIdx: Math.floor(skillFrames * 0.5),
         age: 0,
         duration: 0.45,
         tint: [0.35, 1.0, 0.92],
@@ -1636,7 +2205,7 @@ export class CombatWorld3D {
         if (dist <= 3.7) {
           this.damageMonster(
             m,
-            h.atk * 1.65,
+            h.atk * 1.55,
             true,
             dist > 0.05 ? dx / dist : -h.dirX,
             dist > 0.05 ? dz / dist : -h.dirZ,
@@ -1650,59 +2219,216 @@ export class CombatWorld3D {
     }
   }
 
-  private startSkill(id: SkillId, camYaw: number): void {
+  private startSkill(id: SkillId, camYaw: number, manualTrigger = true): void {
     const h = this.hero;
-    const mods = this.progression.modifiers;
-    this.aimAtNearestEnemy(camYaw, 14);
-    h.skillCds[id] = h.skillMaxCds[id];
+    const p = this.combatProfile;
+    const buffTotals = this.getActiveBuffTotals();
+    const equipped = this.getEquippedSkillForSlot(id);
+    if (!equipped) {
+      if (manualTrigger) {
+        this.overlay.spawnDamage(h.x, h.y + 2.5, h.z, 0, { label: `槽位 ${id} 尚未配置技能`, color: '#cbd5e1' });
+      }
+      return;
+    }
 
-    const skillElem = SKILL_ELEMENT_MAP[id];
-    const elemMeta = ELEMENT_META[skillElem];
-    h.element = skillElem;
-    h.imbueTimer = 5.0;
-    h.actionKey = 'ultimate';
+    const { def: sk, level: skLv } = equipped;
+    const sageDiscount = p.activeGemSet?.setDef.id === 'elemental_sage' ? 0.8 : 1.0;
+    const spCost = Math.max(4, Math.round(sk.spCost * sageDiscount));
+    if (h.sp < spCost) {
+      if (manualTrigger) {
+        this.overlay.spawnDamage(h.x, h.y + 2.5, h.z, 0, { label: 'SP 不足!', color: '#7dd3fc' });
+      }
+      return;
+    }
+
+    h.sp -= spCost;
+    const totalCd = Math.max(1.2, sk.cooldown * (1 - p.cdrPct));
+    this.skillCdsById.set(sk.id, { remaining: totalCd, total: totalCd });
+    h.skillCds[id] = totalCd;
+    h.skillMaxCds[id] = totalCd;
+
+    this.aimAtNearestEnemy(camYaw, 14);
+    const visElem = roElemToVisualElement(sk.element);
+    const elemMeta = ELEMENT_META[visElem];
+    h.element = visElem;
+    h.imbueTimer = 6.0;
+
+    const atkBase = h.atk * (1 + buffTotals.atkPct);
+    const matkBase = h.matk * (1 + buffTotals.matkPct);
+    const isMagic = sk.damageKind === 'magical';
+    const isHybrid = sk.damageKind === 'hybrid';
+    const skillRatio = (sk.multiplier + sk.perLvMultiplier * (skLv - 1)) / 100;
+    const rawPowerStat = isMagic ? matkBase : isHybrid ? (atkBase + matkBase) * 0.62 : atkBase;
+    const powerBase = rawPowerStat * skillRatio;
+
+    if (p.affixSet.has('nj_tri_resonance')) {
+      if (sk.element === 'fire' || sk.element === 'water' || sk.element === 'wind') {
+        this.triResonanceElements.add(sk.element);
+        if (this.triResonanceElements.size >= 3) {
+          this.triResonanceElements.clear();
+          this.rings.push({ x: h.x, z: h.z, r0: 0.6, r1: 6.8, width: 0.9, hex: 0xe879f9, age: 0, duration: 0.55 });
+          this.pillars.push({ x: h.x, y: h.y, z: h.z, height: 13, radius: 1.5, hex: 0x67f2ff, age: 0, duration: 0.6 });
+          this.emitSparkBurst(h.x, h.y + 1.5, h.z, 48, 0xfb923c, 0x67f2ff);
+          for (const m of this.monsters) {
+            if (!m.alive) continue;
+            const d = Math.hypot(m.x - h.x, m.z - h.z);
+            if (d <= 6.8) {
+              this.damageMonster(m, (atkBase + matkBase) * 2.1, true, (m.x - h.x) / (d || 1), (m.z - h.z) / (d || 1), 6.0, 4.5, 0.06, 'thunder', true, true, 'ghost');
+            }
+          }
+          this.overlay.spawnDamage(h.x, h.y + 3.4, h.z, 0, { label: '☯ 三系共鳴 · 極限星爆!!', color: '#f0abfc' });
+        }
+      }
+    }
+
+    if (p.affixSet.has('pr_seraph_grace') && (sk.type === 'buff' || sk.archetype === 'heal_sanctuary')) {
+      this.activeBuffs.set('pr_seraph_grace_buff', {
+        id: 'pr_seraph_grace_buff',
+        icon: '🪽',
+        label: '熾天使祝禱',
+        remaining: 10,
+        duration: 10,
+        color: '#fb923c',
+        atkPct: 0.12,
+        matkPct: 0.12,
+        aspdPct: 0.15,
+        movePct: 0.1,
+        critBonus: 8,
+        dmgRedPct: 0.08,
+        kyrieShield: 0,
+        cdRateBonus: 0.2,
+      });
+    }
 
     this.world.addTransientLight(h.x, h.y + 1.5, h.z, 13.5, elemMeta.lightRgb, 1.3);
 
-    if (id === 1) {
-      h.state = 'skill1';
+    if (sk.type === 'buff') {
+      h.actionKey = 'skill';
+      this.sound.playLevelUp();
+      const duration = 18 + skLv * 1.5;
+      const isShield = sk.id.includes('kyrie') || sk.id.includes('steel') || sk.id.includes('defend') || sk.id.includes('cicada');
+      this.activeBuffs.set(sk.id, {
+        id: sk.id,
+        icon: sk.icon,
+        label: sk.name,
+        remaining: duration,
+        duration,
+        color: elemMeta.color,
+        atkPct: sk.damageKind === 'physical' ? 0.16 + skLv * 0.02 : 0.08,
+        matkPct: sk.damageKind === 'magical' ? 0.18 + skLv * 0.02 : 0.08,
+        aspdPct: 0.22 + skLv * 0.015,
+        movePct: sk.id.includes('agi') || sk.id.includes('wind') ? 0.2 : 0.06,
+        critBonus: sk.id.includes('conc') || sk.id.includes('aura') || sk.id.includes('true') ? 14 : 6,
+        dmgRedPct: isShield ? 0.35 : 0.1,
+        kyrieShield: isShield ? Math.round(h.maxHp * 0.35) : 0,
+        cdRateBonus: 0.12,
+      });
+      this.rings.push({ x: h.x, z: h.z, r0: 0.4, r1: 3.9, width: 0.56, hex: elemMeta.hex, age: 0, duration: 0.44 });
+      this.emitSparkBurst(h.x, h.y + 1.2, h.z, 26, elemMeta.hex, 0xffffff);
+      this.overlay.spawnDamage(h.x, h.y + 2.9, h.z, 0, { label: `${sk.icon} ${sk.name} Lv.${skLv}!`, color: elemMeta.color });
+      return;
+    }
+
+    if (sk.archetype === 'heal_sanctuary') {
+      h.state = 'skill2';
+      h.actionKey = 'skill';
       h.stateTimer = 0;
-      h.stateDuration = 0.24;
-      h.invulnTimer = 0.3;
+      h.stateDuration = 0.42;
+      this.sound.playLevelUp();
+      const target = this.findNearestEnemy(h.x, h.z, 10);
+      const sx = target ? target.x : h.x;
+      const sz = target ? target.z : h.z;
+      const hasEternal = p.affixSet.has('pr_eternal_sanct');
+      const healVal = Math.max(85, Math.round(h.maxHp * (0.14 + skLv * 0.015) * p.potionHealBonus));
+      h.hp = Math.min(h.maxHp, h.hp + healVal);
+      this.overlay.spawnDamage(h.x, h.y + 2.6, h.z, healVal, { heal: true });
+      this.sanctuaries.push({
+        x: sx,
+        z: sz,
+        radius: hasEternal ? 6.2 : 4.8,
+        timer: hasEternal ? 7.5 : 5.0,
+        maxTimer: hasEternal ? 7.5 : 5.0,
+        tickTimer: 0.45,
+        healAmt: Math.round(healVal * 0.42),
+        dmg: powerBase * 0.55,
+      });
+      this.rings.push({ x: sx, z: sz, r0: 0.5, r1: hasEternal ? 6.2 : 4.8, width: 0.65, hex: 0xfef08a, age: 0, duration: 0.48 });
+      return;
+    }
+
+    if (sk.archetype === 'dash') {
+      h.state = 'skill1';
+      h.actionKey = 'skill';
+      h.stateTimer = 0;
+      h.stateDuration = 0.38;
+      h.invulnTimer = 0.42;
       this.skill1HitIds.clear();
       this.skill1DirX = h.dirX;
       this.skill1DirZ = h.dirZ;
+      this.activeDashRatio = skillRatio;
+      this.activeDashRoElem = sk.element;
+      this.activeDashIsMagic = isMagic;
       this.skill1TrailAccum = 0.04;
       this.sound.playSkill1Dash();
       this.rings.push({ x: h.x, z: h.z, r0: 0.5, r1: 3.1, width: 0.5, hex: elemMeta.hex, age: 0, duration: 0.35 });
-    } else if (id === 2) {
+      return;
+    }
+
+    if (sk.archetype === 'projectile' || sk.archetype === 'aoe_burst') {
       h.state = 'skill2';
+      h.actionKey = 'skill';
       h.stateTimer = 0;
-      h.stateDuration = 0.28;
+      h.stateDuration = 0.46;
       this.sound.playSkill2Charge();
+      const target = this.findNearestEnemy(h.x, h.z, 13);
+      if (sk.id.includes('shower') || sk.id.includes('storm') || p.affixSet.has('ar_star_rain')) {
+        const ax = target ? target.x : h.x + h.dirX * 4.5;
+        const az = target ? target.z : h.z + h.dirZ * 4.5;
+        this.arrowRains.push({
+          x: ax,
+          z: az,
+          radius: p.affixSet.has('ar_star_rain') ? 5.6 : 4.4,
+          timer: 2.8,
+          tickTimer: 0.14,
+          dmg: powerBase * 0.44,
+          roElem: sk.element,
+        });
+      }
       this.orbs.push({
         x: h.x + h.dirX * 1.1,
         y: h.y + 1.35,
         z: h.z + h.dirZ * 1.1,
-        vx: h.dirX * 16.5,
+        vx: h.dirX * 15.0,
         vy: 0,
-        vz: h.dirZ * 16.5,
+        vz: h.dirZ * 15.0,
         age: 0,
         isMini: false,
         detonated: false,
         stormTimer: 0,
         tickTimer: 0,
+        dmg: powerBase,
+        roElem: sk.element,
+        radiusMult: sk.archetype === 'aoe_burst' ? 1.24 : 1.0,
+        chillSec: sk.element === 'water' ? 4.0 : 0,
+        ashSec: sk.element === 'fire' ? 5.0 : 0,
+        poisonSec: sk.element === 'poison' ? 6.0 : 0,
       });
-    } else if (id === 3) {
+      return;
+    }
+
+    if (sk.archetype === 'clone_rush') {
       h.state = 'skill3';
+      h.actionKey = 'skill';
       h.stateTimer = 0;
-      h.stateDuration = 0.74;
-      h.invulnTimer = 0.78;
+      h.stateDuration = 0.96;
+      h.invulnTimer = 1.0;
       const target = this.findNearestEnemy(h.x, h.z, 12);
       const cx = target ? target.x : h.x + h.dirX * 3.5;
       const cz = target ? target.z : h.z + h.dirZ * 3.5;
       const cy = getWalkableHeight(cx, cz);
-      const cloneCount = 3 + mods.skill3ExtraClones; // 3 base -> 5 clones with wind_4!
+      const bonusClones =
+        p.affixSet.has('as_shadow_chain') || p.affixSet.has('nj_shadow_dance') ? 2 : 0;
+      const cloneCount = 3 + bonusClones;
       this.sound.playSkill3Cast();
       this.cloneStages.push({
         cx,
@@ -1713,30 +2439,59 @@ export class CombatWorld3D {
         totalSteps: cloneCount * 2,
         cloneCount,
         finished: false,
+        dmgMult: skillRatio,
+        roElem: sk.element,
+        isMagic,
       });
-    } else if (id === 4) {
-      h.state = 'skill4';
-      h.stateTimer = 0;
-      h.stateDuration = 0.92;
-      h.invulnTimer = 1.05;
-      const target = this.findNearestEnemy(h.x, h.z, 12);
-      const cx = target ? target.x : h.x + h.dirX * 2.5;
-      const cz = target ? target.z : h.z + h.dirZ * 2.5;
-      this.sound.playSkill4Vortex();
-      this.vortexes.push({
-        cx,
-        cz,
-        scaleMult: mods.skill4ExpandedField ? 1.4 : 1.0,
-        timer: 0,
-        tickIdx: 0,
-        slammed: false,
-      });
+      return;
+    }
+
+    // Default / Ultimate ('vortex_pillar')
+    h.state = 'skill4';
+    h.actionKey = 'ultimate';
+    h.stateTimer = 0;
+    h.stateDuration = 1.24;
+    h.invulnTimer = 1.3;
+    const target = this.findNearestEnemy(h.x, h.z, 12);
+    const cx = target ? target.x : h.x + h.dirX * 2.5;
+    const cz = target ? target.z : h.z + h.dirZ * 2.5;
+    this.sound.playSkill4Vortex();
+    const expanded = p.affixSet.has('mg_gravity_abyss') || p.affixSet.has('mg_chain_meteor') || p.affixSet.has('mg_frost_shatter') || sk.tier === 3;
+    this.vortexes.push({
+      cx,
+      cz,
+      scaleMult: expanded ? 1.35 : 1.05,
+      timer: 0,
+      tickIdx: 0,
+      slammed: false,
+      dmgMult: skillRatio,
+      roElem: sk.element,
+      isMagic,
+      lingeringField: expanded || p.affixSet.has('pr_eternal_sanct'),
+    });
+    if (p.affixSet.has('mg_chain_meteor')) {
+      for (let mIdx = 0; mIdx < 3; mIdx++) {
+        const a = (mIdx / 3) * Math.PI * 2;
+        this.skyMeteors.push({
+          x: cx + Math.cos(a) * 3.2,
+          y: getWalkableHeight(cx, cz) + 12 + mIdx * 2.5,
+          z: cz + Math.sin(a) * 3.2,
+          vy: -17.5,
+          radius: 4.5,
+          hit: false,
+          dmg: matkBase * 1.85,
+          roElem: 'fire',
+        });
+      }
     }
   }
 
   private updateSkillTimelines(dt: number): void {
     const h = this.hero;
-    const mods = this.progression.modifiers;
+    const p = this.combatProfile;
+    const buffTotals = this.getActiveBuffTotals();
+    const atkPower = h.atk * (1 + buffTotals.atkPct);
+    const matkPower = h.matk * (1 + buffTotals.matkPct);
 
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       this.ghosts[i].age += dt;
@@ -1759,7 +2514,112 @@ export class CombatWorld3D {
       if (this.chainBolts[i].age >= this.chainBolts[i].duration) this.chainBolts.splice(i, 1);
     }
 
-    // Tech Wind-3: 3-Second Homing 3D Cyan Tornadoes!
+    // 3D Falcon Dive Strikes (Archer Affix)
+    for (let i = this.falconStrikes.length - 1; i >= 0; i--) {
+      const f = this.falconStrikes[i];
+      f.age += dt;
+      const t = Math.min(1, f.age / f.duration);
+      const curX = f.x + (f.tx - f.x) * t;
+      const curZ = f.z + (f.tz - f.z) * t;
+      const gy = getWalkableHeight(curX, curZ);
+      const curY = gy + (1 - t) * 7.2 + 0.5;
+      this.world.glows.put(curX, curY, curZ, 0.72, 0xfef08a, 0.95, 1, 1);
+      this.world.glows.put(curX, curY + 0.25, curZ, 1.05, 0x38bdf8, 0.55, 1, 0);
+      if (!f.hit && t >= 0.95) {
+        f.hit = true;
+        this.sound.playSkill1Ding();
+        this.rings.push({ x: f.tx, z: f.tz, r0: 0.4, r1: 4.2, width: 0.62, hex: 0x38bdf8, age: 0, duration: 0.36 });
+        this.emitSparkBurst(f.tx, gy + 0.8, f.tz, 24, 0xfef08a, 0x38bdf8);
+        for (const m of this.monsters) {
+          if (!m.alive) continue;
+          const d = Math.hypot(m.x - f.tx, m.z - f.tz);
+          if (d <= 4.1) {
+            this.damageMonster(m, f.dmg, true, (m.x - f.tx) / (d || 1), (m.z - f.tz) / (d || 1), 3.4, 2.8, 0, 'wind', true, false, 'wind');
+          }
+        }
+      }
+      if (f.age >= f.duration) this.falconStrikes.splice(i, 1);
+    }
+
+    // 3D Star Arrow Rain Fields (Archer)
+    for (let i = this.arrowRains.length - 1; i >= 0; i--) {
+      const ar = this.arrowRains[i];
+      ar.timer -= dt;
+      ar.tickTimer -= dt;
+      const gy = getWalkableHeight(ar.x, ar.z);
+      for (let k = 0; k < 2; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = Math.sqrt(Math.random()) * ar.radius;
+        this.world.glows.put(ar.x + Math.cos(ang) * rad, gy + 0.3 + Math.random() * 3.8, ar.z + Math.sin(ang) * rad, 0.32, Math.random() < 0.5 ? 0x67f2ff : 0xfef08a, 0.85, 1, 1);
+      }
+      if (ar.tickTimer <= 0) {
+        ar.tickTimer = 0.28;
+        this.rings.push({ x: ar.x, z: ar.z, r0: 0.6, r1: ar.radius, width: 0.28, hex: 0x67f2ff, age: 0, duration: 0.24 });
+        for (const m of this.monsters) {
+          if (!m.alive) continue;
+          if (Math.hypot(m.x - ar.x, m.z - ar.z) <= ar.radius) {
+            this.damageMonster(m, ar.dmg, false, 0, 0, 0.5, 0.6, 0, roElemToVisualElement(ar.roElem), true, false, ar.roElem);
+          }
+        }
+      }
+      if (ar.timer <= 0) this.arrowRains.splice(i, 1);
+    }
+
+    // 3D Falling Sky Meteors (Mage Chain Meteor Affix)
+    for (let i = this.skyMeteors.length - 1; i >= 0; i--) {
+      const mt = this.skyMeteors[i];
+      mt.y += mt.vy * dt;
+      const gy = getWalkableHeight(mt.x, mt.z);
+      this.world.glows.put(mt.x, mt.y, mt.z, 1.3, 0xfb923c, 0.95, 1, 1);
+      this.world.addTransientLight(mt.x, mt.y, mt.z, 11, [1.0, 0.52, 0.2], 1.25);
+      if (mt.y <= gy + 0.4) {
+        mt.hit = true;
+        this.sound.playSkill2Detonate();
+        this.rings.push({ x: mt.x, z: mt.z, r0: 0.5, r1: mt.radius, width: 0.78, hex: 0xfb923c, age: 0, duration: 0.42 });
+        this.pillars.push({ x: mt.x, y: gy, z: mt.z, height: 9.5, radius: 1.0, hex: 0xfb923c, age: 0, duration: 0.36 });
+        this.emitSparkBurst(mt.x, gy + 0.9, mt.z, 30, 0xfb923c, 0xfef08a);
+        for (const m of this.monsters) {
+          if (!m.alive) continue;
+          const d = Math.hypot(m.x - mt.x, m.z - mt.z);
+          if (d <= mt.radius) {
+            m.ashTimer = Math.max(m.ashTimer, 6.0);
+            this.damageMonster(m, mt.dmg, true, (m.x - mt.x) / (d || 1), (m.z - mt.z) / (d || 1), 4.2, 3.8, 0, 'fire', true, true, mt.roElem);
+          }
+        }
+        this.skyMeteors.splice(i, 1);
+      }
+    }
+
+    // 3D Holy Sanctuary Circles (Priest / Eternal Day)
+    for (let i = this.sanctuaries.length - 1; i >= 0; i--) {
+      const sc = this.sanctuaries[i];
+      sc.timer -= dt;
+      sc.tickTimer -= dt;
+      const gy = getWalkableHeight(sc.x, sc.z);
+      this.world.addTransientLight(sc.x, gy + 1.2, sc.z, sc.radius * 1.9, [1.0, 0.92, 0.55], 1.15 * (sc.timer / sc.maxTimer));
+      if (Math.random() < 0.75) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * sc.radius;
+        this.world.glows.put(sc.x + Math.cos(a) * r, gy + 0.3 + Math.random() * 1.6, sc.z + Math.sin(a) * r, 0.34, 0xfef08a, 0.88, 1, 1);
+      }
+      if (sc.tickTimer <= 0) {
+        sc.tickTimer = 0.65;
+        this.rings.push({ x: sc.x, z: sc.z, r0: sc.radius * 0.65, r1: sc.radius, width: 0.32, hex: 0xfef08a, age: 0, duration: 0.48 });
+        if (Math.hypot(h.x - sc.x, h.z - sc.z) <= sc.radius + 1.2 && h.hp < h.maxHp) {
+          h.hp = Math.min(h.maxHp, h.hp + sc.healAmt);
+          this.overlay.spawnDamage(h.x, h.y + 2.4, h.z, sc.healAmt, { heal: true });
+        }
+        for (const m of this.monsters) {
+          if (!m.alive) continue;
+          if (Math.hypot(m.x - sc.x, m.z - sc.z) <= sc.radius) {
+            this.damageMonster(m, sc.dmg, false, 0, 0, 0.8, 1.0, 0, 'thunder', true, true, 'holy');
+          }
+        }
+      }
+      if (sc.timer <= 0) this.sanctuaries.splice(i, 1);
+    }
+
+    // 3-Second Homing Cyan Tornadoes
     for (let i = this.tornadoes.length - 1; i >= 0; i--) {
       const t = this.tornadoes[i];
       t.timer -= dt;
@@ -1770,80 +2630,87 @@ export class CombatWorld3D {
         const dz = target.z - t.z;
         const dist = Math.hypot(dx, dz);
         if (dist > 0.35) {
-          const step = 5.4 * dt;
+          const step = 4.6 * dt;
           const res = resolveWalkableMove(t.x, t.z, t.x + (dx / dist) * step, t.z + (dz / dist) * step, 0.35);
           t.x = res.x;
           t.z = res.z;
           t.y = res.y;
         }
       }
-      this.world.addTransientLight(t.x, t.y + 1.4, t.z, 9.5, ELEMENT_META.wind.lightRgb, 0.9);
+      const roEl = t.roElem ?? 'wind';
+      const vEl = roElemToVisualElement(roEl);
+      this.world.addTransientLight(t.x, t.y + 1.4, t.z, 9.5, ELEMENT_META[vEl].lightRgb, 0.9);
       if (Math.random() < 0.7) {
         const a = Math.random() * Math.PI * 2;
-        this.world.glows.put(
-          t.x + Math.cos(a) * 1.1,
-          t.y + Math.random() * 2.8,
-          t.z + Math.sin(a) * 1.1,
-          0.32,
-          0x5eead4,
-          0.85,
-          1,
-          1,
-        );
+        this.world.glows.put(t.x + Math.cos(a) * 1.1, t.y + Math.random() * 2.8, t.z + Math.sin(a) * 1.1, 0.32, ELEMENT_META[vEl].hex, 0.85, 1, 1);
       }
       if (t.tickTimer <= 0) {
-        t.tickTimer = 0.32;
+        t.tickTimer = 0.35;
         for (const m of this.monsters) {
           if (!m.alive) continue;
           const dx = t.x - m.x;
           const dz = t.z - m.z;
           const dist = Math.hypot(dx, dz);
           if (dist <= 2.85) {
-            this.damageMonster(m, h.atk * 0.65, false, dx / (dist || 1), dz / (dist || 1), 1.8, 1.8, 0, 'wind');
+            this.damageMonster(m, t.dmg ?? atkPower * 0.65, false, dx / (dist || 1), dz / (dist || 1), 1.8, 1.8, 0, vEl, true, false, roEl);
           }
         }
       }
       if (t.timer <= 0) this.tornadoes.splice(i, 1);
     }
 
-    // Tech Star-4: 4-Second Lingering Scorch/Shock Astral Field!
+    // Lingering Astral / Storm Fields
     for (let i = this.astralFields.length - 1; i >= 0; i--) {
       const f = this.astralFields[i];
       f.timer -= dt;
       f.tickTimer -= dt;
       const fy = getWalkableHeight(f.x, f.z);
-      this.world.addTransientLight(f.x, fy + 1.1, f.z, f.radius * 1.8, [0.45, 0.75, 1.0], 1.1 * (f.timer / f.maxTimer));
+      const roEl = f.roElem ?? 'water';
+      const vEl = roElemToVisualElement(roEl);
+      this.world.addTransientLight(f.x, fy + 1.1, f.z, f.radius * 1.8, ELEMENT_META[vEl].lightRgb, 1.1 * (f.timer / f.maxTimer));
       if (Math.random() < 0.85) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * f.radius;
-        this.world.glows.put(
-          f.x + Math.cos(a) * r,
-          fy + 0.25 + Math.random() * 1.4,
-          f.z + Math.sin(a) * r,
-          0.34,
-          Math.random() < 0.5 ? 0x60a5fa : 0xe879f9,
-          0.9,
-          1,
-          1,
-        );
+        this.world.glows.put(f.x + Math.cos(a) * r, fy + 0.25 + Math.random() * 1.4, f.z + Math.sin(a) * r, 0.34, Math.random() < 0.5 ? ELEMENT_META[vEl].hex : 0xe879f9, 0.9, 1, 1);
       }
       if (f.tickTimer <= 0) {
-        f.tickTimer = 0.42;
+        f.tickTimer = 0.45;
         for (const m of this.monsters) {
           if (!m.alive) continue;
           if (Math.hypot(m.x - f.x, m.z - f.z) <= f.radius) {
-            this.damageMonster(m, h.atk * 0.72, false, 0, 0, 0.5, 0.8, 0, 'water');
+            this.damageMonster(m, f.dmg ?? matkPower * 0.8, false, 0, 0, 0.5, 0.8, 0, vEl, true, true, roEl);
           }
         }
       }
       if (f.timer <= 0) this.astralFields.splice(i, 1);
     }
 
-    // Skill 2: Blazing Spiral Orb + Tech Star-2 3-Way Sub-Orb Fission!
-    const fireMeta = ELEMENT_META.fire;
+    // Orbs & Piercing Waves (Skill 2 + Sword Wave)
     for (let i = this.orbs.length - 1; i >= 0; i--) {
       const o = this.orbs[i];
       o.age += dt;
+      const roEl = o.roElem ?? 'fire';
+      const vEl = roElemToVisualElement(roEl);
+      const elemMeta = ELEMENT_META[vEl];
+
+      if (o.piercing) {
+        o.x += o.vx * dt;
+        o.z += o.vz * dt;
+        o.y = getWalkableHeight(o.x, o.z) + 1.1;
+        this.world.addTransientLight(o.x, o.y + 0.3, o.z, 9.5, elemMeta.lightRgb, 1.0);
+        this.world.glows.put(o.x, o.y, o.z, 0.95, 0x76f6ff, 0.9, 1, 1);
+        for (const m of this.monsters) {
+          if (!m.alive || o.hitIds?.has(m.id)) continue;
+          if (Math.hypot(m.x - o.x, m.z - o.z) <= (m.kind === 'boss' ? 2.6 : 1.75)) {
+            o.hitIds?.add(m.id);
+            this.damageMonster(m, o.dmg ?? atkPower * 1.25, false, o.vx / 15, o.vz / 15, 2.2, 1.2, 0, vEl, true, false, roEl);
+            this.emitSparkBurst(m.x, m.y + 1.0, m.z, 10, 0x76f6ff, elemMeta.hex);
+          }
+        }
+        if (o.age >= 0.72) this.orbs.splice(i, 1);
+        continue;
+      }
+
       if (!o.detonated) {
         o.x += o.vx * dt;
         o.z += o.vz * dt;
@@ -1855,49 +2722,55 @@ export class CombatWorld3D {
           o.y = groundY + 1.25;
         }
         const sz = o.isMini ? 0.65 : 1.1 + o.age * 1.4;
-        this.world.addTransientLight(o.x, o.y + 0.4, o.z, o.isMini ? 8 : 12, fireMeta.lightRgb, o.isMini ? 0.85 : 1.2);
-        this.world.glows.put(o.x, o.y, o.z, sz, 0xfb923c, 0.92, 1, 1);
+        this.world.addTransientLight(o.x, o.y + 0.4, o.z, o.isMini ? 8 : 12, elemMeta.lightRgb, o.isMini ? 0.85 : 1.2);
+        this.world.glows.put(o.x, o.y, o.z, sz, elemMeta.hex, 0.92, 1, 1);
         this.world.glows.put(o.x, o.y, o.z, sz * 1.6, 0x6ef6ff, 0.48, 1, 0);
 
         const hit = !o.isMini
-          ? this.monsters.some(
-              (m) => m.alive && Math.hypot(m.x - o.x, m.z - o.z) <= (m.kind === 'boss' ? 2.6 : 1.55),
-            )
+          ? this.monsters.some((m) => m.alive && Math.hypot(m.x - o.x, m.z - o.z) <= (m.kind === 'boss' ? 2.6 : 1.55))
           : o.y <= groundY + 0.35 || o.age >= 0.42;
 
-        if (hit || (!o.isMini && o.age >= 0.55)) {
+        if (hit || (!o.isMini && o.age >= 0.58)) {
           o.detonated = true;
           o.y = groundY + 1.1;
-          o.stormTimer = o.isMini ? 0.32 : 0.95;
-          o.tickTimer = 0.24;
+          o.stormTimer = o.isMini ? 0.35 : 1.05;
+          o.tickTimer = 0.28;
           this.sound.playSkill2Detonate();
           this.events.onCameraImpulse(o.isMini ? 0.12 : 0.24, o.isMini ? 0.8 : 1.8);
-          const blastRad = o.isMini ? 3.2 : 5.2;
-          this.rings.push({ x: o.x, z: o.z, r0: 0.4, r1: blastRad, width: o.isMini ? 0.55 : 0.82, hex: 0xfb923c, age: 0, duration: 0.42 });
-          this.emitSparkBurst(o.x, o.y, o.z, o.isMini ? 24 : 55, 0xfb923c, 0xffe485);
+          const rMult = o.radiusMult ?? 1.0;
+          const blastRad = (o.isMini ? 3.2 : 5.2) * rMult;
+          this.rings.push({ x: o.x, z: o.z, r0: 0.4, r1: blastRad, width: o.isMini ? 0.55 : 0.82, hex: elemMeta.hex, age: 0, duration: 0.42 });
+          this.emitSparkBurst(o.x, o.y, o.z, o.isMini ? 24 : 55, elemMeta.hex, 0xffe485);
 
+          const baseDmg = o.dmg ?? atkPower * (o.isMini ? 1.45 : 2.65);
           for (const m of this.monsters) {
             if (!m.alive) continue;
             const dx = m.x - o.x;
             const dz = m.z - o.z;
             const dist = Math.hypot(dx, dz);
             if (dist <= blastRad) {
+              if (o.chillSec) m.chillTimer = Math.max(m.chillTimer, o.chillSec);
+              if (o.ashSec) m.ashTimer = Math.max(m.ashTimer, o.ashSec);
+              if (o.poisonSec) m.poisonTimer = Math.max(m.poisonTimer, o.poisonSec);
               this.damageMonster(
                 m,
-                h.atk * (o.isMini ? 1.45 : 2.65),
+                baseDmg,
                 true,
                 dist > 0.05 ? dx / dist : 0,
                 dist > 0.05 ? dz / dist : 1,
                 o.isMini ? 2.8 : 4.2,
                 o.isMini ? 3.2 : 5.4,
                 o.isMini ? 0.03 : 0.068,
-                'fire',
+                vEl,
+                false,
+                vEl === 'fire' || vEl === 'water',
+                roEl,
               );
             }
           }
 
-          // Tech Star-2 Morph: Split into 3 secondary mini spiral orbs at 120°!
-          if (!o.isMini && mods.skill2SplitOrbs) {
+          // Split Sub-Orbs (Mage / Huuma Boomerang / Fire AoE fission)
+          if (!o.isMini && (p.affixSet.has('mg_chain_meteor') || p.affixSet.has('nj_huuma_boomerang') || p.affixSet.has('kn_ash_magnum') || h.classId === 'mage')) {
             const baseA = Math.random() * Math.PI * 2;
             for (let k = 0; k < 3; k++) {
               const a = baseA + (k * Math.PI * 2) / 3;
@@ -1905,14 +2778,19 @@ export class CombatWorld3D {
                 x: o.x,
                 y: groundY + 1.25,
                 z: o.z,
-                vx: Math.cos(a) * 8.6,
+                vx: Math.cos(a) * 8.2,
                 vy: 4.8,
-                vz: Math.sin(a) * 8.6,
+                vz: Math.sin(a) * 8.2,
                 age: 0,
                 isMini: true,
                 detonated: false,
                 stormTimer: 0,
                 tickTimer: 0,
+                dmg: baseDmg * 0.52,
+                roElem: roEl,
+                chillSec: o.chillSec,
+                ashSec: o.ashSec,
+                poisonSec: o.poisonSec,
               });
             }
           }
@@ -1921,30 +2799,21 @@ export class CombatWorld3D {
         o.stormTimer -= dt;
         o.tickTimer -= dt;
         if (!o.isMini) {
-          this.world.addTransientLight(o.x, o.y + 0.8, o.z, 15.5, fireMeta.lightRgb, 1.3 * (o.stormTimer / 0.95));
+          this.world.addTransientLight(o.x, o.y + 0.8, o.z, 15.5, elemMeta.lightRgb, 1.3 * (o.stormTimer / 1.05));
           if (Math.random() < 0.85) {
             const ang = Math.random() * Math.PI * 2;
             const rad = Math.random() * 4.2;
-            this.world.glows.put(
-              o.x + Math.cos(ang) * rad,
-              o.y - 0.5 + Math.random() * 3.4,
-              o.z + Math.sin(ang) * rad,
-              0.38,
-              Math.random() < 0.55 ? 0xfb923c : 0x6ef6ff,
-              0.88,
-              1,
-              1,
-            );
+            this.world.glows.put(o.x + Math.cos(ang) * rad, o.y - 0.5 + Math.random() * 3.4, o.z + Math.sin(ang) * rad, 0.38, Math.random() < 0.55 ? elemMeta.hex : 0x6ef6ff, 0.88, 1, 1);
           }
           if (o.tickTimer <= 0 && o.stormTimer > 0.05) {
-            o.tickTimer = 0.25;
+            o.tickTimer = 0.28;
             for (const m of this.monsters) {
               if (!m.alive) continue;
               const dx = o.x - m.x;
               const dz = o.z - m.z;
               const dist = Math.hypot(dx, dz);
               if (dist <= 5.2) {
-                this.damageMonster(m, h.atk * 0.72, false, dx / (dist || 1), dz / (dist || 1), 2.4, 2.8, 0, 'fire');
+                this.damageMonster(m, (o.dmg ?? atkPower) * 0.32, false, dx / (dist || 1), dz / (dist || 1), 2.4, 2.8, 0, vEl, true, vEl === 'fire' || vEl === 'water', roEl);
               }
             }
           }
@@ -1953,12 +2822,14 @@ export class CombatWorld3D {
       }
     }
 
-    // Skill 3: Mirror Clones Thunder-Slash (3 Clones base -> 5 Clones Star Pentagram with Tech Wind-4!)
-    const thMeta = ELEMENT_META.thunder;
+    // Mirror Clones Rush (Skill 3)
     for (let i = this.cloneStages.length - 1; i >= 0; i--) {
       const s = this.cloneStages[i];
       s.timer += dt;
-      const interval = 0.52 / s.totalSteps;
+      const roEl = s.roElem ?? 'shadow';
+      const vEl = roElemToVisualElement(roEl);
+      const elemMeta = ELEMENT_META[vEl];
+      const interval = 0.72 / s.totalSteps;
       while (s.step < s.totalSteps && s.timer >= s.step * interval) {
         const idx = s.step++;
         const cloneIdx = idx % s.cloneCount;
@@ -1967,17 +2838,20 @@ export class CombatWorld3D {
         const gx = s.cx + Math.cos(ang) * radDist;
         const gz = s.cz + Math.sin(ang) * radDist;
         const gy = getWalkableHeight(gx, gz);
+        const atkFrames = this.sprites.heroes.getActionSheet(h.classId, 'attack').frames;
         this.ghosts.push({
           x: gx,
           y: gy,
           z: gz,
           facing: Math.cos(ang) > 0 ? -1 : 1,
-          rollZ: (idx % 2 === 0 ? 1 : -1) * 0.22,
+          rollZ: (idx % 2 === 0 ? 1 : -1) * 0.16,
           scaleX: 1.04,
           scaleY: 1.02,
-          action: 'slash',
+          classId: h.classId,
+          action: 'attack',
+          frameIdx: Math.floor(((idx % Math.max(1, atkFrames)) / Math.max(1, atkFrames)) * atkFrames),
           age: 0,
-          duration: 0.28,
+          duration: 0.34,
           tint: idx % 2 === 0 ? [0.46, 0.94, 1.0] : [0.88, 0.56, 1.0],
         });
         this.slashes.push({
@@ -1991,22 +2865,25 @@ export class CombatWorld3D {
           tiltX: (idx % 2 === 0 ? 1 : -1) * 0.45,
           tiltZ: (idx % 3 === 0 ? -1 : 1) * 0.35,
           innerHex: 0x7df9ff,
-          outerHex: idx % 2 === 0 ? 0xe879f9 : 0x38bdf8,
+          outerHex: idx % 2 === 0 ? 0xe879f9 : elemMeta.hex,
           age: 0,
-          duration: 0.2,
+          duration: 0.24,
         });
-        this.world.addTransientLight(s.cx, gy + 1.2, s.cz, 13, thMeta.lightRgb, 1.25);
+        this.world.addTransientLight(s.cx, gy + 1.2, s.cz, 13, elemMeta.lightRgb, 1.25);
 
+        const baseStat = s.isMagic ? matkPower : atkPower;
+        const slashDmg = baseStat * ((s.dmgMult ?? 3.0) * 0.24);
         for (const m of this.monsters) {
           if (!m.alive) continue;
           if (Math.hypot(m.x - s.cx, m.z - s.cz) <= (s.cloneCount >= 5 ? 4.8 : 4.35)) {
-            this.damageMonster(m, h.atk * 0.56, idx % 2 === 1, 0, 0, 0.8, 1.5, 0, 'thunder');
+            if (roEl === 'poison') m.poisonTimer = Math.max(m.poisonTimer, 6.0);
+            this.damageMonster(m, slashDmg, idx % 2 === 1, 0, 0, 0.8, 1.5, 0, vEl, false, Boolean(s.isMagic), roEl);
             this.emitSparkBurst(m.x, m.y + 0.9, m.z, 7, 0xe879f9, 0x7df9ff);
           }
         }
       }
 
-      if (!s.finished && s.timer >= 0.56) {
+      if (!s.finished && s.timer >= 0.78) {
         s.finished = true;
         const finRes = resolveWalkableMove(h.x, h.z, s.cx, s.cz, 0.45);
         h.x = finRes.x;
@@ -2016,33 +2893,38 @@ export class CombatWorld3D {
         this.events.onCameraImpulse(0.22, 1.5);
         this.rings.push({ x: s.cx, z: s.cz, r0: 0.6, r1: s.cloneCount >= 5 ? 5.4 : 4.5, width: 0.72, hex: 0xc084fc, age: 0, duration: 0.38 });
         this.emitSparkBurst(s.cx, h.y + 1.0, s.cz, 34, 0xe879f9, 0x76f6ff);
+        const baseStat = s.isMagic ? matkPower : atkPower;
+        const finDmg = baseStat * ((s.dmgMult ?? 3.0) * 0.88);
         for (const m of this.monsters) {
           if (!m.alive) continue;
           const dx = m.x - s.cx;
           const dz = m.z - s.cz;
           const dist = Math.hypot(dx, dz);
           if (dist <= (s.cloneCount >= 5 ? 5.2 : 4.6)) {
-            this.damageMonster(m, h.atk * 2.35, true, dx / (dist || 1), dz / (dist || 1), 6.5, 5.2, 0.075, 'thunder');
+            this.damageMonster(m, finDmg, true, dx / (dist || 1), dz / (dist || 1), 6.5, 5.2, 0.075, vEl, false, Boolean(s.isMagic), roEl);
           }
         }
         this.cloneStages.splice(i, 1);
       }
     }
 
-    // Skill 4: Galaxy Vortex -> Slow-Mo -> Light Pillar (+ Tech Star-4 40% Expansion & 4s Lingering Field!)
-    const waterMeta = ELEMENT_META.water;
+    // Galaxy Vortex -> Slow-Mo -> Light Pillar (Skill 4 Ultimate)
     for (let i = this.vortexes.length - 1; i >= 0; i--) {
       const v = this.vortexes[i];
       v.timer += dt;
       const vxY = getWalkableHeight(v.cx, v.cz);
+      const roEl = v.roElem ?? 'water';
+      const vEl = roElemToVisualElement(roEl);
+      const elemMeta = ELEMENT_META[vEl];
       const radMax = 7.8 * v.scaleMult;
-      this.world.addTransientLight(v.cx, vxY + 1.6, v.cz, 19 * v.scaleMult, waterMeta.lightRgb, 1.48);
+      const baseStat = v.isMagic ? matkPower : atkPower;
+      this.world.addTransientLight(v.cx, vxY + 1.6, v.cz, 19 * v.scaleMult, elemMeta.lightRgb, 1.48);
 
-      if (v.timer < 0.68) {
-        if (v.timer >= 0.48 && this.slowMoTimer <= 0) {
-          this.slowMoTimer = 0.2;
+      if (v.timer < 0.9) {
+        if (v.timer >= 0.62 && this.slowMoTimer <= 0) {
+          this.slowMoTimer = 0.24;
         }
-        if (v.timer >= v.tickIdx * 0.14) {
+        if (v.timer >= v.tickIdx * 0.18) {
           v.tickIdx++;
           for (const m of this.monsters) {
             if (!m.alive) continue;
@@ -2051,7 +2933,9 @@ export class CombatWorld3D {
             const dist = Math.hypot(dx, dz);
             if (dist <= radMax) {
               const pull = dist > 0.6 ? 2.8 : 0;
-              this.damageMonster(m, h.atk * 0.52, false, dx / (dist || 1), dz / (dist || 1), pull, 2.2, 0, 'water');
+              if (roEl === 'water') m.chillTimer = Math.max(m.chillTimer, 4.5);
+              if (roEl === 'fire') m.ashTimer = Math.max(m.ashTimer, 6.0);
+              this.damageMonster(m, baseStat * ((v.dmgMult ?? 4.5) * 0.16), false, dx / (dist || 1), dz / (dist || 1), pull, 2.2, 0, vEl, false, Boolean(v.isMagic), roEl);
             }
           }
         }
@@ -2070,41 +2954,50 @@ export class CombatWorld3D {
           z: v.cz,
           height: 14.5,
           radius: 1.85 * v.scaleMult,
-          hex: 0x38bdf8,
+          hex: elemMeta.hex,
           age: 0,
           duration: 0.78,
         });
         this.rings.push({ x: v.cx, z: v.cz, r0: 0.8, r1: 8.2 * v.scaleMult, width: 1.05, hex: 0x67f2ff, age: 0, duration: 0.54 });
-        this.rings.push({ x: v.cx, z: v.cz, r0: 0.5, r1: 6.4 * v.scaleMult, width: 0.78, hex: 0x60a5fa, age: 0, duration: 0.46 });
-        this.emitSparkBurst(v.cx, slamRes.y + 1.2, v.cz, 95, 0x60a5fa, 0x74f5ff);
+        this.rings.push({ x: v.cx, z: v.cz, r0: 0.5, r1: 6.4 * v.scaleMult, width: 0.78, hex: elemMeta.hex, age: 0, duration: 0.46 });
+        this.emitSparkBurst(v.cx, slamRes.y + 1.2, v.cz, 95, elemMeta.hex, 0x74f5ff);
 
-        if (v.scaleMult > 1.1) {
+        if (v.lingeringField || v.scaleMult > 1.1) {
           this.astralFields.push({
             x: v.cx,
             z: v.cz,
             radius: 6.4,
-            timer: 4.0,
-            maxTimer: 4.0,
-            tickTimer: 0.35,
+            timer: 4.2,
+            maxTimer: 4.2,
+            tickTimer: 0.4,
+            roElem: roEl,
+            dmg: baseStat * 0.85,
           });
         }
 
+        const slamDmg = baseStat * (v.dmgMult ?? 4.5);
         for (const m of this.monsters) {
           if (!m.alive) continue;
           const dx = m.x - v.cx;
           const dz = m.z - v.cz;
           const dist = Math.hypot(dx, dz);
           if (dist <= 8.0 * v.scaleMult) {
+            if (roEl === 'water') m.chillTimer = Math.max(m.chillTimer, 5.0);
+            if (roEl === 'fire') m.ashTimer = Math.max(m.ashTimer, 6.0);
+            if (roEl === 'poison') m.poisonTimer = Math.max(m.poisonTimer, 7.0);
             this.damageMonster(
               m,
-              h.atk * 4.35,
+              slamDmg,
               true,
               dist > 0.05 ? dx / dist : 0,
               dist > 0.05 ? dz / dist : -1,
               7.8,
               7.4,
               0.095,
-              'water',
+              vEl,
+              false,
+              Boolean(v.isMagic),
+              roEl,
             );
           }
         }
@@ -2151,7 +3044,7 @@ export class CombatWorld3D {
           cl.chargeProgress = 0;
         }
       } else {
-        const dashStep = 17.5 * dt;
+        const dashStep = 13.5 * dt;
         cl.chargeProgress += dashStep;
         const res = resolveWalkableMove(boss.x, boss.z, boss.x + cl.dx * dashStep, boss.z + cl.dz * dashStep, 1.1);
         boss.x = res.x;
@@ -2177,6 +3070,10 @@ export class CombatWorld3D {
           m.alive = true;
           m.hp = m.maxHp;
           m.phase2 = false;
+          m.ashTimer = 0;
+          m.poisonTimer = 0;
+          m.chillTimer = 0;
+          m.poisonTickTimer = 0;
           m.x = m.spawnX;
           m.z = m.spawnZ;
           m.y = getWalkableHeight(m.x, m.z);
@@ -2193,6 +3090,17 @@ export class CombatWorld3D {
       m.attackCd = Math.max(0, m.attackCd - dt);
       m.specialCd = Math.max(0, m.specialCd - dt);
       m.dashCd = Math.max(0, m.dashCd - dt);
+      m.ashTimer = Math.max(0, m.ashTimer - dt);
+      m.chillTimer = Math.max(0, m.chillTimer - dt);
+      if (m.poisonTimer > 0) {
+        m.poisonTimer = Math.max(0, m.poisonTimer - dt);
+        m.poisonTickTimer -= dt;
+        if (m.poisonTickTimer <= 0) {
+          m.poisonTickTimer = 0.7;
+          this.damageMonster(m, Math.max(18, h.atk * 0.42), false, 0, 0, 0, 0, 0, 'thunder', true, false, 'poison');
+          if (!m.alive) continue;
+        }
+      }
 
       if (m.jumpY > 0 || m.vy !== 0) {
         m.jumpY += m.vy * dt;
@@ -2236,8 +3144,9 @@ export class CombatWorld3D {
               sepZ += (sdz / sd) * (minSep - sd);
             }
           }
-          const rx = m.x + (nx * m.speed + sepX * 3.0) * dt;
-          const rz = m.z + (nz * m.speed + sepZ * 3.0) * dt;
+          const mobPace = m.speed * 0.72 * (m.chillTimer > 0 ? 0.52 : 1.0);
+          const rx = m.x + (nx * mobPace + sepX * 3.0) * dt;
+          const rz = m.z + (nz * mobPace + sepZ * 3.0) * dt;
           const res = resolveWalkableMove(m.x, m.z, rx, rz, 0.44);
           m.x = res.x;
           m.z = res.z;
@@ -2245,21 +3154,21 @@ export class CombatWorld3D {
           m.facing = nx >= 0 ? 1 : -1;
         }
         if (m.elite && dist < 8.5 && m.specialCd <= 0) {
-          m.specialCd = 5.2;
+          m.specialCd = 6.2;
           this.lightningZones.push({
             x: h.x,
             z: h.z,
             radius: 2.1,
             elapsed: 0,
-            delay: 1.25,
+            delay: 1.55,
             struck: false,
           });
         }
         if (dist <= (m.elite ? 1.95 : 1.65) && m.attackCd <= 0 && h.invulnTimer <= 0) {
-          m.attackCd = 1.45;
+          m.attackCd = 1.95;
           this.damageHero(m.contactDmg);
         }
-        m.hopPhase += dt * (chasing ? 5.2 : 2.2);
+        m.hopPhase += dt * (chasing ? 3.8 : 1.65);
         const hop = Math.max(0, Math.sin(m.hopPhase));
         if (m.vy === 0 && m.jumpY <= 0.12) {
           m.jumpY = chasing ? hop * 0.08 : 0;
@@ -2298,7 +3207,7 @@ export class CombatWorld3D {
         m.chasing = chasing;
         if (dist < 21.0) {
           if (chasing) {
-            const speed = m.phase2 ? m.speed * 1.25 : m.speed;
+            const speed = (m.phase2 ? m.speed * 1.25 : m.speed) * 0.72 * (m.chillTimer > 0 ? 0.65 : 1.0);
             const res = resolveWalkableMove(
               m.x,
               m.z,
@@ -2313,7 +3222,7 @@ export class CombatWorld3D {
           }
 
           if (m.specialCd <= 0) {
-            m.specialCd = m.phase2 ? 4.0 : 5.2;
+            m.specialCd = m.phase2 ? 5.2 : 6.8;
             this.sound.playBossWarn();
             const count = m.phase2 ? 5 : 3;
             for (let k = 0; k < count; k++) {
@@ -2324,12 +3233,12 @@ export class CombatWorld3D {
                 z: Math.max(-31, Math.min(31, h.z + Math.sin(ang) * rad)),
                 radius: 2.35,
                 elapsed: 0,
-                delay: 1.15,
+                delay: 1.48,
                 struck: false,
               });
             }
           } else if (m.dashCd <= 0 && dist < 13.5) {
-            m.dashCd = m.phase2 ? 5.4 : 7.2;
+            m.dashCd = m.phase2 ? 7.0 : 9.2;
             this.sound.playBossWarn();
             this.chargeLanes.push({
               x0: m.x,
@@ -2338,17 +3247,17 @@ export class CombatWorld3D {
               dz: dz / (dist || 1),
               length: 9.5,
               elapsed: 0,
-              warnDuration: 0.95,
+              warnDuration: 1.25,
               charging: false,
               chargeProgress: 0,
               hitHero: false,
             });
           } else if (dist <= 2.85 && m.attackCd <= 0 && h.invulnTimer <= 0) {
-            m.attackCd = 1.6;
+            m.attackCd = 2.15;
             this.damageHero(m.contactDmg);
           }
         }
-        m.hopPhase += dt * (chasing ? 3.2 : 2.0);
+        m.hopPhase += dt * (chasing ? 2.4 : 1.5);
         const bob = Math.max(0, Math.sin(m.hopPhase));
         if (m.vy === 0 && m.jumpY <= 0.1) {
           m.jumpY = chasing ? bob * 0.06 : 0;
@@ -2362,16 +3271,88 @@ export class CombatWorld3D {
   private damageHero(amount: number): void {
     const h = this.hero;
     if (h.invulnTimer > 0) return;
-    h.hp = Math.max(1, h.hp - amount);
+
+    const p = this.combatProfile;
+    const buffTotals = this.getActiveBuffTotals();
+
+    // Affix: Ninja Cicada Skin Auto-Evade Blink!
+    if (p.affixSet.has('nj_cicada_blink') && this.cicadaCd <= 0) {
+      this.cicadaCd = 4.2;
+      const oldX = h.x;
+      const oldY = h.y;
+      const oldZ = h.z;
+      const res = resolveWalkableMove(h.x, h.z, h.x - h.dirX * 3.2, h.z - h.dirZ * 3.2, 0.45);
+      h.x = res.x;
+      h.z = res.z;
+      h.y = res.y;
+      h.invulnTimer = 0.85;
+      this.sound.playDodge();
+      this.spawnAfterimage([0.45, 0.94, 0.86], 0.55, 'hurt');
+      this.rings.push({ x: oldX, z: oldZ, r0: 0.4, r1: 3.4, width: 0.5, hex: 0x5eead4, age: 0, duration: 0.35 });
+      this.emitSparkBurst(oldX, oldY + 1.0, oldZ, 22, 0x5eead4, 0xffffff);
+      this.overlay.spawnDamage(h.x, h.y + 2.6, h.z, 0, { label: '🪵 空蟬替身瞬移!', color: '#5eead4' });
+      return;
+    }
+
+    const totalRed = Math.min(0.75, p.dmgRedPct + buffTotals.dmgRedPct);
+    let reduced = Math.max(1, Math.round(amount * (1 - totalRed)));
+
+    const triggerHolyReflect = (): void => {
+      this.rings.push({ x: h.x, z: h.z, r0: 0.5, r1: 4.4, width: 0.72, hex: 0xfef08a, age: 0, duration: 0.42 });
+      const healVal = Math.max(15, Math.round(h.maxHp * 0.05));
+      h.hp = Math.min(h.maxHp, h.hp + healVal);
+      for (const m of this.monsters) {
+        if (!m.alive) continue;
+        const d = Math.hypot(m.x - h.x, m.z - h.z);
+        if (d <= 4.4) {
+          this.damageMonster(m, h.matk * 1.95, true, (m.x - h.x) / (d || 1), (m.z - h.z) / (d || 1), 6.2, 3.6, 0.04, 'thunder', true, true, 'holy');
+        }
+      }
+      this.overlay.spawnDamage(h.x, h.y + 2.7, h.z, healVal, { label: '🛡️ 聖盾反震爆破!', color: '#fef08a', heal: true });
+    };
+
+    // Kyrie Eleison / Shield absorption & Priest Sanctuary Reflect affix!
+    let reflected = false;
+    for (const [bid, b] of this.activeBuffs.entries()) {
+      if (b.kyrieShield > 0 && reduced > 0) {
+        const absorbed = Math.min(b.kyrieShield, reduced);
+        b.kyrieShield -= absorbed;
+        reduced -= absorbed;
+        if (b.kyrieShield <= 0) {
+          b.kyrieShield = 0;
+          if (p.affixSet.has('pr_holy_reflect') && !reflected) {
+            reflected = true;
+            triggerHolyReflect();
+          }
+          if (b.dmgRedPct <= 0.12) {
+            this.activeBuffs.delete(bid);
+          }
+        }
+      }
+    }
+
+    if (p.affixSet.has('pr_holy_reflect') && !reflected && this.divinePunishCd <= 0) {
+      this.divinePunishCd = 2.0;
+      triggerHolyReflect();
+    }
+
+    if (reduced <= 0) {
+      this.overlay.spawnDamage(h.x, h.y + 2.3, h.z, 0, { label: '🛡 格擋!', color: '#bae6fd' });
+      h.invulnTimer = 0.45;
+      return;
+    }
+
+    h.hp = Math.max(1, h.hp - reduced);
     h.invulnTimer = 0.55;
     h.hitFlash = 0.9;
     if (h.state === 'idle' || h.state === 'run') {
       h.state = 'hurt';
+      h.actionKey = 'hurt';
       h.stateTimer = 0;
-      h.stateDuration = 0.18;
+      h.stateDuration = 0.3;
     }
     this.events.onCameraImpulse(0.16, 0.8);
-    this.overlay.spawnDamage(h.x, h.y + 2.3, h.z, amount, { color: '#fb7185' });
+    this.overlay.spawnDamage(h.x, h.y + 2.3, h.z, reduced, { color: '#fb7185' });
   }
 
   private damageMonster(
@@ -2385,20 +3366,28 @@ export class CombatWorld3D {
     hitstopSec: number,
     attackElement: ElementType,
     fromChain = false,
+    isMagicAttack = false,
+    roAttackElement?: RoElementType,
   ): void {
     if (!m.alive) return;
-    const mods = this.progression.modifiers;
-    const { multiplier, isCounter, isResist } = evaluateRoElementalDamage(
-      attackElement,
-      m.roDef.element.type,
-      m.roDef.element.level,
-      mods.counterMult,
-    );
-    const isMagical = attackElement === 'fire' || attackElement === 'water' || fromChain;
-    const defFactor = computeRoDefenseFactor(isMagical ? m.roDef.mdef : m.roDef.def, isMagical);
-    const isCrit = !fromChain && (heavy || Math.random() < 0.26);
-    const baseRoll = isCrit ? 1.48 : 0.94 + Math.random() * 0.14;
-    const finalDmg = Math.max(1, Math.round(rawDmg * baseRoll * multiplier * defFactor));
+    const h = this.hero;
+    const p = this.combatProfile;
+    const buffTotals = this.getActiveBuffTotals();
+
+    const { multiplier, isCounter, isResist } = roAttackElement
+      ? evaluateRoFullElementDamage(roAttackElement, m.roDef.element.type, m.roDef.element.level, p.elemCounterBonus)
+      : evaluateRoElementalDamage(attackElement, m.roDef.element.type, m.roDef.element.level, p.elemCounterBonus);
+
+    const isMagical = isMagicAttack || attackElement === 'fire' || attackElement === 'water' || fromChain;
+    const effDef = isMagical ? m.roDef.mdef * (1 - p.ignoreMdefPct) : m.roDef.def * (1 - p.ignoreDefPct);
+    const defFactor = computeRoDefenseFactor(effDef, isMagical);
+    const sizeMod = p.sizeMod[m.roDef.size] ?? 1.0;
+
+    const critRate = Math.min(0.88, (h.crit + buffTotals.critBonus) / 100);
+    const isCrit = !fromChain && (heavy || Math.random() < critRate);
+    const bossSizeBonus = p.affixSet.has('kn_bleed_wound') && m.roDef.size === 'large' ? 1.18 : 1.0;
+    const critMult = isCrit ? p.critDmgMult + (p.affixSet.has('ar_pierce_gale') ? 0.25 : 0) : 0.94 + Math.random() * 0.14;
+    const finalDmg = Math.max(1, Math.round(rawDmg * sizeMod * bossSizeBonus * critMult * multiplier * defFactor));
     m.hp -= finalDmg;
     m.hitFlash = 1.0;
 
@@ -2409,9 +3398,8 @@ export class CombatWorld3D {
       m.vy = Math.max(m.vy, liftY * (m.elite ? 0.6 : 1.0));
     }
 
-    const h = this.hero;
     h.combo++;
-    h.comboExpire = 3.2;
+    h.comboExpire = 3.6;
 
     if (hitstopSec > 0) {
       this.hitstopTimer = Math.max(this.hitstopTimer, hitstopSec);
@@ -2433,13 +3421,77 @@ export class CombatWorld3D {
       this.world.addTransientLight(m.x, m.y + 1.2, m.z, 8.5, meta.lightRgb, 0.85);
     }
 
-    // Tech Star-3 Morph: Critical Hit triggers 3D Violet-Cyan Chain Lightning arcing to 2 nearby enemies!
-    if (isCrit && mods.critChainLightning && !fromChain && this.chainBoltCd <= 0) {
-      this.chainBoltCd = 0.32;
+    // Affix: Frost Shatter (Mage) on chilled targets hit by heavy/skill attack!
+    if (m.chillTimer > 0 && heavy && !fromChain && p.affixSet.has('mg_frost_shatter')) {
+      m.chillTimer = 0;
+      this.rings.push({ x: m.x, z: m.z, r0: 0.4, r1: 4.5, width: 0.65, hex: 0x67e8f9, age: 0, duration: 0.36 });
+      this.emitSparkBurst(m.x, m.y + 1.1, m.z, 22, 0x67e8f9, 0xffffff);
+      for (const o of this.monsters) {
+        if (!o.alive) continue;
+        if (Math.hypot(o.x - m.x, o.z - m.z) <= 4.5) {
+          this.damageMonster(o, h.matk * 1.45, false, 0, 0, 2.2, 2.0, 0, 'water', true, true, 'water');
+        }
+      }
+      this.overlay.spawnDamage(m.x, textY + 0.6, m.z, 0, { label: '❄ 極寒碎裂!', color: '#a5f3fc' });
+    }
+
+    // Affix: Archer Sky Falcon Dive on Crit
+    if (isCrit && !fromChain && p.affixSet.has('ar_sky_falcon') && this.falconDiveCd <= 0) {
+      this.falconDiveCd = 1.6;
+      this.falconStrikes.push({
+        x: m.x - 4.5,
+        y: m.y + 8.5,
+        z: m.z - 2.5,
+        tx: m.x,
+        tz: m.z,
+        age: 0,
+        duration: 0.34,
+        hit: false,
+        dmg: h.atk * 1.75 * (1 + buffTotals.atkPct),
+      });
+    }
+
+    // Affix: Knight Bleed Wound on Crit
+    if (isCrit && !fromChain && p.affixSet.has('kn_bleed_wound') && Math.random() < 0.45) {
+      const bleedDmg = Math.max(12, Math.round(h.atk * 0.85));
+      m.hp -= bleedDmg;
+      this.emitSparkBurst(m.x, m.y + 1.0, m.z, 8, 0xfb7185, 0xfef08a);
+      this.overlay.spawnDamage(m.x - 0.3, textY + 0.35, m.z, bleedDmg, { label: `🩸撕裂 ${bleedDmg}`, color: '#fb7185' });
+    }
+
+    // Affix: Assassin Blood Dance Cross Slash + 6% HP lifesteal on Crit
+    if (isCrit && !fromChain && p.affixSet.has('as_blood_dance') && Math.random() < 0.4) {
+      const bloodDmg = Math.max(18, Math.round(h.atk * 1.8 * defFactor));
+      m.hp -= bloodDmg;
+      const steal = Math.round(h.maxHp * 0.06);
+      h.hp = Math.min(h.maxHp, h.hp + steal);
+      this.rings.push({ x: m.x, z: m.z, r0: 0.3, r1: 2.6, width: 0.45, hex: 0xf43f5e, age: 0, duration: 0.28 });
+      this.overlay.spawnDamage(m.x, textY + 0.55, m.z, bloodDmg, { label: `🩸血刃 ${bloodDmg}`, color: '#fb7185' });
+    }
+
+    // Assassin Double Attack Passive follow-up hit
+    if (!fromChain && p.doubleAttackChance > 0 && !isMagical && Math.random() < p.doubleAttackChance) {
+      const doubleDmg = Math.max(1, Math.round(finalDmg * 0.68));
+      m.hp -= doubleDmg;
+      this.overlay.spawnDamage(m.x + 0.45, textY + 0.45, m.z, doubleDmg, { element: attackElement });
+    }
+
+    // 3D Chain Lightning on Crit (Thunder Arc / Meteor / Punish / Elemental Sage)
+    if (
+      isCrit &&
+      !fromChain &&
+      this.chainBoltCd <= 0 &&
+      (p.affixSet.has('mg_thunder_arc') ||
+        p.affixSet.has('mg_chain_meteor') ||
+        p.affixSet.has('pr_divine_punish') ||
+        p.activeGemSet?.setDef.id === 'elemental_sage')
+    ) {
+      this.chainBoltCd = 0.36;
+      const maxTargets = p.affixSet.has('mg_thunder_arc') ? 3 : 2;
       const others = this.monsters
         .filter((o) => o.alive && o !== m && Math.hypot(o.x - m.x, o.z - m.z) <= 8.2)
         .sort((a, b) => Math.hypot(a.x - m.x, a.z - m.z) - Math.hypot(b.x - m.x, b.z - m.z))
-        .slice(0, 2);
+        .slice(0, maxTargets);
 
       if (others.length > 0) {
         let prevX = m.x;
@@ -2463,7 +3515,7 @@ export class CombatWorld3D {
             duration: 0.24,
           });
           this.world.addTransientLight(nextM.x, ny, nextM.z, 9, [0.84, 0.48, 1.0], 1.15);
-          this.damageMonster(nextM, h.atk * 0.88, false, 0, 0, 0.6, 0.8, 0, 'thunder', true);
+          this.damageMonster(nextM, (h.atk + h.matk) * 0.52, false, 0, 0, 0.6, 0.8, 0, 'thunder', true, true, 'wind');
           prevX = nextM.x;
           prevY = ny;
           prevZ = nextM.z;
@@ -2477,27 +3529,59 @@ export class CombatWorld3D {
       m.chasing = false;
       m.respawnTimer = m.kind === 'boss' ? 14.0 : m.elite ? 9.0 : 4.8;
 
-      // Tech Surv-1: Kill Heal 8% Max HP!
-      if (mods.killHealRatio > 0) {
-        const healAmt = Math.round(h.maxHp * mods.killHealRatio);
+      const killHealRatio =
+        (p.affixSet.has('as_blood_dance') ? 0.06 : 0) + (p.activeGemSet?.setDef.id === 'unyielding' ? 0.05 : 0);
+      if (killHealRatio > 0) {
+        const healAmt = Math.round(h.maxHp * killHealRatio);
         h.hp = Math.min(h.maxHp, h.hp + healAmt);
         this.overlay.spawnDamage(h.x, h.y + 2.4, h.z, healAmt, { heal: true });
       }
+      if (p.killSpRestorePct > 0) {
+        h.sp = Math.min(h.maxSp, h.sp + Math.round(h.maxSp * p.killSpRestorePct));
+      }
 
+      // Death Affix: Knight Ash Explosion!
+      if ((m.ashTimer > 0 || h.classId === 'knight') && p.affixSet.has('kn_ash_magnum')) {
+        this.rings.push({ x: m.x, z: m.z, r0: 0.5, r1: 4.8, width: 0.72, hex: 0xf97316, age: 0, duration: 0.38 });
+        this.emitSparkBurst(m.x, m.y + 1.0, m.z, 26, 0xf97316, 0xfef08a);
+        for (const o of this.monsters) {
+          if (!o.alive || o === m) continue;
+          const d = Math.hypot(o.x - m.x, o.z - m.z);
+          if (d <= 4.8) {
+            this.damageMonster(o, h.atk * 1.35, true, (o.x - m.x) / (d || 1), (o.z - m.z) / (d || 1), 3.6, 2.5, 0, 'fire', true, false, 'fire');
+          }
+        }
+      }
+
+      // Death Affix: Assassin Plague Burst!
+      if ((m.poisonTimer > 0 || h.classId === 'assassin') && p.affixSet.has('as_plague_burst')) {
+        this.rings.push({ x: m.x, z: m.z, r0: 0.5, r1: 4.6, width: 0.65, hex: 0xc084fc, age: 0, duration: 0.38 });
+        this.emitSparkBurst(m.x, m.y + 1.0, m.z, 24, 0xc084fc, 0x4ade80);
+        for (const o of this.monsters) {
+          if (!o.alive || o === m) continue;
+          if (Math.hypot(o.x - m.x, o.z - m.z) <= 4.6) {
+            o.poisonTimer = Math.max(o.poisonTimer, 6.0);
+            this.damageMonster(o, h.atk * 1.2, false, 0, 0, 1.5, 1.0, 0, 'thunder', true, false, 'poison');
+          }
+        }
+      }
+
+      const rewardMult = 1.0;
       const rawBaseExp = m.roDef.baseExp;
       const rawJobExp = m.roDef.jobExp;
       const rawGold = m.kind === 'boss' ? 180 : m.elite ? 52 : 12 + Math.round(m.roDef.level * 0.7);
-      this.progression.addGold(Math.round(rawGold * mods.rewardMult));
+      this.progression.addGold(Math.round(rawGold * rewardMult));
       this.progression.recordMonsterKill(this.world.zoneId, m.kind === 'boss');
-      this.grantExp(Math.round(rawBaseExp * mods.rewardMult), Math.round(rawJobExp * mods.rewardMult));
+      this.grantExp(Math.round(rawBaseExp * rewardMult), Math.round(rawJobExp * rewardMult));
 
-      // Roll classic RO Drops (cards grant +1★ Star Core!)
+      // Roll classic RO Drops (cards grant +1★ Star Core + recorded in card collection)
       let droppedCard = false;
       for (const drop of m.roDef.drops) {
-        if (Math.random() < drop.rate * mods.rewardMult) {
+        if (Math.random() < drop.rate * rewardMult) {
           if (drop.isCard) {
             droppedCard = true;
             this.progression.addStarCores(1);
+            this.progression.recordCardDrop(drop.name);
             this.overlay.spawnDamage(m.x, m.y + 2.9, m.z, 0, {
               label: `🃏 ${drop.name}! (+1★)`,
               color: '#fde047',
@@ -2534,7 +3618,6 @@ export class CombatWorld3D {
           label: `MVP 討伐! ${m.roDef.name} (+3★)`,
           color: '#fde047',
         });
-        // Spawn a bonus Royal Golden Chest right in the arena!
         const chestRes = resolveWalkableMove(m.x, m.z, m.x + 2.4, m.z + 1.4, 0.5);
         this.chests.push({
           id: this.nextEntityId++,
@@ -2553,8 +3636,9 @@ export class CombatWorld3D {
   private grantExp(baseExp: number, jobExp = 0): void {
     const h = this.hero;
     const s = this.progression.state;
-    h.exp += baseExp;
-    s.jobExp += jobExp;
+    const expScale = s.testMode ? 10 : 1;
+    h.exp += baseExp * expScale;
+    s.jobExp += jobExp * expScale;
 
     let levelsGained = 0;
     while (h.exp >= h.expToNext) {
@@ -2575,11 +3659,7 @@ export class CombatWorld3D {
     s.level = h.level;
     s.exp = h.exp;
     s.expToNext = h.expToNext;
-    h.maxHp = 360 + (h.level - 1) * 55;
-    h.atk = 52 + (h.level - 1) * 10 + (s.jobLevel - 1) * 3;
-    if (levelsGained > 0) {
-      h.hp = h.maxHp;
-    }
+    this.syncStatsFromStore(levelsGained > 0);
 
     if (levelsGained > 0) {
       s.starCores += levelsGained;
@@ -2613,7 +3693,9 @@ export class CombatWorld3D {
       rollZ: h.rollZ,
       scaleX: h.squashX,
       scaleY: h.squashY,
+      classId: h.classId,
       action,
+      frameIdx: this.currentHeroFrame,
       age: 0,
       duration,
       tint,
@@ -2668,30 +3750,43 @@ export class CombatWorld3D {
       this.shadowMesh.setMatrixAt(shadowCount++, d.matrix);
     };
 
-    // 1. Hero
+    // 1. Hero Animated 6-Action Sprite Sheet Playback
     const h = this.hero;
-    const heroSprite = this.sprites.hero[h.actionKey];
-    if (this.heroBody.mat.uniforms.uActorMap.value !== heroSprite.texture) {
-      this.heroBody.mat.uniforms.uActorMap.value = heroSprite.texture;
+    const heroSheet = this.sprites.heroes.getActionSheet(h.classId, h.actionKey);
+    if (this.heroBody.mat.uniforms.uActorMap.value !== heroSheet.texture) {
+      this.heroBody.mat.uniforms.uActorMap.value = heroSheet.texture;
     }
+    this.heroBody.mat.uniforms.uSheetFrames.value = heroSheet.frames;
+
+    let heroFrame = 0;
+    if (heroSheet.frames > 1) {
+      if (heroSheet.loop) {
+        const rateMult = h.state === 'dodge' ? 1.15 : 0.72;
+        heroFrame = Math.floor((this.elapsed * heroSheet.fps * rateMult) % heroSheet.frames);
+      } else {
+        const prog = h.stateDuration > 0 ? Math.min(0.999, h.stateTimer / h.stateDuration) : 0;
+        heroFrame = Math.floor(prog * heroSheet.frames);
+      }
+    }
+    this.currentHeroFrame = heroFrame;
 
     const heroVisible = !(h.state === 'skill3' && h.stateTimer < h.stateDuration * 0.7);
     if (heroVisible) {
       this.euler.set(tiltBack, camYaw, h.rollZ, 'YXZ');
       d.quaternion.setFromEuler(this.euler);
       d.position.set(h.x, h.y + h.jumpY + groundSeatOffset, h.z);
-      d.scale.set(heroSprite.worldWidth * h.squashX, heroSprite.worldHeight * h.squashY, 1);
+      d.scale.set(heroSheet.worldWidth * h.squashX, heroSheet.worldHeight * h.squashY, 1);
       d.updateMatrix();
       this.heroBody.mesh.setMatrixAt(0, d.matrix);
       this.heroBody.dataAttr.setXYZW(
         0,
-        heroSprite.naturalFacing * h.facing,
+        heroSheet.naturalFacing * h.facing,
         h.hitFlash,
         1.0,
         h.state.startsWith('skill') || this.shrineBuffTimer > 0 ? 0.35 : 0,
       );
       this.heroBody.tintAttr.setXYZ(0, 1, 1, 1);
-      this.heroBody.frameAttr.setX(0, 0);
+      this.heroBody.frameAttr.setX(0, heroFrame);
       this.heroBody.mesh.count = 1;
       this.heroBody.mesh.visible = true;
       this.heroBody.mesh.instanceMatrix.needsUpdate = true;
@@ -2704,26 +3799,27 @@ export class CombatWorld3D {
       this.heroBody.mesh.visible = false;
     }
 
-    // 2. Ghosts & Clones
+    // 2. Ghosts & Clones (using active Hero Class sprite sheet frames!)
     let ghostCount = 0;
     if (this.ghosts.length > 0) {
-      const ghostAction = this.ghosts[this.ghosts.length - 1].action;
-      const ghostSprite = this.sprites.hero[ghostAction];
-      if (this.heroGhosts.mat.uniforms.uActorMap.value !== ghostSprite.texture) {
-        this.heroGhosts.mat.uniforms.uActorMap.value = ghostSprite.texture;
+      const latest = this.ghosts[this.ghosts.length - 1];
+      const ghostSheet = this.sprites.heroes.getActionSheet(latest.classId, latest.action);
+      if (this.heroGhosts.mat.uniforms.uActorMap.value !== ghostSheet.texture) {
+        this.heroGhosts.mat.uniforms.uActorMap.value = ghostSheet.texture;
       }
+      this.heroGhosts.mat.uniforms.uSheetFrames.value = ghostSheet.frames;
       for (const g of this.ghosts) {
         if (ghostCount >= 16) break;
         const a = 1 - g.age / g.duration;
         this.euler.set(tiltBack, camYaw, g.rollZ, 'YXZ');
         d.quaternion.setFromEuler(this.euler);
         d.position.set(g.x, g.y + groundSeatOffset, g.z);
-        d.scale.set(ghostSprite.worldWidth * g.scaleX, ghostSprite.worldHeight * g.scaleY, 1);
+        d.scale.set(ghostSheet.worldWidth * g.scaleX, ghostSheet.worldHeight * g.scaleY, 1);
         d.updateMatrix();
         this.heroGhosts.mesh.setMatrixAt(ghostCount, d.matrix);
-        this.heroGhosts.dataAttr.setXYZW(ghostCount, ghostSprite.naturalFacing * g.facing, 0, a * 0.72, 0.9);
+        this.heroGhosts.dataAttr.setXYZW(ghostCount, ghostSheet.naturalFacing * g.facing, 0, a * 0.72, 0.9);
         this.heroGhosts.tintAttr.setXYZ(ghostCount, g.tint[0], g.tint[1], g.tint[2]);
-        this.heroGhosts.frameAttr.setX(ghostCount, 0);
+        this.heroGhosts.frameAttr.setX(ghostCount, Math.min(ghostSheet.frames - 1, g.frameIdx));
         ghostCount++;
       }
     }
@@ -2764,8 +3860,8 @@ export class CombatWorld3D {
       const sheet = this.sprites.mobSheets.getSheet(m.mobId);
       const eliteScale = m.elite && m.kind !== 'boss' ? 1.18 : 1.0;
 
-      // Advance looping GIF sprite sheet frame according to manifest fps
-      const animRate = m.chasing ? 1.24 : 1.0;
+      // Advance looping GIF sprite sheet frame according to calmer combat cadence
+      const animRate = (m.chasing ? 0.9 : 0.72) * (m.chillTimer > 0 ? 0.6 : 1.0);
       const frameIdx =
         sheet.frames > 1
           ? Math.floor((this.elapsed * sheet.fps * animRate + m.animSeed) % sheet.frames)
@@ -2785,7 +3881,13 @@ export class CombatWorld3D {
       const glowBoost = m.kind === 'boss' ? (m.phase2 ? 0.34 : 0.1) : m.elite ? 0.24 : 0;
       batch.dataAttr.setXYZW(instIdx, sheet.naturalFacing * m.facing, m.hitFlash, 1.0, glowBoost);
 
-      if (m.kind === 'boss' && m.phase2) {
+      if (m.chillTimer > 0) {
+        batch.tintAttr.setXYZ(instIdx, 0.74, 0.95, 1.18);
+      } else if (m.poisonTimer > 0) {
+        batch.tintAttr.setXYZ(instIdx, 0.98, 0.78, 1.18);
+      } else if (m.ashTimer > 0) {
+        batch.tintAttr.setXYZ(instIdx, 1.18, 0.86, 0.74);
+      } else if (m.kind === 'boss' && m.phase2) {
         batch.tintAttr.setXYZ(instIdx, 1.08, 0.88, 1.16);
       } else if (m.elite) {
         batch.tintAttr.setXYZ(instIdx, 1.08, 1.03, 0.94);
@@ -3190,7 +4292,8 @@ export class CombatWorld3D {
   public getHudSnapshot(): HudStateSnapshot {
     const h = this.hero;
     const s = this.progression.state;
-    const mods = this.progression.modifiers;
+    const p = this.combatProfile;
+    const buffTotals = this.getActiveBuffTotals();
     const cfg = ZONE_CONFIGS[this.world.zoneId];
 
     const boss = this.monsters.find((m) => m.kind === 'boss' && m.alive);
@@ -3206,8 +4309,8 @@ export class CombatWorld3D {
         : null;
 
     this.minimapMarkers.length = 0;
-    for (const p of cfg.portals) {
-      this.minimapMarkers.push({ kind: 'portal', x: p.x, z: p.z, label: p.label, targetZone: p.targetZone });
+    for (const pt of cfg.portals) {
+      this.minimapMarkers.push({ kind: 'portal', x: pt.x, z: pt.z, label: pt.label, targetZone: pt.targetZone });
     }
     for (const ch of this.chests) {
       if (!ch.opened) {
@@ -3226,37 +4329,159 @@ export class CombatWorld3D {
       }
     }
 
+    const maxDodgeCharges = this.getEffectiveMaxDodgeCharges();
     const dodgeRemaining =
-      h.dodgeCharges >= mods.maxDodgeCharges ? 0 : Math.max(0, h.dodgeMaxCd - h.dodgeRechargeTimer);
+      h.dodgeCharges >= maxDodgeCharges ? 0 : Math.max(0, h.dodgeMaxCd - h.dodgeRechargeTimer);
+
+    const clsDef = getHeroClassDef(h.classId);
+    const jobCfg = RO_JOBS_DB[h.classId];
+
+    const sageDiscount = p.activeGemSet?.setDef.id === 'elemental_sage' ? 0.8 : 1.0;
+    const makeSlot = (slot: SkillId): EquippedSkillHudSlot => {
+      const globalIdx = s.activeSkillPage * 5 + (slot - 1);
+      const eq = this.getEquippedSkillForSlot(slot);
+      if (!eq) {
+        return {
+          slot,
+          globalIdx,
+          skillId: null,
+          name: '空槽',
+          icon: '＋',
+          lv: 0,
+          element: 'wind',
+          spCost: 0,
+          remaining: 0,
+          total: 1,
+        };
+      }
+      const cd = this.skillCdsById.get(eq.def.id);
+      const totalCd = cd ? cd.total : Math.max(1.2, eq.def.cooldown * (1 - p.cdrPct));
+      return {
+        slot,
+        globalIdx,
+        skillId: eq.def.id,
+        name: eq.def.name,
+        icon: eq.def.icon,
+        lv: eq.level,
+        element: roElemToVisualElement(eq.def.element),
+        spCost: Math.max(4, Math.round(eq.def.spCost * sageDiscount)),
+        remaining: cd ? cd.remaining : 0,
+        total: totalCd,
+      };
+    };
+
+    const pageSlots: Record<SkillId, EquippedSkillHudSlot> = {
+      1: makeSlot(1),
+      2: makeSlot(2),
+      3: makeSlot(3),
+      4: makeSlot(4),
+      5: makeSlot(5),
+    };
+
+    const potions: PotionHudSlot[] = [
+      {
+        idx: 0,
+        id: 'hp',
+        name: '赤紅藥水',
+        keyHint: 'Z',
+        icon: '❤️',
+        count: s.potions.hp,
+        cdRemaining: this.potionCds[0],
+        cdTotal: 2.5,
+      },
+      {
+        idx: 1,
+        id: 'sp',
+        name: '湛藍藥水',
+        keyHint: 'X',
+        icon: '💧',
+        count: s.potions.sp,
+        cdRemaining: this.potionCds[1],
+        cdTotal: 2.5,
+      },
+      {
+        idx: 2,
+        id: 'awake',
+        name: '覺醒藥水',
+        keyHint: 'C',
+        icon: '⚡',
+        count: s.potions.awake,
+        cdRemaining: this.potionCds[2],
+        cdTotal: 8.0,
+      },
+    ];
+
+    const buffs: ActiveBuffBadge[] = [];
+    if (this.shrineBuffTimer > 0.1) {
+      buffs.push({
+        id: 'shrine_frenzy',
+        icon: '⚡',
+        label: '神殿狂熱',
+        remaining: this.shrineBuffTimer,
+        color: '#4ade80',
+      });
+    }
+    for (const b of this.activeBuffs.values()) {
+      buffs.push({
+        id: b.id,
+        icon: b.icon,
+        label: b.label,
+        remaining: b.remaining,
+        color: b.color,
+      });
+    }
+    if (p.activeGemSet) {
+      buffs.push({
+        id: `gem_${p.activeGemSet.setDef.id}`,
+        icon: p.activeGemSet.setDef.icon,
+        label: p.activeGemSet.bonus.title,
+        remaining: 0,
+        color: p.activeGemSet.setDef.color,
+      });
+    }
 
     return {
       zoneId: this.world.zoneId,
       zoneName: cfg.name,
+      heroClass: h.classId,
+      heroClassName: clsDef.name,
+      heroAvatarUrl: this.sprites.heroes.getAvatarUrl(h.classId),
+      heroClassLoading: this.classLoading ? this.pendingClassRequest : null,
       level: h.level,
       exp: h.exp,
       expToNext: h.expToNext,
+      jobLevel: s.jobLevel,
+      jobExp: s.jobExp,
+      jobExpToNext: s.jobExpToNext,
       hp: Math.round(h.hp),
       maxHp: h.maxHp,
-      atk: h.atk,
+      sp: Math.round(h.sp),
+      maxSp: h.maxSp,
+      atk: Math.round(h.atk * (1 + buffTotals.atkPct)),
+      matk: Math.round(h.matk * (1 + buffTotals.matkPct)),
+      aspd: Math.min(193, Math.round(h.aspd + buffTotals.aspdPct * 40)),
+      crit: Math.min(100, Math.round(h.crit + buffTotals.critBonus)),
+      freeSkillPoints: this.progression.getFreeSkillPoints(h.classId),
+      freeStatPoints: this.progression.getFreeStatPoints(h.classId),
+      testMode: s.testMode,
       kills: s.kills,
       gold: s.gold,
       starCores: s.starCores,
       combo: h.combo,
-      comboRatio: Math.min(1, h.comboExpire / 3.2),
+      comboRatio: Math.min(1, h.comboExpire / 3.6),
       heroElement: h.element,
       autoEnabled: this.autoEnabled,
       shrineBuffRemaining: this.shrineBuffTimer,
-      cooldowns: {
-        1: { remaining: h.skillCds[1], total: h.skillMaxCds[1] },
-        2: { remaining: h.skillCds[2], total: h.skillMaxCds[2] },
-        3: { remaining: h.skillCds[3], total: h.skillMaxCds[3] },
-        4: { remaining: h.skillCds[4], total: h.skillMaxCds[4] },
-      },
+      activeSkillPage: s.activeSkillPage,
+      pageSlots,
+      potions,
+      buffs,
+      companionLabel: jobCfg.companionName || null,
       dodgeCooldown: {
         remaining: dodgeRemaining,
         total: h.dodgeMaxCd,
         charges: h.dodgeCharges,
-        maxCharges: mods.maxDodgeCharges,
+        maxCharges: maxDodgeCharges,
       },
       boss: showBoss,
       quest: this.progression.getQuestSnapshot(),

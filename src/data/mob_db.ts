@@ -223,6 +223,46 @@ export function evaluateRoElementalDamage(
   };
 }
 
+export function roElemToVisualElement(roElem: RoElementType): ElementType {
+  switch (roElem) {
+    case 'fire':
+    case 'earth':
+      return 'fire';
+    case 'water':
+      return 'water';
+    case 'holy':
+    case 'shadow':
+    case 'poison':
+    case 'ghost':
+    case 'undead':
+      return 'thunder';
+    case 'wind':
+    case 'neutral':
+    default:
+      return 'wind';
+  }
+}
+
+export function evaluateRoFullElementDamage(
+  atkRoElem: RoElementType,
+  targetElem: RoElementType,
+  targetLevel: RoElementLevel,
+  bonusCounterMult = 1.35,
+): { multiplier: number; isCounter: boolean; isResist: boolean; visualElem: ElementType } {
+  const row = RO_ATTR_MATRIX[targetElem][targetLevel - 1];
+  const baseMult = row[atkRoElem] ?? 1.0;
+  const techBoost = bonusCounterMult / 1.35;
+  const isCounter = baseMult > 1.1;
+  const isResist = baseMult < 0.88;
+  const finalMult = isCounter ? Number((baseMult * techBoost).toFixed(3)) : baseMult;
+  return {
+    multiplier: finalMult,
+    isCounter,
+    isResist,
+    visualElem: roElemToVisualElement(atkRoElem),
+  };
+}
+
 /** Classic RO Renewal smooth DEF / MDEF damage reduction curve */
 export function computeRoDefenseFactor(defValue: number, isMagical = false): number {
   const safeDef = Math.max(0, defValue);

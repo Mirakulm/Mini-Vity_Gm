@@ -12,7 +12,9 @@ import { InputManager } from './input/InputManager';
 import { SoundManager } from './audio/SoundManager';
 import { ProgressionStore } from './progression/ProgressionStore';
 import { MinimapController } from './ui/MinimapController';
-import { TechTreeModal } from './ui/TechTreeModal';
+import { JobBuildModal } from './ui/JobBuildModal';
+import { HudController } from './ui/HudController';
+import { ClassSelectorController } from './ui/ClassSelectorController';
 import { ELEMENT_META, type SkillId } from './types';
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -36,15 +38,23 @@ async function bootstrap(): Promise<void> {
   const combatHud = byId<HTMLDivElement>('combat-hud');
   const startBtn = byId<HTMLButtonElement>('btn-start-game');
 
-  const heroLvEl = byId<HTMLDivElement>('hero-level');
+  const heroLvEl = byId<HTMLElement>('hero-level');
+  const heroAvatarBtn = byId<HTMLButtonElement>('btn-hero-avatar');
+  const heroAvatarImgEl = byId<HTMLImageElement>('hero-avatar-img');
+  const heroClassNameEl = byId<HTMLElement>('hero-class-name');
+  const titleClassBarEl = byId<HTMLElement>('title-class-bar');
+  const classModalEl = byId<HTMLElement>('class-modal');
+  const classModalGridEl = byId<HTMLElement>('class-modal-grid');
+  const closeClassModalBtn = byId<HTMLButtonElement>('btn-close-class');
   const elementBtn = byId<HTMLButtonElement>('btn-element');
   const heroAtkEl = byId<HTMLElement>('hero-atk');
-  const heroCoresEl = byId<HTMLElement>('hero-cores');
-  const heroGoldEl = byId<HTMLElement>('hero-gold');
-  const heroKillsEl = byId<HTMLElement>('hero-kills');
   const hpFillEl = byId<HTMLDivElement>('hp-fill');
   const hpTextEl = byId<HTMLSpanElement>('hp-text');
+  const spFillEl = byId<HTMLDivElement>('sp-fill');
+  const spTextEl = byId<HTMLSpanElement>('sp-text');
   const expFillEl = byId<HTMLDivElement>('exp-fill');
+  const jobExpFillEl = byId<HTMLDivElement>('job-exp-fill');
+  const expMetaTextEl = byId<HTMLElement>('exp-meta-text');
   const perfBadgeEl = byId<HTMLElement>('perf-badge');
 
   const bossBarEl = byId<HTMLDivElement>('boss-bar');
@@ -61,8 +71,7 @@ async function bootstrap(): Promise<void> {
   const muteBtn = byId<HTMLButtonElement>('btn-mute');
   const resetSaveBtn = byId<HTMLButtonElement>('btn-reset-save');
 
-  const questTrackerEl = byId<HTMLElement>('quest-tracker');
-  const shrineBuffTagEl = byId<HTMLElement>('shrine-buff-tag');
+  const leftQuestCardEl = document.querySelector('#ro-left-panel .ro-left-card') as HTMLElement;
   const questRewardTagEl = byId<HTMLElement>('quest-reward-tag');
   const questTitleEl = byId<HTMLElement>('quest-title');
   const questFillEl = byId<HTMLDivElement>('quest-progress-fill');
@@ -84,13 +93,19 @@ async function bootstrap(): Promise<void> {
   const skillNodes: Array<{
     id: SkillId;
     btn: HTMLButtonElement;
+    icon: HTMLElement;
+    lvTag: HTMLElement;
+    label: HTMLElement;
     mask: HTMLElement;
     text: HTMLElement;
-  }> = ([1, 2, 3, 4] as SkillId[]).map((id) => {
+  }> = ([1, 2, 3, 4, 5] as SkillId[]).map((id) => {
     const btn = byId<HTMLButtonElement>(`btn-skill-${id}`);
     return {
       id,
       btn,
+      icon: btn.querySelector('.skill-icon') as HTMLElement,
+      lvTag: btn.querySelector('.skill-lv-tag') as HTMLElement,
+      label: btn.querySelector('.btn-label') as HTMLElement,
       mask: btn.querySelector('.cd-mask') as HTMLElement,
       text: btn.querySelector('.cd-text') as HTMLElement,
     };
@@ -125,7 +140,7 @@ async function bootstrap(): Promise<void> {
   };
   syncMoodButtonLabel();
 
-  const sprites = await loadActorSprites(initialZone);
+  const sprites = await loadActorSprites(initialZone, progression.state.heroClass);
   const overlay = new CombatOverlay2D(overlayCanvas, 112);
   const sound = new SoundManager();
   const camRig = new FollowCamera3D(window.innerWidth / Math.max(1, window.innerHeight));
@@ -156,40 +171,119 @@ async function bootstrap(): Promise<void> {
     },
   );
 
-  // Visualized SVG Tech Tree Modal Controller
-  const techModal = new TechTreeModal(
-    progression,
-    byId<HTMLElement>('tech-modal'),
-    byId<HTMLElement>('tech-scroll-area'),
-    byId<HTMLElement>('tech-graph-stage'),
-    document.getElementById('tech-svg') as unknown as SVGSVGElement,
-    byId<HTMLElement>('tech-cores-count'),
-    byId<HTMLElement>('tech-branch-tabs'),
-    byId<HTMLElement>('tech-detail-title'),
-    byId<HTMLElement>('tech-detail-desc'),
-    byId<HTMLButtonElement>('btn-unlock-node'),
-    byId<HTMLButtonElement>('btn-respec-tech'),
-    byId<HTMLButtonElement>('btn-close-tech'),
-    (node) => {
-      sound.playLevelUp();
-      combat.syncStatsFromStore(false);
-      if (progression.modifiers.maxDodgeCharges > 1) {
-        combat.hero.dodgeCharges = progression.modifiers.maxDodgeCharges;
+  // 4-Tab RO World Job Build Modal Controller
+  const jobModal = new JobBuildModal(progression, {
+    onClassSwitchRequested: (cid) => {
+      sound.unlock();
+      if (combat.hero.classId === cid && !combat.getHudSnapshot().heroClassLoading) {
+        updateHudDom();
+        return;
       }
-      overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.2, combat.hero.z, 0, {
-        label: `科技點亮 · ${node.title}!`,
-        color: '#5eead4',
+      void combat.switchHeroClass(cid).then(() => {
+        jobModal.refreshAll();
+        updateHudDom();
       });
     },
-    (refunded) => {
+    onBuildMutated: (feedbackLabel) => {
       sound.playSkill1Ding();
       combat.syncStatsFromStore(false);
-      overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.1, combat.hero.z, 0, {
-        label: `天賦重置 · 退還 ${refunded}★`,
+      const prof = progression.getComputedProfile(combat.hero.classId);
+      if (prof.extraDodgeCharges > combat.hero.dodgeCharges) {
+        combat.hero.dodgeCharges = prof.extraDodgeCharges;
+      }
+      if (feedbackLabel) {
+        overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.1, combat.hero.z, 0, {
+          label: feedbackLabel,
+          color: '#5eead4',
+        });
+      }
+      updateHudDom();
+    },
+  });
+
+  // RO Collapsible HUD & Bag / Potion / GM Controller
+  const hudCtrl = new HudController(progression, {
+    onUsePotion: (idx) => {
+      sound.unlock();
+      if (combat.usePotion(idx)) {
+        updateHudDom();
+      }
+    },
+    onToggleSkillPage: () => {
+      sound.unlock();
+      combat.toggleSkillPage();
+      updateHudDom();
+    },
+    onGmAddLevels: () => {
+      combat.gmAddLevels();
+      if (jobModal.isOpen()) jobModal.refreshAll();
+      updateHudDom();
+    },
+    onGmAddCores: () => {
+      progression.addStarCores(5);
+      sound.playLevelUp();
+      overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.2, combat.hero.z, 0, {
+        label: 'GM +5★ 星核點數!',
         color: '#fde047',
       });
+      if (jobModal.isOpen()) jobModal.refreshAll();
+      updateHudDom();
+    },
+    onGmFullRestore: () => {
+      combat.gmFullRestore();
+      updateHudDom();
+    },
+    onGmSpawnBoss: () => {
+      combat.gmSpawnOrRespawnBoss();
+      updateHudDom();
+    },
+    onTestModeChanged: (testMode) => {
+      sound.playSkill1Ding();
+      overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.1, combat.hero.z, 0, {
+        label: testMode ? '🧪 測試模式啟動 (10× EXP + GM條)' : '⚔️ 切換至正式模式 (1× 原始倍率)',
+        color: testMode ? '#fde047' : '#bae6fd',
+      });
+      updateHudDom();
+    },
+    onRefillPotions: () => {
+      sound.playLevelUp();
+      overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.0, combat.hero.z, 0, {
+        label: '✨ 冒險藥水補給完成!',
+        color: '#4ade80',
+      });
+      updateHudDom();
+    },
+  });
+
+  // Six Classes Switcher & Lazy Loader Controller
+  const classSelector = new ClassSelectorController(
+    progression.state.heroClass,
+    titleClassBarEl,
+    classModalEl,
+    classModalGridEl,
+    heroAvatarBtn,
+    closeClassModalBtn,
+    (cid) => sprites.heroes.getAvatarUrl(cid),
+    (cid) => sprites.heroes.isClassReady(cid),
+    (cid) => {
+      sound.unlock();
+      if (combat.hero.classId === cid && !combat.getHudSnapshot().heroClassLoading) {
+        if (classSelector.isOpen()) classSelector.closeModal();
+        return;
+      }
+      void combat.switchHeroClass(cid).then(() => {
+        if (jobModal.isOpen()) jobModal.refreshAll();
+        updateHudDom();
+        if (classSelector.isOpen()) classSelector.closeModal();
+      });
+      updateHudDom();
     },
   );
+  heroAvatarBtn.addEventListener('click', () => {
+    if (jobModal.isOpen()) jobModal.close();
+    if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
+    if (minimap.isOpen()) minimap.closeTeleportModal();
+  });
 
   let playing = false;
 
@@ -229,10 +323,13 @@ async function bootstrap(): Promise<void> {
   syncSize();
   window.addEventListener('resize', syncSize);
 
+  const anyModalOpen = (): boolean =>
+    jobModal.isOpen() || hudCtrl.isBagOpen() || minimap.isOpen() || classSelector.isOpen();
+
   canvas.addEventListener(
     'wheel',
     (e: WheelEvent) => {
-      if (!playing || techModal.isOpen() || minimap.isOpen()) return;
+      if (!playing || anyModalOpen()) return;
       e.preventDefault();
       camRig.zoomBy(e.deltaY);
     },
@@ -262,24 +359,51 @@ async function bootstrap(): Promise<void> {
     if (!playing || e.repeat) return;
 
     if (e.code === 'Escape') {
-      if (techModal.isOpen()) techModal.close();
+      if (jobModal.isOpen()) jobModal.close();
+      if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
       if (minimap.isOpen()) minimap.closeTeleportModal();
+      if (classSelector.isOpen()) classSelector.closeModal();
+      return;
+    }
+    if (e.code === 'KeyV') {
+      e.preventDefault();
+      if (jobModal.isOpen()) jobModal.close();
+      if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
+      if (minimap.isOpen()) minimap.closeTeleportModal();
+      classSelector.toggleModal();
       return;
     }
     if (e.code === 'KeyT') {
       e.preventDefault();
+      if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
       if (minimap.isOpen()) minimap.closeTeleportModal();
-      techModal.toggle();
+      if (classSelector.isOpen()) classSelector.closeModal();
+      jobModal.toggle();
+      return;
+    }
+    if (e.code === 'KeyB') {
+      e.preventDefault();
+      if (jobModal.isOpen()) jobModal.close();
+      if (minimap.isOpen()) minimap.closeTeleportModal();
+      if (classSelector.isOpen()) classSelector.closeModal();
+      hudCtrl.toggleBag();
+      return;
+    }
+    if (e.code === 'KeyH') {
+      e.preventDefault();
+      hudCtrl.toggleCleanScreen();
       return;
     }
     if (e.code === 'KeyM') {
       e.preventDefault();
-      if (techModal.isOpen()) techModal.close();
+      if (jobModal.isOpen()) jobModal.close();
+      if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
+      if (classSelector.isOpen()) classSelector.closeModal();
       if (minimap.isOpen()) minimap.closeTeleportModal();
       else minimap.openTeleportModal(world.zoneId);
       return;
     }
-    if (e.code === 'KeyQ' && !techModal.isOpen() && !minimap.isOpen()) {
+    if (e.code === 'KeyQ' && !anyModalOpen()) {
       e.preventDefault();
       combat.cycleHeroElement();
     }
@@ -287,8 +411,10 @@ async function bootstrap(): Promise<void> {
 
   techTreeBtn.addEventListener('click', () => {
     if (!playing) return;
+    if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
     if (minimap.isOpen()) minimap.closeTeleportModal();
-    techModal.toggle();
+    if (classSelector.isOpen()) classSelector.closeModal();
+    jobModal.toggle();
   });
 
   claimQuestBtn.addEventListener('click', () => {
@@ -338,9 +464,12 @@ async function bootstrap(): Promise<void> {
     resetConfirmTimer = 0;
     resetSaveBtn.classList.remove('is-confirming');
     resetSaveBtn.textContent = '重置';
-    techModal.close();
+    jobModal.close();
+    hudCtrl.closeBag();
     minimap.closeTeleportModal();
+    classSelector.closeModal();
     combat.resetToFreshSave();
+    hudCtrl.syncLayoutFromStore();
     updateHudDom();
   });
 
@@ -352,12 +481,16 @@ async function bootstrap(): Promise<void> {
   const updateHudDom = (): void => {
     const snap = combat.getHudSnapshot();
     heroLvEl.textContent = `Lv.${snap.level}`;
-    heroAtkEl.textContent = String(snap.atk);
-    heroCoresEl.textContent = String(snap.starCores);
-    heroGoldEl.textContent = String(snap.gold);
-    heroKillsEl.textContent = String(snap.kills);
+    heroClassNameEl.textContent = snap.heroClassName;
+    if (heroAvatarImgEl.dataset.src !== snap.heroAvatarUrl) {
+      heroAvatarImgEl.dataset.src = snap.heroAvatarUrl;
+      heroAvatarImgEl.src = snap.heroAvatarUrl;
+    }
+    heroAvatarBtn.classList.toggle('is-loading', snap.heroClassLoading !== null);
+    classSelector.syncSelection(snap.heroClass, snap.heroClassLoading);
 
-    techBtnBadge.textContent = `★${snap.starCores}`;
+    heroAtkEl.textContent = String(snap.atk);
+    techBtnBadge.textContent = snap.freeSkillPoints > 0 ? `+${snap.freeSkillPoints}` : `★${snap.starCores}`;
 
     const elemMeta = ELEMENT_META[snap.heroElement];
     elementBtn.textContent = elemMeta.label;
@@ -367,15 +500,15 @@ async function bootstrap(): Promise<void> {
     hpFillEl.style.width = `${hpPct.toFixed(1)}%`;
     hpTextEl.textContent = `${snap.hp} / ${snap.maxHp}`;
 
-    const expPct = Math.max(0, Math.min(100, (snap.exp / Math.max(1, snap.expToNext)) * 100));
-    expFillEl.style.width = `${expPct.toFixed(1)}%`;
+    const spPct = Math.max(0, Math.min(100, (snap.sp / Math.max(1, snap.maxSp)) * 100));
+    spFillEl.style.width = `${spPct.toFixed(1)}%`;
+    spTextEl.textContent = `${snap.sp} / ${snap.maxSp}`;
 
-    if (snap.shrineBuffRemaining > 0.1) {
-      shrineBuffTagEl.classList.remove('is-hidden');
-      shrineBuffTagEl.textContent = `⚡狂熱 ${Math.ceil(snap.shrineBuffRemaining)}s`;
-    } else {
-      shrineBuffTagEl.classList.add('is-hidden');
-    }
+    const expPct = Math.max(0, Math.min(100, (snap.exp / Math.max(1, snap.expToNext)) * 100));
+    const jExpPct = Math.max(0, Math.min(100, (snap.jobExp / Math.max(1, snap.jobExpToNext)) * 100));
+    expFillEl.style.width = `${expPct.toFixed(1)}%`;
+    jobExpFillEl.style.width = `${jExpPct.toFixed(1)}%`;
+    expMetaTextEl.textContent = `Base Lv.${snap.level} (${Math.round(expPct)}%) · Job Lv.${snap.jobLevel} (${Math.round(jExpPct)}%)`;
 
     // Bounty Quest Tracker
     const q = snap.quest;
@@ -384,7 +517,7 @@ async function bootstrap(): Promise<void> {
     const qPct = Math.max(0, Math.min(100, (q.progress / Math.max(1, q.target)) * 100));
     questFillEl.style.width = `${qPct.toFixed(0)}%`;
     questTextEl.textContent = `${q.progress} / ${q.target}`;
-    questTrackerEl.classList.toggle('is-ready', q.completed);
+    leftQuestCardEl.classList.toggle('is-ready', q.completed);
     claimQuestBtn.classList.toggle('is-hidden', !q.completed);
 
     // Boss HP Bar
@@ -408,12 +541,18 @@ async function bootstrap(): Promise<void> {
       comboBadgeEl.classList.add('is-hidden');
     }
 
+    // 5-Slot Active Skill Page Wheel
     for (const node of skillNodes) {
-      const cd = snap.cooldowns[node.id];
-      if (cd.remaining > 0.04) {
-        const pct = Math.min(100, (cd.remaining / Math.max(0.01, cd.total)) * 100);
+      const slotData = snap.pageSlots[node.id];
+      node.icon.textContent = slotData.icon;
+      node.lvTag.textContent = slotData.lv > 0 ? `Lv.${slotData.lv}` : '';
+      node.label.textContent = slotData.name.slice(0, 4);
+      node.btn.dataset.elem = slotData.element;
+      node.btn.classList.toggle('is-empty', !slotData.skillId);
+      if (slotData.remaining > 0.04) {
+        const pct = Math.min(100, (slotData.remaining / Math.max(0.01, slotData.total)) * 100);
         node.mask.style.height = `${pct.toFixed(0)}%`;
-        node.text.textContent = cd.remaining.toFixed(1);
+        node.text.textContent = slotData.remaining.toFixed(1);
       } else {
         node.mask.style.height = '0%';
         node.text.textContent = '';
@@ -437,13 +576,14 @@ async function bootstrap(): Promise<void> {
       dodgeText.textContent = '';
     }
 
+    hudCtrl.renderDynamicHud(snap);
     minimap.render(snap);
 
     const stats = renderer.getStats(env);
     const compactHud = window.innerWidth <= 560 || window.innerHeight <= 480;
     perfBadgeEl.textContent = compactHud
-      ? `${stats.fps}FPS·${stats.drawCalls}DC`
-      : `${stats.fps} FPS · ${stats.drawCalls} DC · DPR ${stats.dpr.toFixed(2)}`;
+      ? `${stats.fps}FPS·${stats.drawCalls}DC · 🪙${snap.gold} · ★${snap.starCores}`
+      : `${stats.fps} FPS · ${stats.drawCalls} DC · 🪙${snap.gold} · ★${snap.starCores}`;
   };
 
   const tick = (now: number): void => {
@@ -474,7 +614,8 @@ async function bootstrap(): Promise<void> {
       projVec.copy(combat.getFocusVector()).project(camRig.camera);
       const heroScreenX = (projVec.x * 0.5 + 0.5) * window.innerWidth;
       const heroScreenY = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
-      inputSnap = input.consumeSnapshot(heroScreenX, heroScreenY);
+      const consumed = input.consumeSnapshot(heroScreenX, heroScreenY);
+      inputSnap = anyModalOpen() ? null : consumed;
     }
 
     combat.update(dt, playing, inputSnap, camRig.yaw, camRig.pitch);

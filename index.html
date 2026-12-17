@@ -1,4 +1,4 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-Hant">
   <head>
     <meta charset="UTF-8" />
@@ -6,119 +6,203 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#7ec8f2" />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2338bdf8'/%3E%3Cpath d='M32 10l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' fill='%23fff'/%3E%3C/svg%3E"
-    />
-    <title>蒼嵐物語 3D｜Pastel Stormblade</title>
+    <meta name="theme-color" content="#7dd3fc" />
+    <title>蒼嵐物語 3D｜Pastel Stormblade ARPG</title>
     <link rel="stylesheet" href="./src/styles/game.css" />
   </head>
   <body>
     <div id="game-root">
-      <canvas id="game-canvas"></canvas>
-      <canvas id="combat-overlay"></canvas>
+      <!-- Single-Context Pure Three.js Live 3D World Canvas -->
+      <canvas id="game-canvas" aria-label="蒼嵐物語 3D 奇幻原野畫布"></canvas>
+      <!-- Screen-Aligned Crisp 2D Combat Overlay (RO Overhead Bars, Damage Numbers, Prompts) -->
+      <canvas id="combat-overlay" aria-hidden="true"></canvas>
 
       <!-- Live 3D World Title Overlay -->
       <section id="title-overlay" aria-label="遊戲標題畫面">
         <div class="title-card">
-          <div class="title-eyebrow">PURE 3D · FOUR ELEMENTAL REALMS</div>
+          <div class="title-eyebrow">PURE 3D · RO WORLD 6 CLASSES</div>
           <h1 class="title-logo">蒼嵐物語</h1>
           <div class="title-en">PASTEL STORMBLADE</div>
-          <p class="title-sub">四境 3D 奇幻原野 × 視覺化星核科技樹 × 零延遲螺旋連擊</p>
+          <p class="title-sub">四境 3D 奇幻原野 × 六大職業三階轉職樹 × 經典可收折 RO 介面</p>
+          <div id="title-class-bar" class="title-class-bar" role="radiogroup" aria-label="選擇出戰職業"></div>
           <button id="btn-start-game" type="button" class="btn-start">
             <span class="btn-start-glow"></span>
             <span>開始冒險</span>
           </button>
           <div class="title-hints">
-            <span class="hint-desktop">WASD 移動 · J/左鍵 普攻 · Space 閃避 · 1~4 技能 · T 科技樹 · Q 切屬性</span>
-            <span class="hint-mobile">點擊開始後，左下搖桿移動 · 右下放招 · 右上科技樹與小地圖傳送</span>
+            <span class="hint-desktop">WASD 移動 · J/左鍵 普攻 · Space 閃避 · 1~5 技能 · Tab 翻頁 · Z/X/C 藥水 · T 技能樹 · H 清屏</span>
+            <span class="hint-mobile">點擊開始後，左下虛擬搖桿移動 · 右下雙排技能輪盤 · 全側邊可滑動收折</span>
           </div>
         </div>
       </section>
 
-      <!-- Active 2.5D Combat HUD -->
+      <!-- Compact Classic RO Collapsible HUD (Zero Chat Box, Clean Lower-Left Joystick) -->
       <div id="combat-hud" aria-hidden="true">
-        <header id="hud-top">
-          <!-- Hero status pill -->
-          <div id="hero-pill" class="pastel-panel">
-            <div class="hero-header-row">
-              <div id="hero-level" class="lv-badge">Lv.1</div>
-              <div class="hero-meta">
-                <div class="hero-name-row">
-                  <span class="hero-title">蒼嵐劍士</span>
-                  <button id="btn-element" type="button" class="elem-pill elem-wind" title="點擊或按 Q 切換屬性">
-                    風
+        <!-- Top-Left: Circular Hero Avatar + Lv + HP(green)/SP(blue) + Collapsible Buff Row -->
+        <div id="ro-topleft-wrap">
+          <div id="ro-status-box" class="pastel-panel ro-status-box">
+            <button
+              id="btn-hero-avatar"
+              type="button"
+              class="hero-avatar-btn"
+              title="點擊切換 6 大職業 (快捷鍵 V)"
+            >
+              <img
+                id="hero-avatar-img"
+                class="hero-avatar-img"
+                src="./assets/heroes/knight_avatar.png"
+                alt="職業頭像"
+              />
+              <span id="hero-level" class="avatar-lv-pill">Lv.1</span>
+              <span class="avatar-switch-tag">換職</span>
+            </button>
+            <div class="ro-status-meta">
+              <div class="hero-name-row">
+                <span id="hero-class-name" class="hero-title">聖殿騎士</span>
+                <button id="btn-element" type="button" class="elem-pill elem-wind" title="點擊或按 Q 切換屬性">
+                  風
+                </button>
+                <span class="hero-stat-tag">⚔️<strong id="hero-atk">46</strong></span>
+              </div>
+              <div class="bar-track hp-track">
+                <div id="hp-fill" class="bar-fill hp-fill"></div>
+                <span id="hp-text" class="bar-text">360 / 360</span>
+              </div>
+              <div class="bar-track sp-track">
+                <div id="sp-fill" class="bar-fill sp-fill"></div>
+                <span id="sp-text" class="bar-text">150 / 150</span>
+              </div>
+            </div>
+          </div>
+
+          <div id="ro-buff-wrap" class="ro-buff-wrap">
+            <button id="btn-toggle-buffs" type="button" class="ro-mini-toggle" title="展開/收折 Buff 狀態">
+              ▴
+            </button>
+            <div id="ro-buff-list" class="ro-buff-list"></div>
+          </div>
+        </div>
+
+        <!-- Top-Center: Regional MVP Boss HP Bar -->
+        <div id="boss-bar" class="pastel-panel is-hidden">
+          <div class="boss-header">
+            <span id="boss-name" class="boss-name">[暗4/大] MVP</span>
+            <span id="boss-phase" class="boss-phase">一階巡弋</span>
+          </div>
+          <div class="bar-track boss-track">
+            <div id="boss-hp-fill" class="bar-fill boss-fill"></div>
+            <span id="boss-hp-text" class="bar-text">5400 / 5400</span>
+          </div>
+        </div>
+
+        <!-- Top-Right: Collapsible Secondary Drawer + Square Minimap + Bag & Skill Tree + Clean Screen -->
+        <div id="ro-topright-cluster">
+          <div class="ro-topright-main">
+            <!-- Collapsible Secondary Controls Drawer -->
+            <div class="ro-drawer-shell">
+              <button
+                id="btn-toggle-drawer"
+                type="button"
+                class="ro-drawer-arrow"
+                title="展開/收折設定與測試抽屜"
+              >
+                ◂
+              </button>
+              <div id="ro-top-drawer" class="pastel-panel ro-top-drawer is-collapsed">
+                <div class="ro-drawer-row">
+                  <button id="btn-test-mode" type="button" class="ctrl-btn" title="切換測試模式(10x經驗)與正式模式">
+                    ⚔️正式:1×
                   </button>
-                  <span class="hero-stat-tag">ATK <strong id="hero-atk">46</strong></span>
-                  <span class="hero-stat-tag core-tag">★<strong id="hero-cores">2</strong></span>
+                  <button id="btn-mood" type="button" class="ctrl-btn">晴晝</button>
+                  <button id="btn-quality" type="button" class="ctrl-btn">畫質:高</button>
+                  <button id="btn-mute" type="button" class="ctrl-btn ctrl-icon" title="音效開關">音效</button>
+                  <button id="btn-reset-save" type="button" class="ctrl-btn ctrl-reset" title="重置進度存檔">重置</button>
                 </div>
-                <div class="bar-track hp-track">
-                  <div id="hp-fill" class="bar-fill hp-fill"></div>
-                  <span id="hp-text" class="bar-text">360 / 360</span>
-                </div>
-                <div class="bar-track exp-track">
-                  <div id="exp-fill" class="bar-fill exp-fill"></div>
+                <div id="perf-badge" class="perf-badge">60 FPS · 0 DC · 🪙0 · ★2</div>
+                <div id="ro-gm-bar" class="ro-gm-bar is-hidden">
+                  <button id="btn-gm-lv" type="button" class="gm-btn">+5Lv/+3Job</button>
+                  <button id="btn-gm-cores" type="button" class="gm-btn">+5★星核</button>
+                  <button id="btn-gm-full" type="button" class="gm-btn">滿血魔補水</button>
+                  <button id="btn-gm-boss" type="button" class="gm-btn">重生MVP</button>
                 </div>
               </div>
             </div>
-            <div class="hero-footer-row">
-              <span id="perf-badge" class="perf-badge">60 FPS · 0 DC · DPR 1.00</span>
-              <span class="gold-badge">🪙<strong id="hero-gold">0</strong> · 擊倒 <strong id="hero-kills">0</strong></span>
-            </div>
-          </div>
 
-          <!-- Boss HP bar -->
-          <div id="boss-bar" class="pastel-panel is-hidden">
-            <div class="boss-header">
-              <span id="boss-name" class="boss-name">[雷] 雷雲羊王 · 奧拉</span>
-              <span id="boss-phase" class="boss-phase">一階巡弋</span>
-            </div>
-            <div class="bar-track boss-track">
-              <div id="boss-hp-fill" class="bar-fill boss-fill"></div>
-              <span id="boss-hp-text" class="bar-text">5400 / 5400</span>
+            <!-- Compact Square Minimap + Below Quick Action Strip -->
+            <div class="ro-minimap-col">
+              <button id="minimap-card" type="button" class="pastel-panel minimap-card" title="點擊展開四境快速傳送 (M)">
+                <div class="minimap-header">
+                  <span id="minimap-zone-name" class="minimap-zone">南風高地</span>
+                  <span class="minimap-tp-hint">▾</span>
+                </div>
+                <canvas id="minimap-canvas"></canvas>
+              </button>
+              <div class="ro-map-subbtns">
+                <button id="btn-bag" type="button" class="ro-sq-btn" title="背包與卡片圖鑑 (B)">🎒 背包</button>
+                <button id="btn-tech-tree" type="button" class="ro-sq-btn ro-sq-accent" title="六職業技能樹與流派配置 (T)">
+                  🌿 技能 <span id="tech-btn-badge" class="tech-badge">★2</span>
+                </button>
+                <button id="btn-clean-screen" type="button" class="ro-sq-btn ro-sq-clean" title="清屏模式 (H)">
+                  清屏
+                </button>
+              </div>
             </div>
           </div>
+        </div>
 
-          <!-- Quick toggles (Tech Tree, AUTO, Mood, Quality, Audio, Reset Save) -->
-          <div id="top-controls" class="pastel-panel">
-            <button id="btn-tech-tree" type="button" class="ctrl-btn ctrl-tech" title="快捷鍵 T">
-              🌿科技 <span id="tech-btn-badge" class="tech-badge">★2</span>
-            </button>
-            <button id="btn-auto" type="button" class="ctrl-btn">AUTO 關</button>
-            <button id="btn-mood" type="button" class="ctrl-btn">晴晝</button>
-            <button id="btn-quality" type="button" class="ctrl-btn">畫質:高</button>
-            <button id="btn-mute" type="button" class="ctrl-btn ctrl-icon" title="音效開關">音效</button>
-            <button id="btn-reset-save" type="button" class="ctrl-btn ctrl-reset" title="重置進度存檔">重置</button>
-          </div>
-        </header>
-
-        <!-- Left Compact Bounty Quest Tracker -->
-        <aside id="quest-tracker" class="pastel-panel" aria-label="懸賞任務追蹤">
-          <div class="quest-top-row">
-            <span class="quest-eyebrow">📜 懸賞推進</span>
-            <span id="shrine-buff-tag" class="shrine-buff-tag is-hidden">⚡狂熱 20s</span>
-            <span id="quest-reward-tag" class="quest-reward-tag">+2★</span>
-          </div>
-          <div id="quest-title" class="quest-title">南風試煉：擊退 6 隻原野魔物</div>
-          <div class="quest-bottom-row">
-            <div class="quest-bar-track">
-              <div id="quest-progress-fill" class="quest-bar-fill"></div>
-              <span id="quest-progress-text" class="quest-bar-text">0 / 6</span>
+        <!-- Left-Middle: Collapsible Quest / Party Panel with '<' Slide Tab -->
+        <aside id="ro-left-panel" class="ro-left-panel" aria-label="任務與隊伍面板">
+          <div class="pastel-panel ro-left-card">
+            <div class="ro-left-tabs">
+              <button id="tab-quest" type="button" class="left-tab-btn is-active">📜 任務</button>
+              <button id="tab-party" type="button" class="left-tab-btn">⚔️ 隊伍</button>
             </div>
-            <button id="btn-claim-quest" type="button" class="btn-claim-quest is-hidden">領取 ★</button>
+            <div id="left-quest-body" class="left-body">
+              <div class="quest-top-row">
+                <span id="quest-reward-tag" class="quest-reward-tag">+2★</span>
+                <span id="quest-title" class="quest-title">南風試煉：擊退 6 隻原野魔物</span>
+              </div>
+              <div class="quest-bottom-row">
+                <div class="quest-bar-track">
+                  <div id="quest-progress-fill" class="quest-bar-fill"></div>
+                  <span id="quest-progress-text" class="quest-bar-text">0 / 6</span>
+                </div>
+                <button id="btn-claim-quest" type="button" class="btn-claim-quest is-hidden">領取</button>
+              </div>
+            </div>
+            <div id="left-party-body" class="left-body is-hidden"></div>
           </div>
+          <button id="btn-collapse-left" type="button" class="ro-edge-handle" title="收折/展開任務隊伍面板">
+            ‹
+          </button>
         </aside>
 
-        <!-- Top-Right Live Minimap & Quick Teleport Trigger -->
-        <button id="minimap-card" type="button" class="pastel-panel minimap-card" title="點擊展開四境快速傳送">
-          <div class="minimap-header">
-            <span id="minimap-zone-name" class="minimap-zone">南風高地</span>
-            <span class="minimap-tp-hint">傳送 ▾</span>
+        <!-- Right-Middle: Collapsible Horizontal 3-Slot Potion Bar -->
+        <div id="ro-potion-wrap" class="ro-potion-wrap" aria-label="藥水道具快捷列">
+          <button id="btn-collapse-potions" type="button" class="ro-pot-handle" title="收折/展開藥水快捷列">
+            ▸
+          </button>
+          <div class="pastel-panel ro-potion-bar">
+            <button id="btn-potion-0" type="button" class="ro-pot-slot" title="赤紅藥水 回35%HP (Z)">
+              <span class="pot-key">Z</span>
+              <span class="pot-ico">❤️</span>
+              <span class="pot-count">15</span>
+              <span class="cd-mask"></span>
+            </button>
+            <button id="btn-potion-1" type="button" class="ro-pot-slot" title="湛藍藥水 回40%SP (X)">
+              <span class="pot-key">X</span>
+              <span class="pot-ico">💧</span>
+              <span class="pot-count">15</span>
+              <span class="cd-mask"></span>
+            </button>
+            <button id="btn-potion-2" type="button" class="ro-pot-slot" title="覺醒藥水 攻速+22% (C)">
+              <span class="pot-key">C</span>
+              <span class="pot-ico">⚡</span>
+              <span class="pot-count">6</span>
+              <span class="cd-mask"></span>
+            </button>
           </div>
-          <canvas id="minimap-canvas"></canvas>
-        </button>
+        </div>
 
         <!-- Dynamic Combo Counter -->
         <div id="combo-badge" class="combo-badge is-hidden">
@@ -131,7 +215,7 @@
           </div>
         </div>
 
-        <!-- Left Floating Virtual Joystick -->
+        <!-- Clean Lower-Left Floating Virtual Joystick -->
         <div id="joystick-zone" aria-label="虛擬搖桿區">
           <div id="joystick-hint" class="joystick-hint">
             <span class="joystick-ring-preview"></span>
@@ -142,85 +226,157 @@
           </div>
         </div>
 
-        <!-- Right Ergonomic Combat Buttons -->
-        <div id="action-cluster" aria-label="戰鬥技能按鍵區">
-          <div class="skill-row">
-            <button id="btn-skill-1" type="button" class="action-btn skill-btn" data-skill="1" data-elem="wind" title="風屬性 · 剋雷">
-              <span class="key-cap">1</span>
-              <span class="skill-icon">💨</span>
-              <span class="btn-label">蒼嵐閃</span>
-              <span class="cd-mask"></span>
-              <span class="cd-text"></span>
-            </button>
-            <button id="btn-skill-2" type="button" class="action-btn skill-btn" data-skill="2" data-elem="fire" title="火屬性 · 剋風">
-              <span class="key-cap">2</span>
-              <span class="skill-icon">🔥</span>
-              <span class="btn-label">螺旋破</span>
-              <span class="cd-mask"></span>
-              <span class="cd-text"></span>
-            </button>
-            <button id="btn-skill-3" type="button" class="action-btn skill-btn" data-skill="3" data-elem="thunder" title="雷屬性 · 剋水">
-              <span class="key-cap">3</span>
-              <span class="skill-icon">⚡</span>
-              <span class="btn-label">鏡華影</span>
-              <span class="cd-mask"></span>
-              <span class="cd-text"></span>
-            </button>
-            <button id="btn-skill-4" type="button" class="action-btn skill-btn ult-btn" data-skill="4" data-elem="water" title="水屬性 · 剋火">
-              <span class="key-cap">4</span>
-              <span class="skill-icon">🌊</span>
-              <span class="btn-label">星河崩</span>
-              <span class="cd-mask"></span>
-              <span class="cd-text"></span>
-            </button>
-          </div>
-          <div class="primary-row">
-            <button id="btn-dodge" type="button" class="action-btn dodge-btn">
+        <!-- Bottom-Right Classic RO 2-Row Circular Skill Wheel + 1/2 Page Toggle + Main Attack -->
+        <div id="ro-wheel-cluster" aria-label="戰鬥技能輪盤區">
+          <div class="ro-util-col">
+            <button id="btn-auto" type="button" class="ro-util-pill" title="自動戰鬥 AUTO">AUTO 關</button>
+            <button id="btn-dodge" type="button" class="ro-dodge-btn" title="閃避瞬移 (Space)">
               <span class="key-cap">SP</span>
               <span id="dodge-charge-badge" class="charge-badge is-hidden">×2</span>
-              <span class="btn-sub-icon">⚡</span>
-              <span class="btn-label">閃避</span>
+              <span class="btn-sub-icon">💨</span>
               <span class="cd-mask"></span>
               <span class="cd-text"></span>
             </button>
-            <button id="btn-attack" type="button" class="action-btn attack-btn">
+            <button id="btn-skill-page" type="button" class="ro-util-pill ro-page-pill" title="切換第1/第2頁技能 (Tab)">
+              頁 1/2
+            </button>
+          </div>
+
+          <div class="ro-wheel-right">
+            <div class="ro-skill-rows">
+              <div class="ro-skill-arc ro-arc-top">
+                <button id="btn-skill-1" type="button" class="ro-skill-disc" data-skill="1" data-elem="wind">
+                  <span class="key-cap">1</span>
+                  <span class="skill-icon">⚔️</span>
+                  <span class="skill-lv-tag">Lv.1</span>
+                  <span class="btn-label">技能1</span>
+                  <span class="cd-mask"></span>
+                  <span class="cd-text"></span>
+                </button>
+                <button id="btn-skill-2" type="button" class="ro-skill-disc" data-skill="2" data-elem="fire">
+                  <span class="key-cap">2</span>
+                  <span class="skill-icon">🔥</span>
+                  <span class="skill-lv-tag">Lv.1</span>
+                  <span class="btn-label">技能2</span>
+                  <span class="cd-mask"></span>
+                  <span class="cd-text"></span>
+                </button>
+                <button id="btn-skill-3" type="button" class="ro-skill-disc" data-skill="3" data-elem="thunder">
+                  <span class="key-cap">3</span>
+                  <span class="skill-icon">🌀</span>
+                  <span class="skill-lv-tag">Lv.1</span>
+                  <span class="btn-label">技能3</span>
+                  <span class="cd-mask"></span>
+                  <span class="cd-text"></span>
+                </button>
+              </div>
+              <div class="ro-skill-arc ro-arc-bot">
+                <button id="btn-skill-4" type="button" class="ro-skill-disc" data-skill="4" data-elem="wind">
+                  <span class="key-cap">4</span>
+                  <span class="skill-icon">⚡</span>
+                  <span class="skill-lv-tag">Lv.1</span>
+                  <span class="btn-label">技能4</span>
+                  <span class="cd-mask"></span>
+                  <span class="cd-text"></span>
+                </button>
+                <button id="btn-skill-5" type="button" class="ro-skill-disc ult-btn" data-skill="5" data-elem="water">
+                  <span class="key-cap">5</span>
+                  <span class="skill-icon">🌪️</span>
+                  <span class="skill-lv-tag">Lv.1</span>
+                  <span class="btn-label">奧義</span>
+                  <span class="cd-mask"></span>
+                  <span class="cd-text"></span>
+                </button>
+              </div>
+            </div>
+
+            <button id="btn-attack" type="button" class="ro-attack-disc" title="普攻連擊 (J / 左鍵)">
               <span class="key-cap">J</span>
               <span class="attack-icon">⚔️</span>
               <span class="btn-label">普攻</span>
             </button>
           </div>
         </div>
+
+        <!-- Bottom Flush Slim Base / Job Dual EXP Bars -->
+        <div id="ro-bottom-exp" aria-label="Base 與 Job 雙經驗條">
+          <div class="exp-dual-track">
+            <div class="exp-row base-row"><div id="exp-fill" class="exp-dual-fill base-fill"></div></div>
+            <div class="exp-row job-row"><div id="job-exp-fill" class="exp-dual-fill job-fill"></div></div>
+          </div>
+          <span id="exp-meta-text" class="exp-meta-text">Base Lv.1 · Job Lv.1</span>
+        </div>
       </div>
 
-      <!-- Visualized Pastel Fantasy SVG Tech Tree Modal (Shortcut: T) -->
-      <section id="tech-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="星核科技樹面板">
-        <div class="modal-window tech-window">
-          <header class="modal-header">
+      <!-- 4-Tab RO World Job Skill Tree & Build Panel Modal (Shortcut: T) -->
+      <section id="job-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="RO 職業技能與養成面板">
+        <div class="modal-window job-window">
+          <header class="modal-header job-modal-header">
             <div class="modal-title-group">
-              <span class="modal-title">🌿 星核科技樹</span>
-              <span class="core-balance-pill">可用星核 ★ <strong id="tech-cores-count">2</strong></span>
+              <span class="modal-title">🌿 RO 職業技能殿堂</span>
+              <span id="job-modal-points" class="core-balance-pill">劍士 · 技能點 0 · 素質點 0</span>
             </div>
             <div class="modal-actions">
-              <button id="btn-respec-tech" type="button" class="modal-sub-btn">重置天賦</button>
-              <button id="btn-close-tech" type="button" class="modal-close-btn">✕ 關閉</button>
+              <button id="btn-close-job" type="button" class="modal-close-btn">✕ 關閉</button>
             </div>
           </header>
 
-          <div id="tech-branch-tabs" class="tech-branch-tabs"></div>
+          <div class="job-class-strip" id="job-modal-class-strip"></div>
 
-          <div id="tech-scroll-area" class="tech-scroll-area">
-            <div id="tech-graph-stage" class="tech-graph-stage">
-              <svg id="tech-svg" class="tech-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+          <nav class="job-tabs-bar" aria-label="職業系統分頁">
+            <button id="job-tab-btn-skills" type="button" class="job-tab-btn is-active">🌳 技能樹</button>
+            <button id="job-tab-btn-schools" type="button" class="job-tab-btn">⚔️ 流派與詞綴</button>
+            <button id="job-tab-btn-gems" type="button" class="job-tab-btn">💎 附魔寶石</button>
+            <button id="job-tab-btn-stats" type="button" class="job-tab-btn">📊 素質配點</button>
+          </nav>
+
+          <!-- Tab 1: 3-Tier Skill Tree + Dual-Page Hotbar Editor -->
+          <div id="job-tab-skills" class="job-tab-body">
+            <div class="job-tree-toolbar">
+              <div id="job-skill-detail" class="job-skill-detail">點擊任一技能查看說明與前置需求</div>
+              <div class="job-tree-toolbar-btns">
+                <button id="btn-job-auto-skills" type="button" class="modal-sub-btn">依流派自動配點</button>
+                <button id="btn-job-respec-skills" type="button" class="modal-sub-btn">免費洗點</button>
+              </div>
+            </div>
+            <div id="job-tree-scroll" class="job-tree-scroll">
+              <div id="job-tree-stage" class="job-tree-stage">
+                <svg id="job-tree-svg" class="job-tree-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+              </div>
+            </div>
+            <div class="job-hotbar-footer">
+              <div id="job-hotbar-hint" class="job-hotbar-hint">拖曳或點擊「裝配」放入戰鬥 1~2 頁快捷槽</div>
+              <div id="job-hotbar-editor" class="job-hotbar-editor"></div>
             </div>
           </div>
 
-          <footer class="tech-detail-footer">
-            <div class="tech-detail-copy">
-              <div id="tech-detail-title" class="tech-detail-title">⚔️ 疾風迅刃（1★）</div>
-              <div id="tech-detail-desc" class="tech-detail-desc">點擊任一亮起節點即可點亮並改變 3D 招式形態。</div>
+          <!-- Tab 2: Schools + Traits + Weapon Size Mod + Affixes -->
+          <div id="job-tab-schools" class="job-tab-body job-scroll-body is-hidden">
+            <div id="job-schools-content"></div>
+          </div>
+
+          <!-- Tab 3: 3-Socket Enchantment Gems -->
+          <div id="job-tab-gems" class="job-tab-body job-scroll-body is-hidden">
+            <div id="job-gems-content"></div>
+          </div>
+
+          <!-- Tab 4: Six Stats (STR/AGI/VIT/INT/DEX/LUK) -->
+          <div id="job-tab-stats" class="job-tab-body job-scroll-body is-hidden">
+            <div id="job-stats-content"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RO Backpack Modal (Shortcut: B) -->
+      <section id="bag-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="冒險背包與魔物卡片">
+        <div class="modal-window bag-window">
+          <header class="modal-header">
+            <div class="modal-title-group">
+              <span class="modal-title">🎒 冒險行囊與卡片收藏</span>
             </div>
-            <button id="btn-unlock-node" type="button" class="btn-unlock-node">點亮 (1★)</button>
-          </footer>
+            <button id="btn-close-bag" type="button" class="modal-close-btn">✕ 關閉</button>
+          </header>
+          <div id="bag-modal-body" class="bag-modal-body"></div>
         </div>
       </section>
 
@@ -234,6 +390,20 @@
             <button id="btn-close-teleport" type="button" class="modal-close-btn">✕ 關閉</button>
           </header>
           <div id="teleport-zone-list" class="tp-zone-list"></div>
+        </div>
+      </section>
+
+      <!-- Six Classes Switcher Modal (Shortcut: V) -->
+      <section id="class-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="六大職業切換選單">
+        <div class="modal-window class-window">
+          <header class="modal-header">
+            <div class="modal-title-group">
+              <span class="modal-title">⚔️ 六大職業轉職殿堂</span>
+              <span class="core-balance-pill">按需載入 · 即時切換</span>
+            </div>
+            <button id="btn-close-class" type="button" class="modal-close-btn">✕ 關閉</button>
+          </header>
+          <div id="class-modal-grid" class="class-modal-grid"></div>
         </div>
       </section>
     </div>

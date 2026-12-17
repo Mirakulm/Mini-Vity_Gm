@@ -32,6 +32,8 @@ export class InputManager {
   private attackQueued = false;
   private dodgeQueued = false;
   private skillQueued: SkillId | null = null;
+  private potionQueued: 0 | 1 | 2 | null = null;
+  private pageToggleQueued = false;
 
   private readonly onFirstInteract: () => void;
   private readonly onStageTap?: (clientX: number, clientY: number) => boolean;
@@ -62,6 +64,14 @@ export class InputManager {
     this.bindActionButtons(options.attackBtn, options.dodgeBtn, options.skillBtns);
   }
 
+  public queuePotion(idx: 0 | 1 | 2): void {
+    this.potionQueued = idx;
+  }
+
+  public queuePageToggle(): void {
+    this.pageToggleQueued = true;
+  }
+
   public setEnabled(enabled: boolean): void {
     this.enabled = enabled;
     if (!enabled) {
@@ -71,6 +81,8 @@ export class InputManager {
       this.attackQueued = false;
       this.dodgeQueued = false;
       this.skillQueued = null;
+      this.potionQueued = null;
+      this.pageToggleQueued = false;
       this.releaseJoystick();
     }
   }
@@ -85,6 +97,7 @@ export class InputManager {
       if (!this.enabled || this.isModalOpen()) return;
       if (
         e.code === 'Space' ||
+        e.code === 'Tab' ||
         e.code === 'ArrowUp' ||
         e.code === 'ArrowDown' ||
         e.code === 'ArrowLeft' ||
@@ -107,6 +120,16 @@ export class InputManager {
           this.skillQueued = 3;
         } else if (e.code === 'Digit4') {
           this.skillQueued = 4;
+        } else if (e.code === 'Digit5') {
+          this.skillQueued = 5;
+        } else if (e.code === 'KeyZ') {
+          this.potionQueued = 0;
+        } else if (e.code === 'KeyX') {
+          this.potionQueued = 1;
+        } else if (e.code === 'KeyC') {
+          this.potionQueued = 2;
+        } else if (e.code === 'Tab') {
+          this.pageToggleQueued = true;
         }
       }
     });
@@ -338,6 +361,8 @@ export class InputManager {
       attackHeld: this.attackQueued || this.touchAttackHeld || this.mouseAttackHeld || this.keysDown.has('KeyJ'),
       dodgePressed: this.dodgeQueued,
       skillPressed: this.skillQueued,
+      potionPressed: this.potionQueued,
+      pageTogglePressed: this.pageToggleQueued,
       aimDirX,
       aimDirY,
       hasAimOverride,
@@ -347,6 +372,8 @@ export class InputManager {
     this.attackQueued = false;
     this.dodgeQueued = false;
     this.skillQueued = null;
+    this.potionQueued = null;
+    this.pageToggleQueued = false;
     return snap;
   }
 }

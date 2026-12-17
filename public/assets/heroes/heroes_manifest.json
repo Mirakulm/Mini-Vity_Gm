@@ -1,0 +1,665 @@
+{
+  "version": 1,
+  "pivot": "bottom-center [0.5, 1.0]",
+  "targetHeightRange": [
+    256,
+    320
+  ],
+  "totalClasses": 6,
+  "classes": {
+    "knight": {
+      "id": "knight",
+      "avatarUrl": "./assets/heroes/knight_avatar.png",
+      "naturalFacing": -1,
+      "actions": {
+        "idle": {
+          "url": "./assets/heroes/knight_idle.png",
+          "frames": 8,
+          "frameWidth": 331,
+          "frameHeight": 288,
+          "sheetWidth": 2648,
+          "sheetHeight": 288,
+          "fps": 10.0,
+          "loop": true,
+          "worldWidth": 2.85,
+          "worldHeight": 2.48,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "move": {
+          "url": "./assets/heroes/knight_move.png",
+          "frames": 8,
+          "frameWidth": 312,
+          "frameHeight": 295,
+          "sheetWidth": 2496,
+          "sheetHeight": 295,
+          "fps": 12.0,
+          "loop": true,
+          "worldWidth": 2.687,
+          "worldHeight": 2.54,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "attack": {
+          "url": "./assets/heroes/knight_attack.png",
+          "frames": 8,
+          "frameWidth": 351,
+          "frameHeight": 294,
+          "sheetWidth": 2808,
+          "sheetHeight": 294,
+          "fps": 15.0,
+          "loop": false,
+          "worldWidth": 3.022,
+          "worldHeight": 2.532,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "skill": {
+          "url": "./assets/heroes/knight_skill.png",
+          "frames": 8,
+          "frameWidth": 353,
+          "frameHeight": 291,
+          "sheetWidth": 2824,
+          "sheetHeight": 291,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 3.04,
+          "worldHeight": 2.506,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "ultimate": {
+          "url": "./assets/heroes/knight_ultimate.png",
+          "frames": 10,
+          "frameWidth": 339,
+          "frameHeight": 291,
+          "sheetWidth": 3390,
+          "sheetHeight": 291,
+          "fps": 12.0,
+          "loop": false,
+          "worldWidth": 2.919,
+          "worldHeight": 2.506,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "hurt": {
+          "url": "./assets/heroes/knight_hurt.png",
+          "frames": 6,
+          "frameWidth": 327,
+          "frameHeight": 281,
+          "sheetWidth": 1962,
+          "sheetHeight": 281,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 2.816,
+          "worldHeight": 2.42,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        }
+      }
+    },
+    "mage": {
+      "id": "mage",
+      "avatarUrl": "./assets/heroes/mage_avatar.png",
+      "naturalFacing": 1,
+      "actions": {
+        "idle": {
+          "url": "./assets/heroes/mage_idle.png",
+          "frames": 8,
+          "frameWidth": 202,
+          "frameHeight": 288,
+          "sheetWidth": 1616,
+          "sheetHeight": 288,
+          "fps": 10.0,
+          "loop": true,
+          "worldWidth": 1.739,
+          "worldHeight": 2.48,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "move": {
+          "url": "./assets/heroes/mage_move.png",
+          "frames": 8,
+          "frameWidth": 302,
+          "frameHeight": 289,
+          "sheetWidth": 2416,
+          "sheetHeight": 289,
+          "fps": 12.0,
+          "loop": true,
+          "worldWidth": 2.601,
+          "worldHeight": 2.489,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "attack": {
+          "url": "./assets/heroes/mage_attack.png",
+          "frames": 8,
+          "frameWidth": 312,
+          "frameHeight": 286,
+          "sheetWidth": 2496,
+          "sheetHeight": 286,
+          "fps": 15.0,
+          "loop": false,
+          "worldWidth": 2.687,
+          "worldHeight": 2.463,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "skill": {
+          "url": "./assets/heroes/mage_skill.png",
+          "frames": 8,
+          "frameWidth": 306,
+          "frameHeight": 289,
+          "sheetWidth": 2448,
+          "sheetHeight": 289,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 2.635,
+          "worldHeight": 2.489,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "ultimate": {
+          "url": "./assets/heroes/mage_ultimate.png",
+          "frames": 10,
+          "frameWidth": 302,
+          "frameHeight": 284,
+          "sheetWidth": 3020,
+          "sheetHeight": 284,
+          "fps": 12.0,
+          "loop": false,
+          "worldWidth": 2.601,
+          "worldHeight": 2.446,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "hurt": {
+          "url": "./assets/heroes/mage_hurt.png",
+          "frames": 6,
+          "frameWidth": 319,
+          "frameHeight": 286,
+          "sheetWidth": 1914,
+          "sheetHeight": 286,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 2.747,
+          "worldHeight": 2.463,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        }
+      }
+    },
+    "archer": {
+      "id": "archer",
+      "avatarUrl": "./assets/heroes/archer_avatar.png",
+      "naturalFacing": -1,
+      "actions": {
+        "idle": {
+          "url": "./assets/heroes/archer_idle.png",
+          "frames": 8,
+          "frameWidth": 233,
+          "frameHeight": 288,
+          "sheetWidth": 1864,
+          "sheetHeight": 288,
+          "fps": 10.0,
+          "loop": true,
+          "worldWidth": 2.006,
+          "worldHeight": 2.48,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "move": {
+          "url": "./assets/heroes/archer_move.png",
+          "frames": 8,
+          "frameWidth": 283,
+          "frameHeight": 289,
+          "sheetWidth": 2264,
+          "sheetHeight": 289,
+          "fps": 12.0,
+          "loop": true,
+          "worldWidth": 2.437,
+          "worldHeight": 2.489,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "attack": {
+          "url": "./assets/heroes/archer_attack.png",
+          "frames": 8,
+          "frameWidth": 261,
+          "frameHeight": 257,
+          "sheetWidth": 2088,
+          "sheetHeight": 257,
+          "fps": 15.0,
+          "loop": false,
+          "worldWidth": 2.248,
+          "worldHeight": 2.213,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "skill": {
+          "url": "./assets/heroes/archer_skill.png",
+          "frames": 8,
+          "frameWidth": 323,
+          "frameHeight": 289,
+          "sheetWidth": 2584,
+          "sheetHeight": 289,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 2.781,
+          "worldHeight": 2.489,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "ultimate": {
+          "url": "./assets/heroes/archer_ultimate.png",
+          "frames": 10,
+          "frameWidth": 287,
+          "frameHeight": 289,
+          "sheetWidth": 2870,
+          "sheetHeight": 289,
+          "fps": 12.0,
+          "loop": false,
+          "worldWidth": 2.471,
+          "worldHeight": 2.489,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "hurt": {
+          "url": "./assets/heroes/archer_hurt.png",
+          "frames": 6,
+          "frameWidth": 272,
+          "frameHeight": 281,
+          "sheetWidth": 1632,
+          "sheetHeight": 281,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 2.342,
+          "worldHeight": 2.42,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        }
+      }
+    },
+    "assassin": {
+      "id": "assassin",
+      "avatarUrl": "./assets/heroes/assassin_avatar.png",
+      "naturalFacing": -1,
+      "actions": {
+        "idle": {
+          "url": "./assets/heroes/assassin_idle.png",
+          "frames": 8,
+          "frameWidth": 305,
+          "frameHeight": 288,
+          "sheetWidth": 2440,
+          "sheetHeight": 288,
+          "fps": 10.0,
+          "loop": true,
+          "worldWidth": 2.626,
+          "worldHeight": 2.48,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "move": {
+          "url": "./assets/heroes/assassin_move.png",
+          "frames": 8,
+          "frameWidth": 372,
+          "frameHeight": 288,
+          "sheetWidth": 2976,
+          "sheetHeight": 288,
+          "fps": 12.0,
+          "loop": true,
+          "worldWidth": 3.203,
+          "worldHeight": 2.48,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "attack": {
+          "url": "./assets/heroes/assassin_attack.png",
+          "frames": 8,
+          "frameWidth": 390,
+          "frameHeight": 284,
+          "sheetWidth": 3120,
+          "sheetHeight": 284,
+          "fps": 15.0,
+          "loop": false,
+          "worldWidth": 3.358,
+          "worldHeight": 2.446,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "skill": {
+          "url": "./assets/heroes/assassin_skill.png",
+          "frames": 8,
+          "frameWidth": 337,
+          "frameHeight": 286,
+          "sheetWidth": 2696,
+          "sheetHeight": 286,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 2.902,
+          "worldHeight": 2.463,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "ultimate": {
+          "url": "./assets/heroes/assassin_ultimate.png",
+          "frames": 10,
+          "frameWidth": 293,
+          "frameHeight": 287,
+          "sheetWidth": 2930,
+          "sheetHeight": 287,
+          "fps": 12.0,
+          "loop": false,
+          "worldWidth": 2.523,
+          "worldHeight": 2.471,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "hurt": {
+          "url": "./assets/heroes/assassin_hurt.png",
+          "frames": 6,
+          "frameWidth": 315,
+          "frameHeight": 288,
+          "sheetWidth": 1890,
+          "sheetHeight": 288,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 2.712,
+          "worldHeight": 2.48,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        }
+      }
+    },
+    "priest": {
+      "id": "priest",
+      "avatarUrl": "./assets/heroes/priest_avatar.png",
+      "naturalFacing": -1,
+      "actions": {
+        "idle": {
+          "url": "./assets/heroes/priest_idle.png",
+          "frames": 8,
+          "frameWidth": 215,
+          "frameHeight": 288,
+          "sheetWidth": 1720,
+          "sheetHeight": 288,
+          "fps": 10.0,
+          "loop": true,
+          "worldWidth": 1.851,
+          "worldHeight": 2.48,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "move": {
+          "url": "./assets/heroes/priest_move.png",
+          "frames": 8,
+          "frameWidth": 251,
+          "frameHeight": 288,
+          "sheetWidth": 2008,
+          "sheetHeight": 288,
+          "fps": 12.0,
+          "loop": true,
+          "worldWidth": 2.161,
+          "worldHeight": 2.48,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "attack": {
+          "url": "./assets/heroes/priest_attack.png",
+          "frames": 8,
+          "frameWidth": 314,
+          "frameHeight": 290,
+          "sheetWidth": 2512,
+          "sheetHeight": 290,
+          "fps": 15.0,
+          "loop": false,
+          "worldWidth": 2.704,
+          "worldHeight": 2.497,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "skill": {
+          "url": "./assets/heroes/priest_skill.png",
+          "frames": 8,
+          "frameWidth": 277,
+          "frameHeight": 290,
+          "sheetWidth": 2216,
+          "sheetHeight": 290,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 2.385,
+          "worldHeight": 2.497,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "ultimate": {
+          "url": "./assets/heroes/priest_ultimate.png",
+          "frames": 10,
+          "frameWidth": 294,
+          "frameHeight": 290,
+          "sheetWidth": 2940,
+          "sheetHeight": 290,
+          "fps": 12.0,
+          "loop": false,
+          "worldWidth": 2.532,
+          "worldHeight": 2.497,
+          "naturalFacing": 1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "hurt": {
+          "url": "./assets/heroes/priest_hurt.png",
+          "frames": 6,
+          "frameWidth": 362,
+          "frameHeight": 267,
+          "sheetWidth": 2172,
+          "sheetHeight": 267,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 3.117,
+          "worldHeight": 2.299,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        }
+      }
+    },
+    "ninja": {
+      "id": "ninja",
+      "avatarUrl": "./assets/heroes/ninja_avatar.png",
+      "naturalFacing": -1,
+      "actions": {
+        "idle": {
+          "url": "./assets/heroes/ninja_idle.png",
+          "frames": 8,
+          "frameWidth": 252,
+          "frameHeight": 288,
+          "sheetWidth": 2016,
+          "sheetHeight": 288,
+          "fps": 10.0,
+          "loop": true,
+          "worldWidth": 2.17,
+          "worldHeight": 2.48,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "move": {
+          "url": "./assets/heroes/ninja_move.png",
+          "frames": 8,
+          "frameWidth": 317,
+          "frameHeight": 293,
+          "sheetWidth": 2536,
+          "sheetHeight": 293,
+          "fps": 12.0,
+          "loop": true,
+          "worldWidth": 2.73,
+          "worldHeight": 2.523,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "attack": {
+          "url": "./assets/heroes/ninja_attack.png",
+          "frames": 8,
+          "frameWidth": 361,
+          "frameHeight": 289,
+          "sheetWidth": 2888,
+          "sheetHeight": 289,
+          "fps": 15.0,
+          "loop": false,
+          "worldWidth": 3.109,
+          "worldHeight": 2.489,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "skill": {
+          "url": "./assets/heroes/ninja_skill.png",
+          "frames": 8,
+          "frameWidth": 443,
+          "frameHeight": 288,
+          "sheetWidth": 3544,
+          "sheetHeight": 288,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 3.815,
+          "worldHeight": 2.48,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "ultimate": {
+          "url": "./assets/heroes/ninja_ultimate.png",
+          "frames": 10,
+          "frameWidth": 308,
+          "frameHeight": 290,
+          "sheetWidth": 3080,
+          "sheetHeight": 290,
+          "fps": 12.0,
+          "loop": false,
+          "worldWidth": 2.652,
+          "worldHeight": 2.497,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        },
+        "hurt": {
+          "url": "./assets/heroes/ninja_hurt.png",
+          "frames": 6,
+          "frameWidth": 274,
+          "frameHeight": 261,
+          "sheetWidth": 1644,
+          "sheetHeight": 261,
+          "fps": 14.0,
+          "loop": false,
+          "worldWidth": 2.359,
+          "worldHeight": 2.248,
+          "naturalFacing": -1,
+          "pivot": [
+            0.5,
+            1.0
+          ]
+        }
+      }
+    }
+  }
+}
