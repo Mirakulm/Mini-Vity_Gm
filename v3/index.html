@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#9bdcff" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpolygon points='32,4 52,28 32,60 12,28' fill='%2338bdf8' stroke='%23ffffff' stroke-width='4'/%3E%3C/svg%3E"
+    />
+    <title>蒼嵐物語 v3 · 南風高地 3D 標竿場景</title>
+  </head>
+  <body>
+    <main id="v3-root">
+      <canvas id="v3-canvas" aria-label="蒼嵐物語 v3 南風高地 3D 標竿場景"></canvas>
+
+      <div id="v3-hud">
+        <div id="v3-top-row">
+          <div id="v3-brand" class="glass-pill">
+            <span class="brand-dot" aria-hidden="true"></span>
+            <div class="brand-copy">
+              <strong>蒼嵐物語 v3 · 南風高地</strong>
+              <span id="v3-stats">載入中...</span>
+            </div>
+            <a class="back-link" href="../" title="返回 v2.0 戰鬥原型">v2 戰鬥版</a>
+          </div>
+
+          <div id="v3-tools">
+            <button id="btn-mood" class="glass-btn" type="button" title="切換晴晝晨光與晚霞氛圍">
+              ☀ 晴晝晨光
+            </button>
+            <button id="btn-quality" class="glass-btn" type="button" title="切換畫質與像素預算">
+              畫質: 精緻
+            </button>
+            <button id="btn-hide-hud" class="glass-btn icon-pill" type="button" title="純淨賞景模式">
+              👁 純淨賞景
+            </button>
+          </div>
+        </div>
+
+        <div id="v3-bottom-row">
+          <nav id="v3-presets" class="glass-pill" aria-label="場景視角切換">
+            <button class="preset-btn active" data-preset="gameplay25d" type="button">2.5D 視角</button>
+            <button class="preset-btn" data-preset="panorama" type="button">全景鳥瞰</button>
+            <button class="preset-btn" data-preset="waterBridge" type="button">翡翠溪橋</button>
+            <button class="preset-btn" data-preset="crystalAltar" type="button">水晶祭壇</button>
+            <button class="preset-btn" data-preset="tour" type="button">環場巡禮</button>
+          </nav>
+          <div id="v3-hint" class="micro-tip">拖曳旋轉視角 · 滾輪／雙指縮放 · 右鍵或 WASD 平移</div>
+        </div>
+      </div>
+
+      <button id="btn-show-hud" class="glass-btn hidden" type="button" title="顯示檢視工具列">
+        顯示工具列
+      </button>
+
+      <div id="v3-error" class="error-banner" hidden></div>
+    </main>
+
+    <script type="module" src="/src/v3/main.ts"></script>
+  </body>
+</html>
