@@ -4,17 +4,20 @@ import { PASTEL_COMMON_GLSL, type PastelEnvUniforms } from './PastelAtmosphere';
 export function createActorMaterial(
   env: PastelEnvUniforms,
   map: THREE.Texture,
-  options: { transparent?: boolean } = {},
+  options: { transparent?: boolean; alphaTest?: number } = {},
 ): THREE.ShaderMaterial {
   const isTranslucent = Boolean(options.transparent);
+  const alphaCut = options.alphaTest ?? 0.36;
   return new THREE.ShaderMaterial({
     uniforms: {
       ...env,
       uActorMap: { value: map },
       uTranslucent: { value: isTranslucent ? 1 : 0 },
+      uAlphaCut: { value: alphaCut },
     },
     transparent: isTranslucent,
     depthWrite: !isTranslucent,
+    depthTest: true,
     alphaToCoverage: !isTranslucent,
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
@@ -42,6 +45,7 @@ export function createActorMaterial(
       ${PASTEL_COMMON_GLSL}
       uniform sampler2D uActorMap;
       uniform float uTranslucent;
+      uniform float uAlphaCut;
       uniform vec4 uPointLights[4];
       uniform vec3 uPointColors[4];
       varying vec2 vUv;
@@ -52,7 +56,7 @@ export function createActorMaterial(
         vec4 tex = texture2D(uActorMap, vUv);
         float alpha = tex.a * vData.z;
         if (uTranslucent < 0.5) {
-          if (alpha < 0.34) discard;
+          if (alpha < uAlphaCut) discard;
         } else if (alpha < 0.03) {
           discard;
         }
@@ -69,7 +73,7 @@ export function createActorMaterial(
         for (int i = 0; i < 4; i++) {
           vec3 l = uPointLights[i].xyz - vPos;
           float f = sat(1.0 - dot(l, l) * uPointLights[i].w);
-          envLight += uPointColors[i] * (f * f) * 0.55;
+          envLight += uPointColors[i] * (f * f) * 0.62;
         }
 
         vec3 col = tex.rgb * vTint * envLight;
@@ -79,7 +83,9 @@ export function createActorMaterial(
         col = mix(col, vec3(1.0, 0.96, 0.94), sat(vData.y));
 
         col = applyPastelFog(col, vPos, ray, dist);
-        gl_FragColor = vec4(col, uTranslucent < 0.5 ? 1.0 : alpha);
+        // Smooth coverage alpha for WebGL2 MSAA alphaToCoverage while writing crisp depth buffer
+        float outAlpha = uTranslucent < 0.5 ? sat((alpha - uAlphaCut) / (1.0 - uAlphaCut) * 0.65 + 0.35) : alpha;
+        gl_FragColor = vec4(col, outAlpha);
         #include <colorspace_fragment>
       }
     `,

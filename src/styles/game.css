@@ -672,12 +672,60 @@ body {
   height: 58px;
 }
 
+.skill-btn[data-elem='wind'] {
+  border-color: #5eead4;
+}
+
+.skill-btn[data-elem='fire'] {
+  border-color: #fb923c;
+}
+
+.skill-btn[data-elem='thunder'] {
+  border-color: #e879f9;
+}
+
+.skill-btn[data-elem='water'] {
+  border-color: #60a5fa;
+}
+
+.elem-pill {
+  border: 1.5px solid #ffffff;
+  border-radius: 999px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.3;
+  cursor: pointer;
+  flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+}
+
+.elem-wind {
+  background: #0f766e;
+  color: #5eead4;
+}
+
+.elem-fire {
+  background: #9a3412;
+  color: #fdba74;
+}
+
+.elem-water {
+  background: #1d4ed8;
+  color: #bfdbfe;
+}
+
+.elem-thunder {
+  background: #6b21a8;
+  color: #f0abfc;
+}
+
 .ult-btn {
-  border-color: #fde047;
-  background: linear-gradient(160deg, #fffbeb 0%, #bae6fd 100%);
+  border-color: #60a5fa;
+  background: linear-gradient(160deg, #eff6ff 0%, #bae6fd 100%);
   box-shadow:
     0 8px 20px rgba(14, 165, 233, 0.34),
-    0 0 0 2px rgba(253, 224, 71, 0.55);
+    0 0 0 2px rgba(96, 165, 250, 0.55);
 }
 
 .dodge-btn {
@@ -803,15 +851,20 @@ body {
   }
 
   .hero-name-row {
-    gap: 4px;
+    gap: 3px;
   }
 
   .hero-title {
-    font-size: 11.5px;
+    font-size: 11px;
+  }
+
+  .elem-pill {
+    padding: 0 5px;
+    font-size: 9px;
   }
 
   .hero-stat-tag {
-    font-size: 10px;
+    font-size: 9.5px;
   }
 
   .perf-badge {

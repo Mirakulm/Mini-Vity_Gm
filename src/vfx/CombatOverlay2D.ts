@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { ELEMENT_META, type ElementType } from '../types';
 
 interface FloatingText {
   active: boolean;
@@ -22,6 +23,7 @@ export interface OverheadBar {
   ratio: number;
   widthPx: number;
   fillColor: string;
+  element?: ElementType;
 }
 
 const _projVec = new THREE.Vector3();
@@ -69,21 +71,28 @@ export class CombatOverlay2D {
     wy: number,
     wz: number,
     amount: number,
-    options: { crit?: boolean; heal?: boolean; label?: string; color?: string } = {},
+    options: {
+      crit?: boolean;
+      heal?: boolean;
+      label?: string;
+      color?: string;
+      element?: ElementType;
+      counter?: boolean;
+    } = {},
   ): void {
     let slot = this.pool.find((p) => !p.active);
     if (!slot) {
       slot = this.pool[0];
     }
     slot.active = true;
-    slot.wx = wx + (Math.random() - 0.5) * 0.45;
-    slot.wy = wy + 0.15;
-    slot.wz = wz + (Math.random() - 0.5) * 0.45;
-    slot.vx = (Math.random() - 0.5) * 1.4;
-    slot.vy = options.crit ? 4.2 : 3.2;
+    slot.wx = wx + (Math.random() - 0.5) * 0.55;
+    slot.wy = wy + (options.counter ? 0.35 : 0.15);
+    slot.wz = wz + (Math.random() - 0.5) * 0.55;
+    slot.vx = (Math.random() - 0.5) * 1.5;
+    slot.vy = options.counter ? 4.6 : options.crit ? 4.2 : 3.2;
     slot.age = 0;
-    slot.duration = options.label ? 0.95 : options.crit ? 0.78 : 0.62;
-    slot.scale = options.label ? 1.32 : options.crit ? 1.36 : 1.0;
+    slot.duration = options.label ? 0.95 : options.counter ? 0.86 : options.crit ? 0.78 : 0.62;
+    slot.scale = options.label ? 1.32 : options.counter ? 1.44 : options.crit ? 1.32 : 1.0;
 
     if (options.label) {
       slot.text = options.label;
@@ -93,14 +102,21 @@ export class CombatOverlay2D {
       slot.text = `+${Math.round(amount)}`;
       slot.color = '#4ade80';
       slot.stroke = '#14532d';
+    } else if (options.counter && options.element) {
+      const meta = ELEMENT_META[options.element];
+      slot.text = `${meta.label}剋 ${Math.round(amount)}!`;
+      slot.color = meta.color;
+      slot.stroke = meta.stroke;
     } else if (options.crit) {
+      const meta = options.element ? ELEMENT_META[options.element] : null;
       slot.text = `${Math.round(amount)}!`;
-      slot.color = '#fde047';
-      slot.stroke = '#9f1239';
+      slot.color = meta ? meta.color : '#fde047';
+      slot.stroke = meta ? meta.stroke : '#9f1239';
     } else {
+      const meta = options.element ? ELEMENT_META[options.element] : null;
       slot.text = `${Math.round(amount)}`;
-      slot.color = options.color ?? '#ffffff';
-      slot.stroke = '#35273d';
+      slot.color = options.color ?? (meta ? '#f8fafc' : '#ffffff');
+      slot.stroke = meta ? meta.stroke : '#35273d';
     }
   }
 
@@ -112,7 +128,11 @@ export class CombatOverlay2D {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
 
-    // 1. Render subtle monster overhead HP bars
+    // 1. Render monster overhead HP bars with crisp elemental badge pill
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+
     for (let i = 0; i < bars.length; i++) {
       const b = bars[i];
       _projVec.set(b.wx, b.wy, b.wz).project(camera);
@@ -121,10 +141,13 @@ export class CombatOverlay2D {
       const sy = (-_projVec.y * 0.5 + 0.5) * this.height;
       const w = b.widthPx;
       const h = 6;
-      const x = sx - w * 0.5;
+      const hasElem = Boolean(b.element);
+      const badgeW = hasElem ? 15 : 0;
+      const totalW = w + badgeW;
+      const x = sx - totalW * 0.5 + badgeW;
       const y = sy - h * 0.5;
 
-      ctx.fillStyle = 'rgba(34, 24, 46, 0.72)';
+      ctx.fillStyle = 'rgba(24, 24, 42, 0.78)';
       ctx.beginPath();
       ctx.roundRect(x - 1.5, y - 1.5, w + 3, h + 3, 4);
       ctx.fill();
@@ -134,13 +157,24 @@ export class CombatOverlay2D {
       ctx.beginPath();
       ctx.roundRect(x, y, fillW, h, 3);
       ctx.fill();
+
+      if (b.element) {
+        const meta = ELEMENT_META[b.element];
+        const bx = x - badgeW * 0.5 - 2;
+        ctx.fillStyle = meta.stroke;
+        ctx.beginPath();
+        ctx.arc(bx, sy, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = meta.color;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.fillStyle = meta.color;
+        ctx.font = '900 9.5px "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif';
+        ctx.fillText(meta.label, bx, sy + 0.5);
+      }
     }
 
-    // 2. Render pooled bouncy floating numbers
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-
+    // 2. Render pooled bouncy floating damage & elemental counter numbers
     for (let i = 0; i < this.pool.length; i++) {
       const f = this.pool[i];
       if (!f.active) continue;

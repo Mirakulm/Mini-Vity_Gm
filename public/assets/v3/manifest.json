@@ -1,0 +1,137 @@
+{
+  "version": 2,
+  "pivotConvention": "bottom-center [0.5, 1.0]",
+  "hero": {
+    "idle": {
+      "url": "./assets/v3/hero_idle.png",
+      "width": 511,
+      "height": 512,
+      "worldWidth": 2.475,
+      "worldHeight": 2.48,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "naturalFacing": -1
+    },
+    "run": {
+      "url": "./assets/v3/hero_run.png",
+      "width": 625,
+      "height": 503,
+      "worldWidth": 3.027,
+      "worldHeight": 2.436,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "naturalFacing": -1
+    },
+    "slash": {
+      "url": "./assets/v3/hero_slash.png",
+      "width": 562,
+      "height": 488,
+      "worldWidth": 2.722,
+      "worldHeight": 2.364,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "naturalFacing": -1
+    },
+    "ultimate": {
+      "url": "./assets/v3/hero_ultimate.png",
+      "width": 575,
+      "height": 555,
+      "worldWidth": 3.231,
+      "worldHeight": 3.118,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "naturalFacing": -1
+    }
+  },
+  "monsters": {
+    "wind": {
+      "url": "./assets/v3/monster_wind.png",
+      "name": "疾風靈狐",
+      "element": "wind",
+      "width": 574,
+      "height": 448,
+      "worldWidth": 2.332,
+      "worldHeight": 1.82,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "naturalFacing": -1
+    },
+    "fire": {
+      "url": "./assets/v3/monster_fire.png",
+      "name": "熾炎小獅",
+      "element": "fire",
+      "width": 446,
+      "height": 448,
+      "worldWidth": 1.752,
+      "worldHeight": 1.76,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "naturalFacing": -1
+    },
+    "water": {
+      "url": "./assets/v3/monster_water.png",
+      "name": "珊瑚水靈",
+      "element": "water",
+      "width": 540,
+      "height": 448,
+      "worldWidth": 1.88,
+      "worldHeight": 1.56,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "naturalFacing": -1
+    },
+    "thunder": {
+      "url": "./assets/v3/monster_thunder.png",
+      "name": "紫電翼蝠",
+      "element": "thunder",
+      "width": 574,
+      "height": 448,
+      "worldWidth": 2.281,
+      "worldHeight": 1.78,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "naturalFacing": -1
+    }
+  },
+  "boss": {
+    "thunder_sheep_king": {
+      "url": "./assets/v3/boss_thunder_sheep.png",
+      "name": "雷雲羊王 · 奧拉",
+      "element": "thunder",
+      "width": 612,
+      "height": 640,
+      "worldWidth": 4.16,
+      "worldHeight": 4.35,
+      "pivot": [
+        0.5,
+        1.0
+      ],
+      "naturalFacing": -1
+    }
+  },
+  "elementMatrix": {
+    "counterMultiplier": 1.35,
+    "counters": {
+      "fire": "wind",
+      "wind": "thunder",
+      "thunder": "water",
+      "water": "fire"
+    }
+  }
+}

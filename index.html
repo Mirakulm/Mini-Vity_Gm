@@ -32,7 +32,7 @@
             <span>開始冒險</span>
           </button>
           <div class="title-hints">
-            <span class="hint-desktop">WASD 移動 · J / 左鍵 普攻 · Space 閃避 · 1~4 技能</span>
+            <span class="hint-desktop">WASD 移動 · J / 左鍵 普攻 · Space 閃避 · 1~4 屬性技 · Q 切屬性</span>
             <span class="hint-mobile">點擊開始後，左下虛擬搖桿移動 · 右下放招割草</span>
           </div>
         </div>
@@ -48,6 +48,9 @@
               <div class="hero-meta">
                 <div class="hero-name-row">
                   <span class="hero-title">蒼嵐劍士</span>
+                  <button id="btn-element" type="button" class="elem-pill elem-wind" title="點擊或按 Q 切換屬性">
+                    風
+                  </button>
                   <span class="hero-stat-tag">ATK <strong id="hero-atk">46</strong></span>
                   <span class="hero-stat-tag">擊倒 <strong id="hero-kills">0</strong></span>
                 </div>
@@ -66,7 +69,7 @@
           <!-- Boss HP bar (visible when Thunder Sheep King is nearby) -->
           <div id="boss-bar" class="pastel-panel is-hidden">
             <div class="boss-header">
-              <span id="boss-name" class="boss-name">雷雲羊王 · 奧拉</span>
+              <span id="boss-name" class="boss-name">[雷] 雷雲羊王 · 奧拉</span>
               <span id="boss-phase" class="boss-phase">一階巡弋</span>
             </div>
             <div class="bar-track boss-track">
@@ -109,30 +112,30 @@
         <!-- Right Ergonomic Combat Buttons -->
         <div id="action-cluster" aria-label="戰鬥技能按鍵區">
           <div class="skill-row">
-            <button id="btn-skill-1" type="button" class="action-btn skill-btn" data-skill="1">
+            <button id="btn-skill-1" type="button" class="action-btn skill-btn" data-skill="1" data-elem="wind" title="風屬性 · 剋雷">
               <span class="key-cap">1</span>
               <span class="skill-icon">💨</span>
               <span class="btn-label">蒼嵐閃</span>
               <span class="cd-mask"></span>
               <span class="cd-text"></span>
             </button>
-            <button id="btn-skill-2" type="button" class="action-btn skill-btn" data-skill="2">
+            <button id="btn-skill-2" type="button" class="action-btn skill-btn" data-skill="2" data-elem="fire" title="火屬性 · 剋風">
               <span class="key-cap">2</span>
-              <span class="skill-icon">🌀</span>
+              <span class="skill-icon">🔥</span>
               <span class="btn-label">螺旋破</span>
               <span class="cd-mask"></span>
               <span class="cd-text"></span>
             </button>
-            <button id="btn-skill-3" type="button" class="action-btn skill-btn" data-skill="3">
+            <button id="btn-skill-3" type="button" class="action-btn skill-btn" data-skill="3" data-elem="thunder" title="雷屬性 · 剋水">
               <span class="key-cap">3</span>
-              <span class="skill-icon">✨</span>
+              <span class="skill-icon">⚡</span>
               <span class="btn-label">鏡華影</span>
               <span class="cd-mask"></span>
               <span class="cd-text"></span>
             </button>
-            <button id="btn-skill-4" type="button" class="action-btn skill-btn ult-btn" data-skill="4">
+            <button id="btn-skill-4" type="button" class="action-btn skill-btn ult-btn" data-skill="4" data-elem="water" title="水屬性 · 剋火">
               <span class="key-cap">4</span>
-              <span class="skill-icon">☄️</span>
+              <span class="skill-icon">🌊</span>
               <span class="btn-label">星河崩</span>
               <span class="cd-mask"></span>
               <span class="cd-text"></span>

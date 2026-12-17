@@ -9,7 +9,7 @@ import { CombatWorld3D } from './entities/CombatWorld3D';
 import { FollowCamera3D } from './camera/FollowCamera3D';
 import { InputManager } from './input/InputManager';
 import { SoundManager } from './audio/SoundManager';
-import type { SkillId } from './types';
+import { ELEMENT_META, type SkillId } from './types';
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -33,6 +33,7 @@ async function bootstrap(): Promise<void> {
   const startBtn = byId<HTMLButtonElement>('btn-start-game');
 
   const heroLvEl = byId<HTMLDivElement>('hero-level');
+  const elementBtn = byId<HTMLButtonElement>('btn-element');
   const heroAtkEl = byId<HTMLElement>('hero-atk');
   const heroKillsEl = byId<HTMLElement>('hero-kills');
   const hpFillEl = byId<HTMLDivElement>('hp-fill');
@@ -163,7 +164,15 @@ async function bootstrap(): Promise<void> {
     if (!playing && (e.code === 'Enter' || e.code === 'Space')) {
       e.preventDefault();
       startAdventure();
+    } else if (playing && e.code === 'KeyQ' && !e.repeat) {
+      e.preventDefault();
+      combat.cycleHeroElement();
     }
+  });
+
+  elementBtn.addEventListener('click', () => {
+    if (!playing) return;
+    combat.cycleHeroElement();
   });
 
   autoBtn.addEventListener('click', () => {
@@ -204,6 +213,10 @@ async function bootstrap(): Promise<void> {
     heroAtkEl.textContent = String(snap.atk);
     heroKillsEl.textContent = String(snap.kills);
 
+    const elemMeta = ELEMENT_META[snap.heroElement];
+    elementBtn.textContent = elemMeta.label;
+    elementBtn.className = `elem-pill elem-${snap.heroElement}`;
+
     const hpPct = Math.max(0, Math.min(100, (snap.hp / Math.max(1, snap.maxHp)) * 100));
     hpFillEl.style.width = `${hpPct.toFixed(1)}%`;
     hpTextEl.textContent = `${snap.hp} / ${snap.maxHp}`;
@@ -213,7 +226,8 @@ async function bootstrap(): Promise<void> {
 
     if (snap.boss) {
       bossBarEl.classList.remove('is-hidden');
-      bossNameEl.textContent = snap.boss.name;
+      const bossElem = ELEMENT_META[snap.boss.element];
+      bossNameEl.textContent = `[${bossElem.label}] ${snap.boss.name}`;
       bossPhaseEl.textContent = snap.boss.phase2 ? '狂暴雷獄' : '一階巡弋';
       bossPhaseEl.classList.toggle('phase2', snap.boss.phase2);
       const bPct = Math.max(0, Math.min(100, (snap.boss.hp / Math.max(1, snap.boss.maxHp)) * 100));
