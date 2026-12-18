@@ -119,15 +119,15 @@ export class V3Renderer {
       });
     }
 
-    const center = new THREE.Vector3(0, 2.0, -4.0);
-    const span = 50;
+    const center = new THREE.Vector3(0, 2.0, -2.0);
+    const span = 76;
     this.sunCam.left = -span;
     this.sunCam.right = span;
     this.sunCam.top = span;
     this.sunCam.bottom = -span;
     this.sunCam.near = 1;
-    this.sunCam.far = 190;
-    this.sunCam.position.copy(env.uKeyDir.value).multiplyScalar(92).add(center);
+    this.sunCam.far = 290;
+    this.sunCam.position.copy(env.uKeyDir.value).multiplyScalar(140).add(center);
     this.sunCam.lookAt(center);
     this.sunCam.updateProjectionMatrix();
     this.sunCam.updateMatrixWorld(true);

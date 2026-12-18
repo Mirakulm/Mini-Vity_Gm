@@ -1,11 +1,34 @@
-import { ELEMENT_META, ZONE_ORDER, type HudStateSnapshot, type ZoneId } from '../types';
+import { getRoMobById, RO_ELEMENT_META, ZONE_RO_MOBS } from '../data/mob_db';
+import type { ProgressionStore } from '../progression/ProgressionStore';
+import { ELEMENT_META, type HudStateSnapshot, type ZoneId } from '../types';
+import {
+  BIOME_TEMPLATES,
+  WORLD_MAP_ZONES,
+  getZoneMeta,
+  isZoneUnlockedInOfficialMode,
+} from '../world/WorldMapRegistry';
 import { ZONE_CONFIGS } from '../world/ZoneConfigs';
 
-const MAP_SPAN = 35.0; // World [-35..+35] mapped to radar
+const MAP_SPAN = 63.0; // World [-63..+63] inside 140m x 140m mapped onto square minimap radar
+
+const BIOME_EMOJI: Record<string, string> = {
+  prairie: '🌾',
+  forest: '🌸',
+  desert: '🏜️',
+  water: '💧',
+  volcano: '🌋',
+  snow: '❄️',
+  cavern: '🦇',
+  sanctum: '⚡',
+};
 
 export class MinimapController {
   private readonly ctx: CanvasRenderingContext2D;
+  private readonly modePillEl: HTMLElement | null;
   private pulse = 0;
+  private currentZone: ZoneId = 'southwind';
+  private selectedZone: ZoneId = 'southwind';
+  private activeFilter = 'all';
 
   constructor(
     private readonly cardEl: HTMLElement,
@@ -14,14 +37,16 @@ export class MinimapController {
     private readonly modalEl: HTMLElement,
     private readonly listEl: HTMLElement,
     private readonly closeBtn: HTMLButtonElement,
+    private readonly store: ProgressionStore,
     private readonly onTeleport: (zoneId: ZoneId) => void,
   ) {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Unable to create 2D context for minimap');
     this.ctx = context;
+    this.modePillEl = document.getElementById('worldmap-mode-pill');
 
     this.cardEl.addEventListener('click', () => {
-      this.openTeleportModal();
+      this.openTeleportModal(this.currentZone);
     });
 
     this.closeBtn.addEventListener('click', () => {
@@ -40,7 +65,10 @@ export class MinimapController {
   }
 
   public openTeleportModal(currentZone?: ZoneId): void {
-    this.renderZoneCards(currentZone);
+    const active = currentZone ?? this.currentZone;
+    this.currentZone = active;
+    this.selectedZone = active;
+    this.renderWorldMapModal();
     this.modalEl.classList.remove('is-hidden');
     this.modalEl.setAttribute('aria-hidden', 'false');
   }
@@ -50,38 +78,157 @@ export class MinimapController {
     this.modalEl.setAttribute('aria-hidden', 'true');
   }
 
-  private renderZoneCards(activeZone?: ZoneId): void {
-    this.listEl.innerHTML = '';
-    for (const zid of ZONE_ORDER) {
-      const cfg = ZONE_CONFIGS[zid];
-      const elem = ELEMENT_META[cfg.themeElement];
-      const isCurrent = zid === activeZone;
+  private renderWorldMapModal(): void {
+    const testMode = this.store.state.testMode;
+    const heroLv = this.store.state.level;
+    const visited = this.store.state.visitedZones;
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `tp-zone-card${isCurrent ? ' is-current' : ''}`;
-      btn.dataset.zone = zid;
-      btn.innerHTML = `
-        <div class="tp-zone-top">
-          <span class="tp-elem-tag" style="background:${elem.stroke};color:${elem.color}">${elem.label}境</span>
-          <span class="tp-zone-name">${cfg.name}</span>
-          <span class="tp-zone-lv">${isCurrent ? '目前所在' : cfg.badgeText}</span>
-        </div>
-        <div class="tp-zone-sub">${cfg.subtitle}</div>
-      `;
-      btn.addEventListener('click', () => {
-        this.closeTeleportModal();
-        if (!isCurrent) {
-          this.onTeleport(zid);
-        }
-      });
-      this.listEl.appendChild(btn);
+    if (this.modePillEl) {
+      this.modePillEl.textContent = testMode
+        ? '🧪 測試模式 · 全 42 區無限制傳送'
+        : `⚔️ 探索模式 · 已探訪 ${visited.length}/42 區`;
     }
+
+    const regions = Array.from(new Set(WORLD_MAP_ZONES.map((z) => z.regionTag)));
+    const matchesFilter = (meta: (typeof WORLD_MAP_ZONES)[number]): boolean => {
+      if (this.activeFilter === 'all') return true;
+      if (this.activeFilter === 'mvp') return meta.dangerTier === 'mvp' || meta.dangerTier === 'dungeon';
+      if (this.activeFilter === 'camp') return meta.safeCamp;
+      return meta.regionTag === this.activeFilter;
+    };
+
+    const filterBtnsHtml = [
+      `<button type="button" class="wm-filter-btn${this.activeFilter === 'all' ? ' is-active' : ''}" data-filter="all">全部大陸 (42)</button>`,
+      `<button type="button" class="wm-filter-btn${this.activeFilter === 'camp' ? ' is-active' : ''}" data-filter="camp">🏕️ 安全營地</button>`,
+      `<button type="button" class="wm-filter-btn wm-filter-danger${this.activeFilter === 'mvp' ? ' is-active' : ''}" data-filter="mvp">👑 危險 / MVP</button>`,
+      ...regions.map(
+        (reg) =>
+          `<button type="button" class="wm-filter-btn${this.activeFilter === reg ? ' is-active' : ''}" data-filter="${reg}">${reg}</button>`,
+      ),
+    ].join('');
+
+    const tilesHtml = WORLD_MAP_ZONES.map((meta) => {
+      const elem = ELEMENT_META[meta.themeElement];
+      const biomeTpl = BIOME_TEMPLATES[meta.biome];
+      const isCurrent = meta.id === this.currentZone;
+      const isSelected = meta.id === this.selectedZone;
+      const unlocked =
+        testMode || isZoneUnlockedInOfficialMode(meta.id, heroLv, visited);
+      const isVisited = visited.includes(meta.id);
+      const match = matchesFilter(meta);
+      const dangerCls =
+        meta.dangerTier === 'mvp' ? ' is-mvp' : meta.dangerTier === 'dungeon' ? ' is-dungeon' : '';
+      const dangerBadge =
+        meta.dangerTier === 'mvp'
+          ? '<span class="wm-danger-tag">MVP</span>'
+          : meta.dangerTier === 'dungeon'
+            ? '<span class="wm-danger-tag">險域</span>'
+            : meta.safeCamp
+              ? '<span class="wm-camp-tag">營地</span>'
+              : '';
+
+      return `
+        <button
+          type="button"
+          class="wm-tile${isCurrent ? ' is-current' : ''}${isSelected ? ' is-selected' : ''}${unlocked ? '' : ' is-locked'}${match ? '' : ' is-dimmed'}${dangerCls}"
+          style="grid-column:${meta.gridCol + 1};grid-row:${meta.gridRow + 1};--wm-elem:${elem.color};--wm-bg:${biomeTpl.minimapBg.land}"
+          data-zone="${meta.id}"
+        >
+          <div class="wm-tile-top">
+            <span class="wm-biome-ico">${BIOME_EMOJI[meta.biome] ?? '🗺️'}</span>
+            ${dangerBadge}
+            ${isCurrent ? '<span class="wm-cur-pin">📍</span>' : !unlocked ? '<span class="wm-lock-pin">🔒</span>' : isVisited ? '<span class="wm-visited-dot">✦</span>' : ''}
+          </div>
+          <div class="wm-tile-name">${meta.name}</div>
+          <div class="wm-tile-lv">Lv.${meta.minLv}~${meta.maxLv}</div>
+        </button>
+      `;
+    }).join('');
+
+    const selMeta = getZoneMeta(this.selectedZone);
+    const selElem = ELEMENT_META[selMeta.themeElement];
+    const selBiome = BIOME_TEMPLATES[selMeta.biome];
+    const selUnlocked =
+      testMode || isZoneUnlockedInOfficialMode(selMeta.id, heroLv, visited);
+    const isSelCurrent = selMeta.id === this.currentZone;
+    const mobIds = ZONE_RO_MOBS[selMeta.id] ?? [];
+    const mobChipsHtml = mobIds
+      .map((mid, idx) => {
+        const mob = getRoMobById(mid);
+        if (!mob) return '';
+        const isLastBoss = idx === mobIds.length - 1 || mob.isBoss;
+        const mElem = RO_ELEMENT_META[mob.element.type];
+        const killCount = this.store.state.mobKills[mid] ?? 0;
+        return `<span class="wm-mob-chip${isLastBoss ? ' is-boss' : ''}" style="border-color:${mElem.color}">${isLastBoss ? '👑 ' : ''}${mob.name} <em>Lv.${mob.level}</em>${killCount > 0 ? ' ✓' : ''}</span>`;
+      })
+      .join('');
+
+    const warpBtnLabel = isSelCurrent
+      ? '📍 目前所在區域'
+      : selUnlocked
+        ? `🌀 立即傳送至 ${selMeta.name}`
+        : `🔒 需 Base Lv.${Math.max(1, selMeta.minLv - 8)} 或鄰區解鎖`;
+
+    this.listEl.innerHTML = `
+      <div class="wm-filter-bar">${filterBtnsHtml}</div>
+      <div class="wm-grid-scroll">
+        <div class="ro-worldmap-grid">${tilesHtml}</div>
+      </div>
+      <div class="wm-detail-panel">
+        <div class="wm-detail-info">
+          <div class="wm-detail-head">
+            <span class="tp-elem-tag" style="background:${selElem.stroke};color:${selElem.color}">${selElem.label} · ${selBiome.label}</span>
+            <strong class="wm-detail-title">${selMeta.name}</strong>
+            <span class="wm-detail-code">${selMeta.mapCode} · Lv.${selMeta.minLv}~${selMeta.maxLv}</span>
+            ${selMeta.dangerTier !== 'normal' ? `<span class="wm-detail-danger">${selMeta.dangerTier === 'mvp' ? 'MVP 危險禁區' : '洞穴高危區'}</span>` : ''}
+          </div>
+          <div class="wm-detail-sub">${selMeta.subtitle}</div>
+          <div class="wm-detail-mobs">${mobChipsHtml}</div>
+        </div>
+        <button
+          type="button"
+          id="btn-wm-warp-selected"
+          class="wm-warp-cta${isSelCurrent ? ' is-current' : ''}${selUnlocked ? '' : ' is-locked'}"
+          ${isSelCurrent || !selUnlocked ? 'disabled' : ''}
+        >${warpBtnLabel}</button>
+      </div>
+    `;
+
+    this.listEl.querySelectorAll<HTMLButtonElement>('.wm-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.activeFilter = btn.dataset.filter ?? 'all';
+        this.renderWorldMapModal();
+      });
+    });
+
+    this.listEl.querySelectorAll<HTMLButtonElement>('.wm-tile').forEach((tile) => {
+      tile.addEventListener('click', () => {
+        const zid = tile.dataset.zone;
+        if (!zid) return;
+        if (this.selectedZone === zid && zid !== this.currentZone) {
+          const canWarp = testMode || isZoneUnlockedInOfficialMode(zid, heroLv, visited);
+          if (canWarp) {
+            this.closeTeleportModal();
+            this.onTeleport(zid);
+            return;
+          }
+        }
+        this.selectedZone = zid;
+        this.renderWorldMapModal();
+      });
+    });
+
+    this.listEl.querySelector('#btn-wm-warp-selected')?.addEventListener('click', () => {
+      if (isSelCurrent || !selUnlocked) return;
+      this.closeTeleportModal();
+      this.onTeleport(selMeta.id);
+    });
   }
 
   public render(snap: HudStateSnapshot): void {
     this.pulse += 0.14;
-    this.zoneLabelEl.textContent = snap.zoneName;
+    this.currentZone = snap.zoneId;
+    this.zoneLabelEl.textContent = `${snap.zoneName}`;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const cssW = this.canvas.clientWidth || 108;
@@ -97,97 +244,146 @@ export class MinimapController {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
 
-    const cfg = ZONE_CONFIGS[snap.zoneId];
-    const toX = (wx: number) => ((wx + MAP_SPAN) / (MAP_SPAN * 2)) * (cssW - 12) + 6;
-    const toY = (wz: number) => ((wz + MAP_SPAN) / (MAP_SPAN * 2)) * (cssH - 12) + 6;
+    const cfg = ZONE_CONFIGS[snap.zoneId] ?? ZONE_CONFIGS.southwind;
+    const toX = (wx: number) => ((wx + MAP_SPAN) / (MAP_SPAN * 2)) * (cssW - 10) + 5;
+    const toY = (wz: number) => ((wz + MAP_SPAN) / (MAP_SPAN * 2)) * (cssH - 10) + 5;
 
-    // 1. Zone terrain backdrop
+    // 1. 140m Zone terrain backdrop
     ctx.fillStyle = cfg.minimapBg.land;
     ctx.beginPath();
     ctx.roundRect(1, 1, cssW - 2, cssH - 2, 10);
     ctx.fill();
 
-    // 2. Stylised Waterway / Lagoons / Lava Fissures silhouette
+    // 2. Creek River / Lagoons / Lava Silhouette (140m positions)
     ctx.fillStyle = cfg.minimapBg.water;
-    const ry = toY(17.2);
-    ctx.fillRect(3, ry - 5, cssW - 6, 10);
-    if (snap.zoneId === 'emerald_lake') {
+    const ry = toY(22.5);
+    ctx.fillRect(2, ry - 4, cssW - 4, 8);
+    if (cfg.biome === 'water') {
       ctx.beginPath();
-      ctx.arc(toX(-11.8), toY(-3.2), 11, 0, Math.PI * 2);
-      ctx.arc(toX(13.8), toY(1.8), 10, 0, Math.PI * 2);
+      ctx.arc(toX(-18), toY(-4), 10, 0, Math.PI * 2);
+      ctx.arc(toX(22), toY(1), 9, 0, Math.PI * 2);
       ctx.fill();
-    } else if (snap.zoneId === 'flame_canyon') {
+    } else if (cfg.biome === 'volcano') {
       ctx.beginPath();
-      ctx.ellipse(toX(-15.2), toY(-3.5), 5, 11, 0, 0, Math.PI * 2);
-      ctx.ellipse(toX(15.6), toY(-6.5), 5, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(toX(-24), toY(-5), 4.5, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(toX(26), toY(-6), 4.5, 11, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 3. Central Stone Path, Plaza & North Sanctuary
+    // 3. Stone Roads + Safe Camp Circle + Ruins Ring + North Boss Sanctuary
     ctx.strokeStyle = cfg.minimapBg.road;
-    ctx.lineWidth = 4.5;
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
-    ctx.moveTo(toX(-2), toY(28));
-    ctx.lineTo(toX(2.4), toY(-1.5));
-    ctx.lineTo(toX(-1.5), toY(-27.5));
+    if (cfg.safeCampCenter) {
+      ctx.moveTo(toX(cfg.safeCampCenter.x), toY(cfg.safeCampCenter.z));
+      ctx.lineTo(toX(-10), toY(22));
+    } else {
+      ctx.moveTo(toX(-10), toY(42));
+    }
+    ctx.lineTo(toX(8), toY(4));
+    ctx.lineTo(toX(0), toY(-43.5));
+    ctx.moveTo(toX(8), toY(4));
+    ctx.lineTo(toX(-38), toY(-16.5));
     ctx.stroke();
 
     ctx.fillStyle = cfg.minimapBg.road;
     ctx.beginPath();
-    ctx.arc(toX(2.45), toY(-1.5), snap.zoneId === 'thunder_altar' ? 10 : 7, 0, Math.PI * 2);
-    ctx.arc(toX(-1.5), toY(-27.5), 7, 0, Math.PI * 2);
+    ctx.arc(toX(8), toY(4), 5.5, 0, Math.PI * 2);
+    ctx.arc(toX(0), toY(-43.5), 7.5, 0, Math.PI * 2);
+    ctx.arc(toX(-38), toY(-16.5), 5.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // 4. Markers: Portals, Shrines, Unopened Chests, Elites, Boss
+    // 4. Markers: Camp, Portals, NPCs, Crystals, Chests, Shrines, Allies, Elites, Boss, Quest Beacon
     for (const m of snap.minimapMarkers) {
       const mx = toX(m.x);
       const my = toY(m.z);
 
-      if (m.kind === 'portal') {
-        ctx.strokeStyle = '#38bdf8';
-        ctx.lineWidth = 2;
+      if (m.kind === 'camp') {
+        ctx.strokeStyle = '#4ade80';
+        ctx.fillStyle = 'rgba(74, 222, 128, 0.16)';
+        ctx.lineWidth = 1.3;
         ctx.beginPath();
-        ctx.arc(mx, my, 4.2 + Math.sin(this.pulse) * 0.7, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.fillStyle = '#e0f2fe';
-        ctx.beginPath();
-        ctx.arc(mx, my, 2.0, 0, Math.PI * 2);
+        ctx.arc(mx, my, 9.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+      } else if (m.kind === 'portal') {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.arc(mx, my, 3.6 + Math.sin(this.pulse) * 0.5, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (m.kind === 'npc') {
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (m.kind === 'crystal') {
+        ctx.save();
+        ctx.translate(mx, my);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#c084fc';
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.fillRect(-2.6, -2.6, 5.2, 5.2);
+        ctx.strokeRect(-2.6, -2.6, 5.2, 5.2);
+        ctx.restore();
+      } else if (m.kind === 'ally') {
+        ctx.fillStyle = '#5eead4';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       } else if (m.kind === 'chest') {
         ctx.save();
         ctx.translate(mx, my);
         ctx.rotate(Math.PI / 4);
         ctx.fillStyle = '#fde047';
         ctx.strokeStyle = '#78350f';
-        ctx.lineWidth = 1.2;
-        ctx.fillRect(-3.2, -3.2, 6.4, 6.4);
-        ctx.strokeRect(-3.2, -3.2, 6.4, 6.4);
+        ctx.lineWidth = 1;
+        ctx.fillRect(-2.5, -2.5, 5, 5);
+        ctx.strokeRect(-2.5, -2.5, 5, 5);
         ctx.restore();
       } else if (m.kind === 'shrine') {
         ctx.fillStyle = '#4ade80';
         ctx.strokeStyle = '#064e3b';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(mx, my, 3.4, 0, Math.PI * 2);
+        ctx.arc(mx, my, 2.8, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       } else if (m.kind === 'elite') {
         ctx.fillStyle = '#fb923c';
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.3;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        ctx.arc(mx, my, 4.0, 0, Math.PI * 2);
+        ctx.arc(mx, my, 3.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       } else if (m.kind === 'boss') {
-        const r = 5.4 + Math.sin(this.pulse * 1.3) * 0.8;
+        const r = 4.4 + Math.sin(this.pulse * 1.3) * 0.7;
         ctx.fillStyle = '#f43f5e';
         ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
         ctx.arc(mx, my, r, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+      } else if (m.kind === 'quest_star') {
+        const rOuter = 5.0 + Math.sin(this.pulse * 1.4) * 0.9;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(mx, my, rOuter, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(mx, my, 2.3, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
@@ -200,12 +396,12 @@ export class MinimapController {
     ctx.rotate(ang);
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#0284c7';
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.7;
     ctx.beginPath();
-    ctx.moveTo(5.8, 0);
-    ctx.lineTo(-4.2, -3.8);
-    ctx.lineTo(-2.4, 0);
-    ctx.lineTo(-4.2, 3.8);
+    ctx.moveTo(5.2, 0);
+    ctx.lineTo(-3.8, -3.4);
+    ctx.lineTo(-2.1, 0);
+    ctx.lineTo(-3.8, 3.4);
     ctx.closePath();
     ctx.fill();
     ctx.stroke();

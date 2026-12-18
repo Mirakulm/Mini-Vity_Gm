@@ -367,6 +367,8 @@ export class MobSheetLoader {
   private readonly loadedAssets = new Map<number, MobSheetAsset>();
   private readonly inflightLoads = new Map<number, Promise<MobSheetAsset>>();
   private readonly placeholders = new Map<number, MobSheetAsset>();
+  private activeZoneIds = new Set<number>();
+  private readonly maxCachedSheets = 32;
 
   constructor(manifest: MobsManifestFile | null) {
     if (manifest && manifest.mobs) {
@@ -376,14 +378,35 @@ export class MobSheetLoader {
     }
   }
 
+  public getManifestEntry(mobId: number): MobSheetManifestEntry | null {
+    return this.manifestMap.get(mobId) ?? null;
+  }
+
   public async preloadZone(zoneId: ZoneId): Promise<void> {
     const mobIds = ZONE_RO_MOBS[zoneId] ?? [];
+    this.activeZoneIds = new Set(mobIds);
     await Promise.all(mobIds.map((id) => this.loadMob(id)));
+    this.evictStaleTextures();
+  }
+
+  private evictStaleTextures(): void {
+    if (this.loadedAssets.size <= this.maxCachedSheets) return;
+    for (const [id, asset] of this.loadedAssets.entries()) {
+      if (this.loadedAssets.size <= this.maxCachedSheets) break;
+      if (this.activeZoneIds.has(id)) continue;
+      asset.texture.dispose();
+      this.loadedAssets.delete(id);
+    }
   }
 
   public loadMob(mobId: number): Promise<MobSheetAsset> {
     const cached = this.loadedAssets.get(mobId);
-    if (cached) return Promise.resolve(cached);
+    if (cached) {
+      // Refresh LRU insertion order
+      this.loadedAssets.delete(mobId);
+      this.loadedAssets.set(mobId, cached);
+      return Promise.resolve(cached);
+    }
 
     const inflight = this.inflightLoads.get(mobId);
     if (inflight) return inflight;
@@ -395,7 +418,7 @@ export class MobSheetLoader {
       frameWidth: 96,
       frameHeight: 96,
       fps: 8,
-      sheetUrl: `./assets/mobs/${mobId}_sheet.png`,
+      sheetUrl: `./assets/mobs/${mobId}_sheet.webp`,
     };
 
     const promise = loadImageTexture(meta.sheetUrl, () => drawRoMobFallback(roMob), true).then((tex) => {
@@ -416,6 +439,7 @@ export class MobSheetLoader {
       };
       this.loadedAssets.set(mobId, asset);
       this.inflightLoads.delete(mobId);
+      this.evictStaleTextures();
       return asset;
     });
 

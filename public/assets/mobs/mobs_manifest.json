@@ -1,7 +1,9 @@
 {
-  "version": 1,
+  "version": 2,
+  "format": "webp",
+  "quality": 85,
   "pivot": "bottom-center",
-  "totalMobs": 28,
+  "totalMobs": 259,
   "zoneRosters": {
     "southwind": [
       1062,
@@ -12,23 +14,295 @@
       1059,
       3810
     ],
+    "prontera_west": [
+      1084,
+      1085,
+      1047,
+      1161,
+      1050,
+      2790
+    ],
+    "prontera_north": [
+      1142,
+      1107,
+      1078,
+      1079,
+      1080,
+      1278
+    ],
+    "alberta_bay": [
+      1081,
+      1082,
+      1083,
+      1176,
+      1185,
+      1117
+    ],
+    "sograt_west": [
+      1615,
+      1110,
+      1160,
+      1055,
+      1116,
+      20775
+    ],
+    "morroc_oasis": [
+      1508,
+      1718,
+      1960,
+      1510,
+      1146,
+      1408
+    ],
+    "payon_cherry": [
+      1512,
+      1125,
+      1261,
+      1126,
+      1413,
+      1287
+    ],
+    "ant_hell": [
+      1033,
+      1382,
+      1297,
+      1032,
+      1198,
+      3968
+    ],
     "emerald_lake": [
       1120,
       1065,
-      1312,
+      1314,
       1630,
       20774,
-      1252,
+      2535,
       2529
+    ],
+    "byalan_island": [
+      1072,
+      1670,
+      1682,
+      1299,
+      1152,
+      2684
+    ],
+    "umbala_jungle": [
+      1249,
+      1277,
+      1143,
+      1200,
+      1372,
+      2726
+    ],
+    "payon_cave": [
+      1026,
+      1170,
+      1140,
+      1167,
+      1416,
+      1150
+    ],
+    "louyang_grove": [
+      1058,
+      1088,
+      1295,
+      1269,
+      1618,
+      20515
+    ],
+    "turtle_shore": [
+      1118,
+      1717,
+      1617,
+      1243,
+      1151,
+      20081
+    ],
+    "sphinx_tomb": [
+      1148,
+      1154,
+      1178,
+      1280,
+      1098,
+      1038
+    ],
+    "izlude_arena": [
+      1260,
+      1631,
+      1389,
+      1693,
+      1694,
+      20333
+    ],
+    "amatsu_shrine": [
+      1401,
+      1403,
+      1404,
+      1405,
+      1418,
+      1492
+    ],
+    "geffen_woods": [
+      1201,
+      1247,
+      1193,
+      1497,
+      1505,
+      20378
+    ],
+    "turtle_palace": [
+      1315,
+      1316,
+      1319,
+      1324,
+      1514,
+      1312
     ],
     "flame_canyon": [
       1101,
       1385,
       1366,
       1283,
-      1098,
-      1039,
+      1383,
+      1367,
       1719
+    ],
+    "pyramid_deep": [
+      1008,
+      1164,
+      1169,
+      1275,
+      1511,
+      1157
+    ],
+    "einbroch_mine": [
+      1504,
+      1500,
+      1267,
+      1412,
+      1061,
+      1286
+    ],
+    "thor_outskirts": [
+      4603,
+      2541,
+      2636,
+      3811,
+      3814,
+      20514
+    ],
+    "geffen_tower": [
+      2540,
+      2681,
+      3965,
+      2656,
+      2695,
+      1270
+    ],
+    "juno_plateau": [
+      3949,
+      3032,
+      2881,
+      3967,
+      2641,
+      1147
+    ],
+    "veins_canyon": [
+      3948,
+      3952,
+      3951,
+      2688,
+      3954,
+      20779
+    ],
+    "glast_outskirts": [
+      3902,
+      2761,
+      2731,
+      2667,
+      2692,
+      1685
+    ],
+    "ice_cave_1": [
+      3900,
+      3953,
+      9001,
+      9004,
+      20556,
+      20175
+    ],
+    "juperos_ruins": [
+      20078,
+      20552,
+      25187,
+      20077,
+      20372,
+      20373
+    ],
+    "rachel_sanctum": [
+      20776,
+      20374,
+      20554,
+      20367,
+      25128,
+      20338
+    ],
+    "thor_volcano": [
+      20550,
+      20337,
+      20336,
+      20339,
+      20553,
+      1688
+    ],
+    "ice_cave_deep": [
+      1365,
+      1378,
+      1713,
+      1720,
+      2404,
+      2534
+    ],
+    "glast_chivalry": [
+      1132,
+      1208,
+      1268,
+      1291,
+      1272,
+      1039
+    ],
+    "frost_village": [
+      20778,
+      20177,
+      20548,
+      20377,
+      20508,
+      9002
+    ],
+    "lutie_snowfield": [
+      1376,
+      1379,
+      1406,
+      1513,
+      1584,
+      1252
+    ],
+    "morroc_crack": [
+      20782,
+      20111,
+      20334,
+      20507,
+      20512,
+      1507
+    ],
+    "toy_cavern": [
+      20549,
+      25189,
+      20551,
+      20773,
+      20335,
+      20509
     ],
     "thunder_altar": [
       1509,
@@ -36,24 +310,46 @@
       1131,
       20844,
       1219,
-      1751,
+      1752,
       1373
+    ],
+    "thanatos_tower": [
+      1653,
+      1699,
+      1701,
+      1702,
+      1703,
+      1704,
+      9003
+    ],
+    "valkyrie_hall": [
+      1668,
+      1681,
+      1705,
+      1706,
+      1755,
+      20845,
+      1751
+    ],
+    "niflheim_abyss": [
+      20168,
+      20606,
+      20368,
+      20505,
+      20504,
+      1623
+    ],
+    "biolab_sanctum": [
+      1646,
+      1647,
+      1648,
+      1649,
+      1650,
+      1651,
+      1658
     ]
   },
   "mobs": {
-    "1062": {
-      "mobId": 1062,
-      "frames": 4,
-      "frameWidth": 45,
-      "frameHeight": 48,
-      "sheetWidth": 180,
-      "sheetHeight": 48,
-      "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1062_sheet.png",
-      "zones": [
-        "southwind"
-      ]
-    },
     "1004": {
       "mobId": 1004,
       "frames": 10,
@@ -61,10 +357,23 @@
       "frameHeight": 53,
       "sheetWidth": 390,
       "sheetHeight": 53,
-      "fps": 15.0,
-      "sheetUrl": "./assets/mobs/1004_sheet.png",
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1004_sheet.webp",
       "zones": [
         "southwind"
+      ]
+    },
+    "1008": {
+      "mobId": 1008,
+      "frames": 10,
+      "frameWidth": 34,
+      "frameHeight": 42,
+      "sheetWidth": 340,
+      "sheetHeight": 42,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1008_sheet.webp",
+      "zones": [
+        "pyramid_deep"
       ]
     },
     "1010": {
@@ -75,7 +384,137 @@
       "sheetWidth": 330,
       "sheetHeight": 71,
       "fps": 10.0,
-      "sheetUrl": "./assets/mobs/1010_sheet.png",
+      "sheetUrl": "./assets/mobs/1010_sheet.webp",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "1026": {
+      "mobId": 1026,
+      "frames": 9,
+      "frameWidth": 61,
+      "frameHeight": 106,
+      "sheetWidth": 549,
+      "sheetHeight": 106,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1026_sheet.webp",
+      "zones": [
+        "payon_cave"
+      ]
+    },
+    "1032": {
+      "mobId": 1032,
+      "frames": 8,
+      "frameWidth": 73,
+      "frameHeight": 71,
+      "sheetWidth": 584,
+      "sheetHeight": 71,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1032_sheet.webp",
+      "zones": [
+        "ant_hell"
+      ]
+    },
+    "1033": {
+      "mobId": 1033,
+      "frames": 5,
+      "frameWidth": 66,
+      "frameHeight": 71,
+      "sheetWidth": 330,
+      "sheetHeight": 71,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1033_sheet.webp",
+      "zones": [
+        "ant_hell"
+      ]
+    },
+    "1038": {
+      "mobId": 1038,
+      "frames": 6,
+      "frameWidth": 52,
+      "frameHeight": 94,
+      "sheetWidth": 312,
+      "sheetHeight": 94,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1038_sheet.webp",
+      "zones": [
+        "sphinx_tomb"
+      ]
+    },
+    "1039": {
+      "mobId": 1039,
+      "frames": 8,
+      "frameWidth": 101,
+      "frameHeight": 121,
+      "sheetWidth": 808,
+      "sheetHeight": 121,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1039_sheet.webp",
+      "zones": [
+        "glast_chivalry"
+      ]
+    },
+    "1047": {
+      "mobId": 1047,
+      "frames": 1,
+      "frameWidth": 20,
+      "frameHeight": 27,
+      "sheetWidth": 20,
+      "sheetHeight": 27,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1047_sheet.webp",
+      "zones": [
+        "prontera_west"
+      ]
+    },
+    "1050": {
+      "mobId": 1050,
+      "frames": 9,
+      "frameWidth": 20,
+      "frameHeight": 40,
+      "sheetWidth": 180,
+      "sheetHeight": 40,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1050_sheet.webp",
+      "zones": [
+        "prontera_west"
+      ]
+    },
+    "1055": {
+      "mobId": 1055,
+      "frames": 5,
+      "frameWidth": 35,
+      "frameHeight": 68,
+      "sheetWidth": 175,
+      "sheetHeight": 68,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1055_sheet.webp",
+      "zones": [
+        "sograt_west"
+      ]
+    },
+    "1058": {
+      "mobId": 1058,
+      "frames": 22,
+      "frameWidth": 66,
+      "frameHeight": 120,
+      "sheetWidth": 1452,
+      "sheetHeight": 120,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1058_sheet.webp",
+      "zones": [
+        "louyang_grove"
+      ]
+    },
+    "1059": {
+      "mobId": 1059,
+      "frames": 12,
+      "frameWidth": 43,
+      "frameHeight": 69,
+      "sheetWidth": 516,
+      "sheetHeight": 69,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1059_sheet.webp",
       "zones": [
         "southwind"
       ]
@@ -87,62 +526,36 @@
       "frameHeight": 115,
       "sheetWidth": 1722,
       "sheetHeight": 115,
-      "fps": 15.0,
-      "sheetUrl": "./assets/mobs/1060_sheet.png",
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1060_sheet.webp",
       "zones": [
         "southwind"
       ]
     },
-    "1096": {
-      "mobId": 1096,
-      "frames": 27,
-      "frameWidth": 70,
-      "frameHeight": 49,
-      "sheetWidth": 1890,
-      "sheetHeight": 49,
-      "fps": 6.67,
-      "sheetUrl": "./assets/mobs/1096_sheet.png",
+    "1061": {
+      "mobId": 1061,
+      "frames": 10,
+      "frameWidth": 116,
+      "frameHeight": 130,
+      "sheetWidth": 1160,
+      "sheetHeight": 130,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1061_sheet.webp",
       "zones": [
-        "southwind"
+        "einbroch_mine"
       ]
     },
-    "1059": {
-      "mobId": 1059,
-      "frames": 12,
-      "frameWidth": 43,
-      "frameHeight": 69,
-      "sheetWidth": 516,
-      "sheetHeight": 69,
-      "fps": 15.0,
-      "sheetUrl": "./assets/mobs/1059_sheet.png",
-      "zones": [
-        "southwind"
-      ]
-    },
-    "3810": {
-      "mobId": 3810,
-      "frames": 8,
-      "frameWidth": 206,
-      "frameHeight": 206,
-      "sheetWidth": 1648,
-      "sheetHeight": 206,
-      "fps": 10.0,
-      "sheetUrl": "./assets/mobs/3810_sheet.png",
-      "zones": [
-        "southwind"
-      ]
-    },
-    "1120": {
-      "mobId": 1120,
-      "frames": 5,
-      "frameWidth": 44,
-      "frameHeight": 50,
-      "sheetWidth": 220,
-      "sheetHeight": 50,
+    "1062": {
+      "mobId": 1062,
+      "frames": 4,
+      "frameWidth": 45,
+      "frameHeight": 48,
+      "sheetWidth": 180,
+      "sheetHeight": 48,
       "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1120_sheet.png",
+      "sheetUrl": "./assets/mobs/1062_sheet.webp",
       "zones": [
-        "emerald_lake"
+        "southwind"
       ]
     },
     "1065": {
@@ -153,74 +566,165 @@
       "sheetWidth": 651,
       "sheetHeight": 232,
       "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1065_sheet.png",
+      "sheetUrl": "./assets/mobs/1065_sheet.webp",
       "zones": [
         "emerald_lake"
       ]
     },
-    "1312": {
-      "mobId": 1312,
+    "1072": {
+      "mobId": 1072,
       "frames": 4,
-      "frameWidth": 80,
-      "frameHeight": 105,
-      "sheetWidth": 320,
-      "sheetHeight": 105,
+      "frameWidth": 57,
+      "frameHeight": 101,
+      "sheetWidth": 228,
+      "sheetHeight": 101,
       "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1312_sheet.png",
+      "sheetUrl": "./assets/mobs/1072_sheet.webp",
       "zones": [
-        "emerald_lake"
+        "byalan_island"
       ]
     },
-    "1630": {
-      "mobId": 1630,
+    "1078": {
+      "mobId": 1078,
       "frames": 12,
-      "frameWidth": 67,
-      "frameHeight": 98,
-      "sheetWidth": 804,
-      "sheetHeight": 98,
-      "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1630_sheet.png",
-      "zones": [
-        "emerald_lake"
-      ]
-    },
-    "20774": {
-      "mobId": 20774,
-      "frames": 6,
-      "frameWidth": 82,
-      "frameHeight": 127,
-      "sheetWidth": 492,
-      "sheetHeight": 127,
-      "fps": 6.67,
-      "sheetUrl": "./assets/mobs/20774_sheet.png",
-      "zones": [
-        "emerald_lake"
-      ]
-    },
-    "1252": {
-      "mobId": 1252,
-      "frames": 4,
-      "frameWidth": 125,
-      "frameHeight": 105,
-      "sheetWidth": 500,
-      "sheetHeight": 105,
-      "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1252_sheet.png",
-      "zones": [
-        "emerald_lake"
-      ]
-    },
-    "2529": {
-      "mobId": 2529,
-      "frames": 8,
-      "frameWidth": 250,
-      "frameHeight": 222,
-      "sheetWidth": 2000,
-      "sheetHeight": 222,
+      "frameWidth": 46,
+      "frameHeight": 35,
+      "sheetWidth": 552,
+      "sheetHeight": 35,
       "fps": 10.0,
-      "sheetUrl": "./assets/mobs/2529_sheet.png",
+      "sheetUrl": "./assets/mobs/1078_sheet.webp",
       "zones": [
-        "emerald_lake"
+        "prontera_north"
+      ]
+    },
+    "1079": {
+      "mobId": 1079,
+      "frames": 12,
+      "frameWidth": 46,
+      "frameHeight": 35,
+      "sheetWidth": 552,
+      "sheetHeight": 35,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1079_sheet.webp",
+      "zones": [
+        "prontera_north"
+      ]
+    },
+    "1080": {
+      "mobId": 1080,
+      "frames": 6,
+      "frameWidth": 46,
+      "frameHeight": 35,
+      "sheetWidth": 276,
+      "sheetHeight": 35,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1080_sheet.webp",
+      "zones": [
+        "prontera_north"
+      ]
+    },
+    "1081": {
+      "mobId": 1081,
+      "frames": 6,
+      "frameWidth": 46,
+      "frameHeight": 35,
+      "sheetWidth": 276,
+      "sheetHeight": 35,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1081_sheet.webp",
+      "zones": [
+        "alberta_bay"
+      ]
+    },
+    "1082": {
+      "mobId": 1082,
+      "frames": 12,
+      "frameWidth": 46,
+      "frameHeight": 35,
+      "sheetWidth": 552,
+      "sheetHeight": 35,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1082_sheet.webp",
+      "zones": [
+        "alberta_bay"
+      ]
+    },
+    "1083": {
+      "mobId": 1083,
+      "frames": 23,
+      "frameWidth": 46,
+      "frameHeight": 35,
+      "sheetWidth": 1058,
+      "sheetHeight": 35,
+      "fps": 11.11,
+      "sheetUrl": "./assets/mobs/1083_sheet.webp",
+      "zones": [
+        "alberta_bay"
+      ]
+    },
+    "1084": {
+      "mobId": 1084,
+      "frames": 1,
+      "frameWidth": 21,
+      "frameHeight": 25,
+      "sheetWidth": 21,
+      "sheetHeight": 25,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1084_sheet.webp",
+      "zones": [
+        "prontera_west"
+      ]
+    },
+    "1085": {
+      "mobId": 1085,
+      "frames": 1,
+      "frameWidth": 21,
+      "frameHeight": 25,
+      "sheetWidth": 21,
+      "sheetHeight": 25,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1085_sheet.webp",
+      "zones": [
+        "prontera_west"
+      ]
+    },
+    "1088": {
+      "mobId": 1088,
+      "frames": 22,
+      "frameWidth": 66,
+      "frameHeight": 120,
+      "sheetWidth": 1452,
+      "sheetHeight": 120,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1088_sheet.webp",
+      "zones": [
+        "louyang_grove"
+      ]
+    },
+    "1096": {
+      "mobId": 1096,
+      "frames": 27,
+      "frameWidth": 70,
+      "frameHeight": 49,
+      "sheetWidth": 1890,
+      "sheetHeight": 49,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1096_sheet.webp",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "1098": {
+      "mobId": 1098,
+      "frames": 7,
+      "frameWidth": 120,
+      "frameHeight": 169,
+      "sheetWidth": 840,
+      "sheetHeight": 169,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1098_sheet.webp",
+      "zones": [
+        "sphinx_tomb"
       ]
     },
     "1101": {
@@ -231,7 +735,982 @@
       "sheetWidth": 168,
       "sheetHeight": 60,
       "fps": 11.11,
-      "sheetUrl": "./assets/mobs/1101_sheet.png",
+      "sheetUrl": "./assets/mobs/1101_sheet.webp",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1107": {
+      "mobId": 1107,
+      "frames": 3,
+      "frameWidth": 42,
+      "frameHeight": 37,
+      "sheetWidth": 126,
+      "sheetHeight": 37,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1107_sheet.webp",
+      "zones": [
+        "prontera_north"
+      ]
+    },
+    "1110": {
+      "mobId": 1110,
+      "frames": 3,
+      "frameWidth": 32,
+      "frameHeight": 63,
+      "sheetWidth": 96,
+      "sheetHeight": 63,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1110_sheet.webp",
+      "zones": [
+        "sograt_west"
+      ]
+    },
+    "1116": {
+      "mobId": 1116,
+      "frames": 6,
+      "frameWidth": 37,
+      "frameHeight": 65,
+      "sheetWidth": 222,
+      "sheetHeight": 65,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1116_sheet.webp",
+      "zones": [
+        "sograt_west"
+      ]
+    },
+    "1117": {
+      "mobId": 1117,
+      "frames": 8,
+      "frameWidth": 104,
+      "frameHeight": 150,
+      "sheetWidth": 832,
+      "sheetHeight": 150,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1117_sheet.webp",
+      "zones": [
+        "alberta_bay"
+      ]
+    },
+    "1118": {
+      "mobId": 1118,
+      "frames": 6,
+      "frameWidth": 80,
+      "frameHeight": 116,
+      "sheetWidth": 480,
+      "sheetHeight": 116,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1118_sheet.webp",
+      "zones": [
+        "turtle_shore"
+      ]
+    },
+    "1120": {
+      "mobId": 1120,
+      "frames": 5,
+      "frameWidth": 44,
+      "frameHeight": 50,
+      "sheetWidth": 220,
+      "sheetHeight": 50,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1120_sheet.webp",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "1125": {
+      "mobId": 1125,
+      "frames": 2,
+      "frameWidth": 64,
+      "frameHeight": 64,
+      "sheetWidth": 128,
+      "sheetHeight": 64,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1125_sheet.webp",
+      "zones": [
+        "payon_cherry"
+      ]
+    },
+    "1126": {
+      "mobId": 1126,
+      "frames": 2,
+      "frameWidth": 64,
+      "frameHeight": 67,
+      "sheetWidth": 128,
+      "sheetHeight": 67,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1126_sheet.webp",
+      "zones": [
+        "payon_cherry"
+      ]
+    },
+    "1131": {
+      "mobId": 1131,
+      "frames": 5,
+      "frameWidth": 124,
+      "frameHeight": 178,
+      "sheetWidth": 620,
+      "sheetHeight": 178,
+      "fps": 8.33,
+      "sheetUrl": "./assets/mobs/1131_sheet.webp",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "1132": {
+      "mobId": 1132,
+      "frames": 6,
+      "frameWidth": 135,
+      "frameHeight": 124,
+      "sheetWidth": 810,
+      "sheetHeight": 124,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1132_sheet.webp",
+      "zones": [
+        "glast_chivalry"
+      ]
+    },
+    "1140": {
+      "mobId": 1140,
+      "frames": 6,
+      "frameWidth": 87,
+      "frameHeight": 132,
+      "sheetWidth": 522,
+      "sheetHeight": 132,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1140_sheet.webp",
+      "zones": [
+        "payon_cave"
+      ]
+    },
+    "1142": {
+      "mobId": 1142,
+      "frames": 4,
+      "frameWidth": 33,
+      "frameHeight": 30,
+      "sheetWidth": 132,
+      "sheetHeight": 30,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1142_sheet.webp",
+      "zones": [
+        "prontera_north"
+      ]
+    },
+    "1143": {
+      "mobId": 1143,
+      "frames": 6,
+      "frameWidth": 65,
+      "frameHeight": 110,
+      "sheetWidth": 390,
+      "sheetHeight": 110,
+      "fps": 7.14,
+      "sheetUrl": "./assets/mobs/1143_sheet.webp",
+      "zones": [
+        "umbala_jungle"
+      ]
+    },
+    "1146": {
+      "mobId": 1146,
+      "frames": 5,
+      "frameWidth": 87,
+      "frameHeight": 42,
+      "sheetWidth": 435,
+      "sheetHeight": 42,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1146_sheet.webp",
+      "zones": [
+        "morroc_oasis"
+      ]
+    },
+    "1147": {
+      "mobId": 1147,
+      "frames": 6,
+      "frameWidth": 132,
+      "frameHeight": 168,
+      "sheetWidth": 792,
+      "sheetHeight": 168,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1147_sheet.webp",
+      "zones": [
+        "juno_plateau"
+      ]
+    },
+    "1148": {
+      "mobId": 1148,
+      "frames": 6,
+      "frameWidth": 75,
+      "frameHeight": 100,
+      "sheetWidth": 450,
+      "sheetHeight": 100,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1148_sheet.webp",
+      "zones": [
+        "sphinx_tomb"
+      ]
+    },
+    "1150": {
+      "mobId": 1150,
+      "frames": 6,
+      "frameWidth": 80,
+      "frameHeight": 91,
+      "sheetWidth": 480,
+      "sheetHeight": 91,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1150_sheet.webp",
+      "zones": [
+        "payon_cave"
+      ]
+    },
+    "1151": {
+      "mobId": 1151,
+      "frames": 8,
+      "frameWidth": 103,
+      "frameHeight": 92,
+      "sheetWidth": 824,
+      "sheetHeight": 92,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1151_sheet.webp",
+      "zones": [
+        "turtle_shore"
+      ]
+    },
+    "1152": {
+      "mobId": 1152,
+      "frames": 7,
+      "frameWidth": 68,
+      "frameHeight": 96,
+      "sheetWidth": 476,
+      "sheetHeight": 96,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1152_sheet.webp",
+      "zones": [
+        "byalan_island"
+      ]
+    },
+    "1154": {
+      "mobId": 1154,
+      "frames": 8,
+      "frameWidth": 84,
+      "frameHeight": 92,
+      "sheetWidth": 672,
+      "sheetHeight": 92,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1154_sheet.webp",
+      "zones": [
+        "sphinx_tomb"
+      ]
+    },
+    "1157": {
+      "mobId": 1157,
+      "frames": 9,
+      "frameWidth": 41,
+      "frameHeight": 145,
+      "sheetWidth": 369,
+      "sheetHeight": 145,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1157_sheet.webp",
+      "zones": [
+        "pyramid_deep"
+      ]
+    },
+    "1160": {
+      "mobId": 1160,
+      "frames": 6,
+      "frameWidth": 53,
+      "frameHeight": 39,
+      "sheetWidth": 318,
+      "sheetHeight": 39,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1160_sheet.webp",
+      "zones": [
+        "sograt_west"
+      ]
+    },
+    "1161": {
+      "mobId": 1161,
+      "frames": 4,
+      "frameWidth": 33,
+      "frameHeight": 23,
+      "sheetWidth": 132,
+      "sheetHeight": 23,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1161_sheet.webp",
+      "zones": [
+        "prontera_west"
+      ]
+    },
+    "1164": {
+      "mobId": 1164,
+      "frames": 5,
+      "frameWidth": 64,
+      "frameHeight": 105,
+      "sheetWidth": 320,
+      "sheetHeight": 105,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1164_sheet.webp",
+      "zones": [
+        "pyramid_deep"
+      ]
+    },
+    "1167": {
+      "mobId": 1167,
+      "frames": 4,
+      "frameWidth": 25,
+      "frameHeight": 19,
+      "sheetWidth": 100,
+      "sheetHeight": 19,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1167_sheet.webp",
+      "zones": [
+        "payon_cave"
+      ]
+    },
+    "1169": {
+      "mobId": 1169,
+      "frames": 6,
+      "frameWidth": 62,
+      "frameHeight": 107,
+      "sheetWidth": 372,
+      "sheetHeight": 107,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1169_sheet.webp",
+      "zones": [
+        "pyramid_deep"
+      ]
+    },
+    "1170": {
+      "mobId": 1170,
+      "frames": 5,
+      "frameWidth": 112,
+      "frameHeight": 108,
+      "sheetWidth": 560,
+      "sheetHeight": 108,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1170_sheet.webp",
+      "zones": [
+        "payon_cave"
+      ]
+    },
+    "1176": {
+      "mobId": 1176,
+      "frames": 3,
+      "frameWidth": 46,
+      "frameHeight": 35,
+      "sheetWidth": 138,
+      "sheetHeight": 35,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1176_sheet.webp",
+      "zones": [
+        "alberta_bay"
+      ]
+    },
+    "1178": {
+      "mobId": 1178,
+      "frames": 5,
+      "frameWidth": 54,
+      "frameHeight": 72,
+      "sheetWidth": 270,
+      "sheetHeight": 72,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1178_sheet.webp",
+      "zones": [
+        "sphinx_tomb"
+      ]
+    },
+    "1185": {
+      "mobId": 1185,
+      "frames": 5,
+      "frameWidth": 37,
+      "frameHeight": 44,
+      "sheetWidth": 185,
+      "sheetHeight": 44,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1185_sheet.webp",
+      "zones": [
+        "alberta_bay"
+      ]
+    },
+    "1191": {
+      "mobId": 1191,
+      "frames": 2,
+      "frameWidth": 39,
+      "frameHeight": 39,
+      "sheetWidth": 78,
+      "sheetHeight": 39,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1191_sheet.webp",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "1193": {
+      "mobId": 1193,
+      "frames": 6,
+      "frameWidth": 101,
+      "frameHeight": 124,
+      "sheetWidth": 606,
+      "sheetHeight": 124,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1193_sheet.webp",
+      "zones": [
+        "geffen_woods"
+      ]
+    },
+    "1198": {
+      "mobId": 1198,
+      "frames": 8,
+      "frameWidth": 51,
+      "frameHeight": 105,
+      "sheetWidth": 408,
+      "sheetHeight": 105,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1198_sheet.webp",
+      "zones": [
+        "ant_hell"
+      ]
+    },
+    "1200": {
+      "mobId": 1200,
+      "frames": 8,
+      "frameWidth": 64,
+      "frameHeight": 119,
+      "sheetWidth": 512,
+      "sheetHeight": 119,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1200_sheet.webp",
+      "zones": [
+        "umbala_jungle"
+      ]
+    },
+    "1201": {
+      "mobId": 1201,
+      "frames": 6,
+      "frameWidth": 95,
+      "frameHeight": 126,
+      "sheetWidth": 570,
+      "sheetHeight": 126,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1201_sheet.webp",
+      "zones": [
+        "geffen_woods"
+      ]
+    },
+    "1208": {
+      "mobId": 1208,
+      "frames": 7,
+      "frameWidth": 91,
+      "frameHeight": 116,
+      "sheetWidth": 637,
+      "sheetHeight": 116,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1208_sheet.webp",
+      "zones": [
+        "glast_chivalry"
+      ]
+    },
+    "1219": {
+      "mobId": 1219,
+      "frames": 10,
+      "frameWidth": 172,
+      "frameHeight": 263,
+      "sheetWidth": 1720,
+      "sheetHeight": 263,
+      "fps": 8.2,
+      "sheetUrl": "./assets/mobs/1219_sheet.webp",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "1243": {
+      "mobId": 1243,
+      "frames": 8,
+      "frameWidth": 82,
+      "frameHeight": 115,
+      "sheetWidth": 656,
+      "sheetHeight": 115,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1243_sheet.webp",
+      "zones": [
+        "turtle_shore"
+      ]
+    },
+    "1247": {
+      "mobId": 1247,
+      "frames": 6,
+      "frameWidth": 122,
+      "frameHeight": 101,
+      "sheetWidth": 732,
+      "sheetHeight": 101,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1247_sheet.webp",
+      "zones": [
+        "geffen_woods"
+      ]
+    },
+    "1249": {
+      "mobId": 1249,
+      "frames": 6,
+      "frameWidth": 77,
+      "frameHeight": 86,
+      "sheetWidth": 462,
+      "sheetHeight": 86,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1249_sheet.webp",
+      "zones": [
+        "umbala_jungle"
+      ]
+    },
+    "1252": {
+      "mobId": 1252,
+      "frames": 4,
+      "frameWidth": 125,
+      "frameHeight": 105,
+      "sheetWidth": 500,
+      "sheetHeight": 105,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1252_sheet.webp",
+      "zones": [
+        "lutie_snowfield"
+      ]
+    },
+    "1260": {
+      "mobId": 1260,
+      "frames": 6,
+      "frameWidth": 87,
+      "frameHeight": 109,
+      "sheetWidth": 522,
+      "sheetHeight": 109,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1260_sheet.webp",
+      "zones": [
+        "izlude_arena"
+      ]
+    },
+    "1261": {
+      "mobId": 1261,
+      "frames": 6,
+      "frameWidth": 64,
+      "frameHeight": 65,
+      "sheetWidth": 384,
+      "sheetHeight": 65,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1261_sheet.webp",
+      "zones": [
+        "payon_cherry"
+      ]
+    },
+    "1267": {
+      "mobId": 1267,
+      "frames": 16,
+      "frameWidth": 78,
+      "frameHeight": 178,
+      "sheetWidth": 1248,
+      "sheetHeight": 178,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1267_sheet.webp",
+      "zones": [
+        "einbroch_mine"
+      ]
+    },
+    "1268": {
+      "mobId": 1268,
+      "frames": 8,
+      "frameWidth": 171,
+      "frameHeight": 154,
+      "sheetWidth": 1368,
+      "sheetHeight": 154,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1268_sheet.webp",
+      "zones": [
+        "glast_chivalry"
+      ]
+    },
+    "1269": {
+      "mobId": 1269,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 120,
+      "sheetWidth": 420,
+      "sheetHeight": 120,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1269_sheet.webp",
+      "zones": [
+        "louyang_grove"
+      ]
+    },
+    "1270": {
+      "mobId": 1270,
+      "frames": 8,
+      "frameWidth": 112,
+      "frameHeight": 190,
+      "sheetWidth": 896,
+      "sheetHeight": 190,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1270_sheet.webp",
+      "zones": [
+        "geffen_tower"
+      ]
+    },
+    "1272": {
+      "mobId": 1272,
+      "frames": 6,
+      "frameWidth": 144,
+      "frameHeight": 216,
+      "sheetWidth": 864,
+      "sheetHeight": 216,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1272_sheet.webp",
+      "zones": [
+        "glast_chivalry"
+      ]
+    },
+    "1275": {
+      "mobId": 1275,
+      "frames": 7,
+      "frameWidth": 79,
+      "frameHeight": 95,
+      "sheetWidth": 553,
+      "sheetHeight": 95,
+      "fps": 9.09,
+      "sheetUrl": "./assets/mobs/1275_sheet.webp",
+      "zones": [
+        "pyramid_deep"
+      ]
+    },
+    "1277": {
+      "mobId": 1277,
+      "frames": 5,
+      "frameWidth": 58,
+      "frameHeight": 119,
+      "sheetWidth": 290,
+      "sheetHeight": 119,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1277_sheet.webp",
+      "zones": [
+        "umbala_jungle"
+      ]
+    },
+    "1278": {
+      "mobId": 1278,
+      "frames": 8,
+      "frameWidth": 119,
+      "frameHeight": 128,
+      "sheetWidth": 952,
+      "sheetHeight": 128,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1278_sheet.webp",
+      "zones": [
+        "prontera_north"
+      ]
+    },
+    "1280": {
+      "mobId": 1280,
+      "frames": 24,
+      "frameWidth": 89,
+      "frameHeight": 120,
+      "sheetWidth": 2136,
+      "sheetHeight": 120,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1280_sheet.webp",
+      "zones": [
+        "sphinx_tomb"
+      ]
+    },
+    "1283": {
+      "mobId": 1283,
+      "frames": 6,
+      "frameWidth": 136,
+      "frameHeight": 148,
+      "sheetWidth": 816,
+      "sheetHeight": 148,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1283_sheet.webp",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1286": {
+      "mobId": 1286,
+      "frames": 1,
+      "frameWidth": 102,
+      "frameHeight": 203,
+      "sheetWidth": 102,
+      "sheetHeight": 203,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1286_sheet.webp",
+      "zones": [
+        "einbroch_mine"
+      ]
+    },
+    "1287": {
+      "mobId": 1287,
+      "frames": 1,
+      "frameWidth": 98,
+      "frameHeight": 170,
+      "sheetWidth": 98,
+      "sheetHeight": 170,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1287_sheet.webp",
+      "zones": [
+        "payon_cherry"
+      ]
+    },
+    "1291": {
+      "mobId": 1291,
+      "frames": 8,
+      "frameWidth": 98,
+      "frameHeight": 125,
+      "sheetWidth": 784,
+      "sheetHeight": 125,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1291_sheet.webp",
+      "zones": [
+        "glast_chivalry"
+      ]
+    },
+    "1295": {
+      "mobId": 1295,
+      "frames": 4,
+      "frameWidth": 70,
+      "frameHeight": 116,
+      "sheetWidth": 280,
+      "sheetHeight": 116,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1295_sheet.webp",
+      "zones": [
+        "louyang_grove"
+      ]
+    },
+    "1297": {
+      "mobId": 1297,
+      "frames": 6,
+      "frameWidth": 54,
+      "frameHeight": 92,
+      "sheetWidth": 324,
+      "sheetHeight": 92,
+      "fps": 7.69,
+      "sheetUrl": "./assets/mobs/1297_sheet.webp",
+      "zones": [
+        "ant_hell"
+      ]
+    },
+    "1299": {
+      "mobId": 1299,
+      "frames": 8,
+      "frameWidth": 77,
+      "frameHeight": 83,
+      "sheetWidth": 616,
+      "sheetHeight": 83,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1299_sheet.webp",
+      "zones": [
+        "byalan_island"
+      ]
+    },
+    "1312": {
+      "mobId": 1312,
+      "frames": 4,
+      "frameWidth": 80,
+      "frameHeight": 105,
+      "sheetWidth": 320,
+      "sheetHeight": 105,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1312_sheet.webp",
+      "zones": [
+        "turtle_palace"
+      ]
+    },
+    "1314": {
+      "mobId": 1314,
+      "frames": 4,
+      "frameWidth": 61,
+      "frameHeight": 76,
+      "sheetWidth": 244,
+      "sheetHeight": 76,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1314_sheet.webp",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "1315": {
+      "mobId": 1315,
+      "frames": 4,
+      "frameWidth": 52,
+      "frameHeight": 69,
+      "sheetWidth": 208,
+      "sheetHeight": 69,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1315_sheet.webp",
+      "zones": [
+        "turtle_palace"
+      ]
+    },
+    "1316": {
+      "mobId": 1316,
+      "frames": 4,
+      "frameWidth": 60,
+      "frameHeight": 69,
+      "sheetWidth": 240,
+      "sheetHeight": 69,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1316_sheet.webp",
+      "zones": [
+        "turtle_palace"
+      ]
+    },
+    "1319": {
+      "mobId": 1319,
+      "frames": 4,
+      "frameWidth": 60,
+      "frameHeight": 58,
+      "sheetWidth": 240,
+      "sheetHeight": 58,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1319_sheet.webp",
+      "zones": [
+        "turtle_palace"
+      ]
+    },
+    "1324": {
+      "mobId": 1324,
+      "frames": 1,
+      "frameWidth": 71,
+      "frameHeight": 78,
+      "sheetWidth": 71,
+      "sheetHeight": 78,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1324_sheet.webp",
+      "zones": [
+        "turtle_palace"
+      ]
+    },
+    "1365": {
+      "mobId": 1365,
+      "frames": 7,
+      "frameWidth": 90,
+      "frameHeight": 119,
+      "sheetWidth": 630,
+      "sheetHeight": 119,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1365_sheet.webp",
+      "zones": [
+        "ice_cave_deep"
+      ]
+    },
+    "1366": {
+      "mobId": 1366,
+      "frames": 6,
+      "frameWidth": 80,
+      "frameHeight": 108,
+      "sheetWidth": 480,
+      "sheetHeight": 108,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1366_sheet.webp",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1367": {
+      "mobId": 1367,
+      "frames": 4,
+      "frameWidth": 53,
+      "frameHeight": 56,
+      "sheetWidth": 212,
+      "sheetHeight": 56,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1367_sheet.webp",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1372": {
+      "mobId": 1372,
+      "frames": 8,
+      "frameWidth": 87,
+      "frameHeight": 91,
+      "sheetWidth": 696,
+      "sheetHeight": 91,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1372_sheet.webp",
+      "zones": [
+        "umbala_jungle"
+      ]
+    },
+    "1373": {
+      "mobId": 1373,
+      "frames": 12,
+      "frameWidth": 218,
+      "frameHeight": 257,
+      "sheetWidth": 2616,
+      "sheetHeight": 257,
+      "fps": 7.69,
+      "sheetUrl": "./assets/mobs/1373_sheet.webp",
+      "zones": [
+        "thunder_altar"
+      ]
+    },
+    "1376": {
+      "mobId": 1376,
+      "frames": 8,
+      "frameWidth": 122,
+      "frameHeight": 154,
+      "sheetWidth": 976,
+      "sheetHeight": 154,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1376_sheet.webp",
+      "zones": [
+        "lutie_snowfield"
+      ]
+    },
+    "1378": {
+      "mobId": 1378,
+      "frames": 4,
+      "frameWidth": 44,
+      "frameHeight": 42,
+      "sheetWidth": 176,
+      "sheetHeight": 42,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1378_sheet.webp",
+      "zones": [
+        "ice_cave_deep"
+      ]
+    },
+    "1379": {
+      "mobId": 1379,
+      "frames": 4,
+      "frameWidth": 101,
+      "frameHeight": 130,
+      "sheetWidth": 404,
+      "sheetHeight": 130,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1379_sheet.webp",
+      "zones": [
+        "lutie_snowfield"
+      ]
+    },
+    "1382": {
+      "mobId": 1382,
+      "frames": 6,
+      "frameWidth": 72,
+      "frameHeight": 66,
+      "sheetWidth": 432,
+      "sheetHeight": 66,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1382_sheet.webp",
+      "zones": [
+        "ant_hell"
+      ]
+    },
+    "1383": {
+      "mobId": 1383,
+      "frames": 8,
+      "frameWidth": 92,
+      "frameHeight": 81,
+      "sheetWidth": 736,
+      "sheetHeight": 81,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1383_sheet.webp",
       "zones": [
         "flame_canyon"
       ]
@@ -244,74 +1723,243 @@
       "sheetWidth": 255,
       "sheetHeight": 87,
       "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1385_sheet.png",
+      "sheetUrl": "./assets/mobs/1385_sheet.webp",
       "zones": [
         "flame_canyon"
       ]
     },
-    "1366": {
-      "mobId": 1366,
+    "1389": {
+      "mobId": 1389,
       "frames": 6,
-      "frameWidth": 80,
-      "frameHeight": 108,
-      "sheetWidth": 480,
-      "sheetHeight": 108,
+      "frameWidth": 76,
+      "frameHeight": 139,
+      "sheetWidth": 456,
+      "sheetHeight": 139,
       "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1366_sheet.png",
+      "sheetUrl": "./assets/mobs/1389_sheet.webp",
       "zones": [
-        "flame_canyon"
+        "izlude_arena"
       ]
     },
-    "1283": {
-      "mobId": 1283,
-      "frames": 6,
-      "frameWidth": 136,
-      "frameHeight": 148,
-      "sheetWidth": 816,
-      "sheetHeight": 148,
-      "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1283_sheet.png",
-      "zones": [
-        "flame_canyon"
-      ]
-    },
-    "1098": {
-      "mobId": 1098,
-      "frames": 7,
-      "frameWidth": 120,
-      "frameHeight": 169,
-      "sheetWidth": 840,
-      "sheetHeight": 169,
-      "fps": 15.0,
-      "sheetUrl": "./assets/mobs/1098_sheet.png",
-      "zones": [
-        "flame_canyon"
-      ]
-    },
-    "1039": {
-      "mobId": 1039,
+    "1401": {
+      "mobId": 1401,
       "frames": 8,
-      "frameWidth": 101,
-      "frameHeight": 121,
-      "sheetWidth": 808,
-      "sheetHeight": 121,
-      "fps": 10.0,
-      "sheetUrl": "./assets/mobs/1039_sheet.png",
+      "frameWidth": 107,
+      "frameHeight": 116,
+      "sheetWidth": 856,
+      "sheetHeight": 116,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1401_sheet.webp",
       "zones": [
-        "flame_canyon"
+        "amatsu_shrine"
       ]
     },
-    "1719": {
-      "mobId": 1719,
+    "1403": {
+      "mobId": 1403,
       "frames": 6,
-      "frameWidth": 190,
-      "frameHeight": 155,
-      "sheetWidth": 1140,
-      "sheetHeight": 155,
-      "fps": 10.0,
-      "sheetUrl": "./assets/mobs/1719_sheet.png",
+      "frameWidth": 64,
+      "frameHeight": 93,
+      "sheetWidth": 384,
+      "sheetHeight": 93,
+      "fps": 6.25,
+      "sheetUrl": "./assets/mobs/1403_sheet.webp",
       "zones": [
-        "flame_canyon"
+        "amatsu_shrine"
+      ]
+    },
+    "1404": {
+      "mobId": 1404,
+      "frames": 8,
+      "frameWidth": 88,
+      "frameHeight": 99,
+      "sheetWidth": 704,
+      "sheetHeight": 99,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1404_sheet.webp",
+      "zones": [
+        "amatsu_shrine"
+      ]
+    },
+    "1405": {
+      "mobId": 1405,
+      "frames": 7,
+      "frameWidth": 85,
+      "frameHeight": 101,
+      "sheetWidth": 595,
+      "sheetHeight": 101,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1405_sheet.webp",
+      "zones": [
+        "amatsu_shrine"
+      ]
+    },
+    "1406": {
+      "mobId": 1406,
+      "frames": 4,
+      "frameWidth": 75,
+      "frameHeight": 97,
+      "sheetWidth": 300,
+      "sheetHeight": 97,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1406_sheet.webp",
+      "zones": [
+        "lutie_snowfield"
+      ]
+    },
+    "1408": {
+      "mobId": 1408,
+      "frames": 6,
+      "frameWidth": 116,
+      "frameHeight": 136,
+      "sheetWidth": 696,
+      "sheetHeight": 136,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1408_sheet.webp",
+      "zones": [
+        "morroc_oasis"
+      ]
+    },
+    "1412": {
+      "mobId": 1412,
+      "frames": 6,
+      "frameWidth": 115,
+      "frameHeight": 126,
+      "sheetWidth": 690,
+      "sheetHeight": 126,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1412_sheet.webp",
+      "zones": [
+        "einbroch_mine"
+      ]
+    },
+    "1413": {
+      "mobId": 1413,
+      "frames": 5,
+      "frameWidth": 53,
+      "frameHeight": 84,
+      "sheetWidth": 265,
+      "sheetHeight": 84,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1413_sheet.webp",
+      "zones": [
+        "payon_cherry"
+      ]
+    },
+    "1416": {
+      "mobId": 1416,
+      "frames": 16,
+      "frameWidth": 97,
+      "frameHeight": 148,
+      "sheetWidth": 1552,
+      "sheetHeight": 148,
+      "fps": 11.11,
+      "sheetUrl": "./assets/mobs/1416_sheet.webp",
+      "zones": [
+        "payon_cave"
+      ]
+    },
+    "1418": {
+      "mobId": 1418,
+      "frames": 6,
+      "frameWidth": 145,
+      "frameHeight": 187,
+      "sheetWidth": 870,
+      "sheetHeight": 187,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1418_sheet.webp",
+      "zones": [
+        "amatsu_shrine"
+      ]
+    },
+    "1492": {
+      "mobId": 1492,
+      "frames": 14,
+      "frameWidth": 122,
+      "frameHeight": 263,
+      "sheetWidth": 1708,
+      "sheetHeight": 263,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1492_sheet.webp",
+      "zones": [
+        "amatsu_shrine"
+      ]
+    },
+    "1497": {
+      "mobId": 1497,
+      "frames": 12,
+      "frameWidth": 95,
+      "frameHeight": 135,
+      "sheetWidth": 1140,
+      "sheetHeight": 135,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1497_sheet.webp",
+      "zones": [
+        "geffen_woods"
+      ]
+    },
+    "1500": {
+      "mobId": 1500,
+      "frames": 6,
+      "frameWidth": 104,
+      "frameHeight": 131,
+      "sheetWidth": 624,
+      "sheetHeight": 131,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1500_sheet.webp",
+      "zones": [
+        "einbroch_mine"
+      ]
+    },
+    "1504": {
+      "mobId": 1504,
+      "frames": 10,
+      "frameWidth": 117,
+      "frameHeight": 112,
+      "sheetWidth": 1170,
+      "sheetHeight": 112,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1504_sheet.webp",
+      "zones": [
+        "einbroch_mine"
+      ]
+    },
+    "1505": {
+      "mobId": 1505,
+      "frames": 8,
+      "frameWidth": 102,
+      "frameHeight": 127,
+      "sheetWidth": 816,
+      "sheetHeight": 127,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1505_sheet.webp",
+      "zones": [
+        "geffen_woods"
+      ]
+    },
+    "1507": {
+      "mobId": 1507,
+      "frames": 5,
+      "frameWidth": 187,
+      "frameHeight": 208,
+      "sheetWidth": 935,
+      "sheetHeight": 208,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1507_sheet.webp",
+      "zones": [
+        "morroc_crack"
+      ]
+    },
+    "1508": {
+      "mobId": 1508,
+      "frames": 12,
+      "frameWidth": 49,
+      "frameHeight": 53,
+      "sheetWidth": 588,
+      "sheetHeight": 53,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1508_sheet.webp",
+      "zones": [
+        "morroc_oasis"
       ]
     },
     "1509": {
@@ -322,61 +1970,529 @@
       "sheetWidth": 728,
       "sheetHeight": 65,
       "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1509_sheet.png",
+      "sheetUrl": "./assets/mobs/1509_sheet.webp",
       "zones": [
         "thunder_altar"
       ]
     },
-    "1191": {
-      "mobId": 1191,
-      "frames": 2,
-      "frameWidth": 39,
-      "frameHeight": 39,
-      "sheetWidth": 78,
-      "sheetHeight": 39,
+    "1510": {
+      "mobId": 1510,
+      "frames": 19,
+      "frameWidth": 41,
+      "frameHeight": 85,
+      "sheetWidth": 779,
+      "sheetHeight": 85,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/1510_sheet.webp",
+      "zones": [
+        "morroc_oasis"
+      ]
+    },
+    "1511": {
+      "mobId": 1511,
+      "frames": 8,
+      "frameWidth": 99,
+      "frameHeight": 144,
+      "sheetWidth": 792,
+      "sheetHeight": 144,
       "fps": 6.0,
-      "sheetUrl": "./assets/mobs/1191_sheet.png",
+      "sheetUrl": "./assets/mobs/1511_sheet.webp",
       "zones": [
-        "thunder_altar"
+        "pyramid_deep"
       ]
     },
-    "1131": {
-      "mobId": 1131,
-      "frames": 5,
-      "frameWidth": 124,
-      "frameHeight": 178,
-      "sheetWidth": 620,
-      "sheetHeight": 178,
-      "fps": 8.33,
-      "sheetUrl": "./assets/mobs/1131_sheet.png",
+    "1512": {
+      "mobId": 1512,
+      "frames": 8,
+      "frameWidth": 40,
+      "frameHeight": 95,
+      "sheetWidth": 320,
+      "sheetHeight": 95,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1512_sheet.webp",
       "zones": [
-        "thunder_altar"
+        "payon_cherry"
       ]
     },
-    "20844": {
-      "mobId": 20844,
-      "frames": 7,
-      "frameWidth": 88,
-      "frameHeight": 131,
-      "sheetWidth": 616,
-      "sheetHeight": 131,
-      "fps": 10.0,
-      "sheetUrl": "./assets/mobs/20844_sheet.png",
+    "1513": {
+      "mobId": 1513,
+      "frames": 6,
+      "frameWidth": 41,
+      "frameHeight": 93,
+      "sheetWidth": 246,
+      "sheetHeight": 93,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1513_sheet.webp",
       "zones": [
-        "thunder_altar"
+        "lutie_snowfield"
       ]
     },
-    "1219": {
-      "mobId": 1219,
+    "1514": {
+      "mobId": 1514,
+      "frames": 4,
+      "frameWidth": 91,
+      "frameHeight": 64,
+      "sheetWidth": 364,
+      "sheetHeight": 64,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1514_sheet.webp",
+      "zones": [
+        "turtle_palace"
+      ]
+    },
+    "1584": {
+      "mobId": 1584,
       "frames": 10,
-      "frameWidth": 183,
-      "frameHeight": 279,
-      "sheetWidth": 1830,
-      "sheetHeight": 279,
-      "fps": 8.2,
-      "sheetUrl": "./assets/mobs/1219_sheet.png",
+      "frameWidth": 69,
+      "frameHeight": 126,
+      "sheetWidth": 690,
+      "sheetHeight": 126,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1584_sheet.webp",
       "zones": [
-        "thunder_altar"
+        "lutie_snowfield"
+      ]
+    },
+    "1615": {
+      "mobId": 1615,
+      "frames": 10,
+      "frameWidth": 40,
+      "frameHeight": 46,
+      "sheetWidth": 400,
+      "sheetHeight": 46,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1615_sheet.webp",
+      "zones": [
+        "sograt_west"
+      ]
+    },
+    "1617": {
+      "mobId": 1617,
+      "frames": 8,
+      "frameWidth": 79,
+      "frameHeight": 119,
+      "sheetWidth": 632,
+      "sheetHeight": 119,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1617_sheet.webp",
+      "zones": [
+        "turtle_shore"
+      ]
+    },
+    "1618": {
+      "mobId": 1618,
+      "frames": 10,
+      "frameWidth": 103,
+      "frameHeight": 88,
+      "sheetWidth": 1030,
+      "sheetHeight": 88,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1618_sheet.webp",
+      "zones": [
+        "louyang_grove"
+      ]
+    },
+    "1623": {
+      "mobId": 1623,
+      "frames": 10,
+      "frameWidth": 226,
+      "frameHeight": 208,
+      "sheetWidth": 2260,
+      "sheetHeight": 208,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1623_sheet.webp",
+      "zones": [
+        "niflheim_abyss"
+      ]
+    },
+    "1630": {
+      "mobId": 1630,
+      "frames": 12,
+      "frameWidth": 67,
+      "frameHeight": 98,
+      "sheetWidth": 804,
+      "sheetHeight": 98,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1630_sheet.webp",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "1631": {
+      "mobId": 1631,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 140,
+      "sheetWidth": 420,
+      "sheetHeight": 140,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/1631_sheet.webp",
+      "zones": [
+        "izlude_arena"
+      ]
+    },
+    "1646": {
+      "mobId": 1646,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 104,
+      "sheetWidth": 420,
+      "sheetHeight": 104,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1646_sheet.webp",
+      "zones": [
+        "biolab_sanctum"
+      ]
+    },
+    "1647": {
+      "mobId": 1647,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 104,
+      "sheetWidth": 420,
+      "sheetHeight": 104,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1647_sheet.webp",
+      "zones": [
+        "biolab_sanctum"
+      ]
+    },
+    "1648": {
+      "mobId": 1648,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 104,
+      "sheetWidth": 420,
+      "sheetHeight": 104,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1648_sheet.webp",
+      "zones": [
+        "biolab_sanctum"
+      ]
+    },
+    "1649": {
+      "mobId": 1649,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 104,
+      "sheetWidth": 420,
+      "sheetHeight": 104,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1649_sheet.webp",
+      "zones": [
+        "biolab_sanctum"
+      ]
+    },
+    "1650": {
+      "mobId": 1650,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 104,
+      "sheetWidth": 420,
+      "sheetHeight": 104,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1650_sheet.webp",
+      "zones": [
+        "biolab_sanctum"
+      ]
+    },
+    "1651": {
+      "mobId": 1651,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 104,
+      "sheetWidth": 420,
+      "sheetHeight": 104,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1651_sheet.webp",
+      "zones": [
+        "biolab_sanctum"
+      ]
+    },
+    "1653": {
+      "mobId": 1653,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 104,
+      "sheetWidth": 420,
+      "sheetHeight": 104,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1653_sheet.webp",
+      "zones": [
+        "thanatos_tower"
+      ]
+    },
+    "1658": {
+      "mobId": 1658,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 104,
+      "sheetWidth": 420,
+      "sheetHeight": 104,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1658_sheet.webp",
+      "zones": [
+        "biolab_sanctum"
+      ]
+    },
+    "1668": {
+      "mobId": 1668,
+      "frames": 15,
+      "frameWidth": 73,
+      "frameHeight": 105,
+      "sheetWidth": 1095,
+      "sheetHeight": 105,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1668_sheet.webp",
+      "zones": [
+        "valkyrie_hall"
+      ]
+    },
+    "1670": {
+      "mobId": 1670,
+      "frames": 8,
+      "frameWidth": 68,
+      "frameHeight": 86,
+      "sheetWidth": 544,
+      "sheetHeight": 86,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/1670_sheet.webp",
+      "zones": [
+        "byalan_island"
+      ]
+    },
+    "1681": {
+      "mobId": 1681,
+      "frames": 20,
+      "frameWidth": 35,
+      "frameHeight": 99,
+      "sheetWidth": 700,
+      "sheetHeight": 99,
+      "fps": 7.14,
+      "sheetUrl": "./assets/mobs/1681_sheet.webp",
+      "zones": [
+        "valkyrie_hall"
+      ]
+    },
+    "1682": {
+      "mobId": 1682,
+      "frames": 8,
+      "frameWidth": 59,
+      "frameHeight": 102,
+      "sheetWidth": 472,
+      "sheetHeight": 102,
+      "fps": 7.55,
+      "sheetUrl": "./assets/mobs/1682_sheet.webp",
+      "zones": [
+        "byalan_island"
+      ]
+    },
+    "1685": {
+      "mobId": 1685,
+      "frames": 6,
+      "frameWidth": 135,
+      "frameHeight": 171,
+      "sheetWidth": 810,
+      "sheetHeight": 171,
+      "fps": 8.33,
+      "sheetUrl": "./assets/mobs/1685_sheet.webp",
+      "zones": [
+        "glast_outskirts"
+      ]
+    },
+    "1688": {
+      "mobId": 1688,
+      "frames": 8,
+      "frameWidth": 165,
+      "frameHeight": 154,
+      "sheetWidth": 1320,
+      "sheetHeight": 154,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1688_sheet.webp",
+      "zones": [
+        "thor_volcano"
+      ]
+    },
+    "1693": {
+      "mobId": 1693,
+      "frames": 24,
+      "frameWidth": 68,
+      "frameHeight": 170,
+      "sheetWidth": 1632,
+      "sheetHeight": 170,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1693_sheet.webp",
+      "zones": [
+        "izlude_arena"
+      ]
+    },
+    "1694": {
+      "mobId": 1694,
+      "frames": 24,
+      "frameWidth": 68,
+      "frameHeight": 170,
+      "sheetWidth": 1632,
+      "sheetHeight": 170,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1694_sheet.webp",
+      "zones": [
+        "izlude_arena"
+      ]
+    },
+    "1699": {
+      "mobId": 1699,
+      "frames": 8,
+      "frameWidth": 124,
+      "frameHeight": 86,
+      "sheetWidth": 992,
+      "sheetHeight": 86,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1699_sheet.webp",
+      "zones": [
+        "thanatos_tower"
+      ]
+    },
+    "1701": {
+      "mobId": 1701,
+      "frames": 12,
+      "frameWidth": 87,
+      "frameHeight": 110,
+      "sheetWidth": 1044,
+      "sheetHeight": 110,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1701_sheet.webp",
+      "zones": [
+        "thanatos_tower"
+      ]
+    },
+    "1702": {
+      "mobId": 1702,
+      "frames": 6,
+      "frameWidth": 88,
+      "frameHeight": 139,
+      "sheetWidth": 528,
+      "sheetHeight": 139,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1702_sheet.webp",
+      "zones": [
+        "thanatos_tower"
+      ]
+    },
+    "1703": {
+      "mobId": 1703,
+      "frames": 8,
+      "frameWidth": 81,
+      "frameHeight": 103,
+      "sheetWidth": 648,
+      "sheetHeight": 103,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1703_sheet.webp",
+      "zones": [
+        "thanatos_tower"
+      ]
+    },
+    "1704": {
+      "mobId": 1704,
+      "frames": 6,
+      "frameWidth": 120,
+      "frameHeight": 146,
+      "sheetWidth": 720,
+      "sheetHeight": 146,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1704_sheet.webp",
+      "zones": [
+        "thanatos_tower"
+      ]
+    },
+    "1705": {
+      "mobId": 1705,
+      "frames": 6,
+      "frameWidth": 111,
+      "frameHeight": 166,
+      "sheetWidth": 666,
+      "sheetHeight": 166,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1705_sheet.webp",
+      "zones": [
+        "valkyrie_hall"
+      ]
+    },
+    "1706": {
+      "mobId": 1706,
+      "frames": 6,
+      "frameWidth": 88,
+      "frameHeight": 144,
+      "sheetWidth": 528,
+      "sheetHeight": 144,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1706_sheet.webp",
+      "zones": [
+        "valkyrie_hall"
+      ]
+    },
+    "1713": {
+      "mobId": 1713,
+      "frames": 8,
+      "frameWidth": 112,
+      "frameHeight": 92,
+      "sheetWidth": 896,
+      "sheetHeight": 92,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1713_sheet.webp",
+      "zones": [
+        "ice_cave_deep"
+      ]
+    },
+    "1717": {
+      "mobId": 1717,
+      "frames": 6,
+      "frameWidth": 93,
+      "frameHeight": 101,
+      "sheetWidth": 558,
+      "sheetHeight": 101,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1717_sheet.webp",
+      "zones": [
+        "turtle_shore"
+      ]
+    },
+    "1718": {
+      "mobId": 1718,
+      "frames": 11,
+      "frameWidth": 41,
+      "frameHeight": 65,
+      "sheetWidth": 451,
+      "sheetHeight": 65,
+      "fps": 7.86,
+      "sheetUrl": "./assets/mobs/1718_sheet.webp",
+      "zones": [
+        "morroc_oasis"
+      ]
+    },
+    "1719": {
+      "mobId": 1719,
+      "frames": 6,
+      "frameWidth": 190,
+      "frameHeight": 155,
+      "sheetWidth": 1140,
+      "sheetHeight": 155,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1719_sheet.webp",
+      "zones": [
+        "flame_canyon"
+      ]
+    },
+    "1720": {
+      "mobId": 1720,
+      "frames": 8,
+      "frameWidth": 125,
+      "frameHeight": 141,
+      "sheetWidth": 1000,
+      "sheetHeight": 141,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1720_sheet.webp",
+      "zones": [
+        "ice_cave_deep"
       ]
     },
     "1751": {
@@ -387,22 +2503,1218 @@
       "sheetWidth": 1038,
       "sheetHeight": 146,
       "fps": 10.0,
-      "sheetUrl": "./assets/mobs/1751_sheet.png",
+      "sheetUrl": "./assets/mobs/1751_sheet.webp",
+      "zones": [
+        "valkyrie_hall"
+      ]
+    },
+    "1752": {
+      "mobId": 1752,
+      "frames": 10,
+      "frameWidth": 73,
+      "frameHeight": 124,
+      "sheetWidth": 730,
+      "sheetHeight": 124,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1752_sheet.webp",
       "zones": [
         "thunder_altar"
       ]
     },
-    "1373": {
-      "mobId": 1373,
+    "1755": {
+      "mobId": 1755,
+      "frames": 8,
+      "frameWidth": 58,
+      "frameHeight": 63,
+      "sheetWidth": 464,
+      "sheetHeight": 63,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/1755_sheet.webp",
+      "zones": [
+        "valkyrie_hall"
+      ]
+    },
+    "1960": {
+      "mobId": 1960,
+      "frames": 6,
+      "frameWidth": 52,
+      "frameHeight": 67,
+      "sheetWidth": 312,
+      "sheetHeight": 67,
+      "fps": 12.5,
+      "sheetUrl": "./assets/mobs/1960_sheet.webp",
+      "zones": [
+        "morroc_oasis"
+      ]
+    },
+    "2404": {
+      "mobId": 2404,
+      "frames": 9,
+      "frameWidth": 42,
+      "frameHeight": 29,
+      "sheetWidth": 378,
+      "sheetHeight": 29,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/2404_sheet.webp",
+      "zones": [
+        "ice_cave_deep"
+      ]
+    },
+    "2529": {
+      "mobId": 2529,
+      "frames": 8,
+      "frameWidth": 250,
+      "frameHeight": 222,
+      "sheetWidth": 2000,
+      "sheetHeight": 222,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2529_sheet.webp",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "2534": {
+      "mobId": 2534,
+      "frames": 8,
+      "frameWidth": 248,
+      "frameHeight": 219,
+      "sheetWidth": 1984,
+      "sheetHeight": 219,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2534_sheet.webp",
+      "zones": [
+        "ice_cave_deep"
+      ]
+    },
+    "2535": {
+      "mobId": 2535,
+      "frames": 8,
+      "frameWidth": 248,
+      "frameHeight": 219,
+      "sheetWidth": 1984,
+      "sheetHeight": 219,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2535_sheet.webp",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "2540": {
+      "mobId": 2540,
+      "frames": 1,
+      "frameWidth": 41,
+      "frameHeight": 48,
+      "sheetWidth": 41,
+      "sheetHeight": 48,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/2540_sheet.webp",
+      "zones": [
+        "geffen_tower"
+      ]
+    },
+    "2541": {
+      "mobId": 2541,
+      "frames": 9,
+      "frameWidth": 33,
+      "frameHeight": 28,
+      "sheetWidth": 297,
+      "sheetHeight": 28,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2541_sheet.webp",
+      "zones": [
+        "thor_outskirts"
+      ]
+    },
+    "2636": {
+      "mobId": 2636,
+      "frames": 6,
+      "frameWidth": 31,
+      "frameHeight": 54,
+      "sheetWidth": 186,
+      "sheetHeight": 54,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2636_sheet.webp",
+      "zones": [
+        "thor_outskirts"
+      ]
+    },
+    "2641": {
+      "mobId": 2641,
+      "frames": 4,
+      "frameWidth": 54,
+      "frameHeight": 126,
+      "sheetWidth": 216,
+      "sheetHeight": 126,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/2641_sheet.webp",
+      "zones": [
+        "juno_plateau"
+      ]
+    },
+    "2656": {
+      "mobId": 2656,
+      "frames": 5,
+      "frameWidth": 52,
+      "frameHeight": 66,
+      "sheetWidth": 260,
+      "sheetHeight": 66,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/2656_sheet.webp",
+      "zones": [
+        "geffen_tower"
+      ]
+    },
+    "2667": {
+      "mobId": 2667,
+      "frames": 6,
+      "frameWidth": 84,
+      "frameHeight": 125,
+      "sheetWidth": 504,
+      "sheetHeight": 125,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2667_sheet.webp",
+      "zones": [
+        "glast_outskirts"
+      ]
+    },
+    "2681": {
+      "mobId": 2681,
+      "frames": 4,
+      "frameWidth": 52,
+      "frameHeight": 43,
+      "sheetWidth": 208,
+      "sheetHeight": 43,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/2681_sheet.webp",
+      "zones": [
+        "geffen_tower"
+      ]
+    },
+    "2684": {
+      "mobId": 2684,
+      "frames": 6,
+      "frameWidth": 106,
+      "frameHeight": 167,
+      "sheetWidth": 636,
+      "sheetHeight": 167,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2684_sheet.webp",
+      "zones": [
+        "byalan_island"
+      ]
+    },
+    "2688": {
+      "mobId": 2688,
+      "frames": 8,
+      "frameWidth": 71,
+      "frameHeight": 123,
+      "sheetWidth": 568,
+      "sheetHeight": 123,
+      "fps": 7.55,
+      "sheetUrl": "./assets/mobs/2688_sheet.webp",
+      "zones": [
+        "veins_canyon"
+      ]
+    },
+    "2692": {
+      "mobId": 2692,
+      "frames": 6,
+      "frameWidth": 84,
+      "frameHeight": 125,
+      "sheetWidth": 504,
+      "sheetHeight": 125,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2692_sheet.webp",
+      "zones": [
+        "glast_outskirts"
+      ]
+    },
+    "2695": {
+      "mobId": 2695,
+      "frames": 3,
+      "frameWidth": 57,
+      "frameHeight": 65,
+      "sheetWidth": 171,
+      "sheetHeight": 65,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/2695_sheet.webp",
+      "zones": [
+        "geffen_tower"
+      ]
+    },
+    "2726": {
+      "mobId": 2726,
+      "frames": 6,
+      "frameWidth": 120,
+      "frameHeight": 150,
+      "sheetWidth": 720,
+      "sheetHeight": 150,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2726_sheet.webp",
+      "zones": [
+        "umbala_jungle"
+      ]
+    },
+    "2731": {
+      "mobId": 2731,
+      "frames": 8,
+      "frameWidth": 66,
+      "frameHeight": 159,
+      "sheetWidth": 528,
+      "sheetHeight": 159,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2731_sheet.webp",
+      "zones": [
+        "glast_outskirts"
+      ]
+    },
+    "2761": {
+      "mobId": 2761,
+      "frames": 6,
+      "frameWidth": 78,
+      "frameHeight": 132,
+      "sheetWidth": 468,
+      "sheetHeight": 132,
+      "fps": 7.14,
+      "sheetUrl": "./assets/mobs/2761_sheet.webp",
+      "zones": [
+        "glast_outskirts"
+      ]
+    },
+    "2790": {
+      "mobId": 2790,
+      "frames": 7,
+      "frameWidth": 114,
+      "frameHeight": 133,
+      "sheetWidth": 798,
+      "sheetHeight": 133,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2790_sheet.webp",
+      "zones": [
+        "prontera_west"
+      ]
+    },
+    "2881": {
+      "mobId": 2881,
+      "frames": 8,
+      "frameWidth": 60,
+      "frameHeight": 95,
+      "sheetWidth": 480,
+      "sheetHeight": 95,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/2881_sheet.webp",
+      "zones": [
+        "juno_plateau"
+      ]
+    },
+    "3032": {
+      "mobId": 3032,
+      "frames": 20,
+      "frameWidth": 60,
+      "frameHeight": 91,
+      "sheetWidth": 1200,
+      "sheetHeight": 91,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/3032_sheet.webp",
+      "zones": [
+        "juno_plateau"
+      ]
+    },
+    "3810": {
+      "mobId": 3810,
+      "frames": 8,
+      "frameWidth": 206,
+      "frameHeight": 206,
+      "sheetWidth": 1648,
+      "sheetHeight": 206,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/3810_sheet.webp",
+      "zones": [
+        "southwind"
+      ]
+    },
+    "3811": {
+      "mobId": 3811,
+      "frames": 8,
+      "frameWidth": 44,
+      "frameHeight": 41,
+      "sheetWidth": 352,
+      "sheetHeight": 41,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/3811_sheet.webp",
+      "zones": [
+        "thor_outskirts"
+      ]
+    },
+    "3814": {
+      "mobId": 3814,
+      "frames": 4,
+      "frameWidth": 45,
+      "frameHeight": 42,
+      "sheetWidth": 180,
+      "sheetHeight": 42,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/3814_sheet.webp",
+      "zones": [
+        "thor_outskirts"
+      ]
+    },
+    "3900": {
+      "mobId": 3900,
+      "frames": 8,
+      "frameWidth": 76,
+      "frameHeight": 165,
+      "sheetWidth": 608,
+      "sheetHeight": 165,
+      "fps": 11.27,
+      "sheetUrl": "./assets/mobs/3900_sheet.webp",
+      "zones": [
+        "ice_cave_1"
+      ]
+    },
+    "3902": {
+      "mobId": 3902,
+      "frames": 9,
+      "frameWidth": 90,
+      "frameHeight": 108,
+      "sheetWidth": 810,
+      "sheetHeight": 108,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/3902_sheet.webp",
+      "zones": [
+        "glast_outskirts"
+      ]
+    },
+    "3948": {
+      "mobId": 3948,
+      "frames": 17,
+      "frameWidth": 71,
+      "frameHeight": 101,
+      "sheetWidth": 1207,
+      "sheetHeight": 101,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/3948_sheet.webp",
+      "zones": [
+        "veins_canyon"
+      ]
+    },
+    "3949": {
+      "mobId": 3949,
+      "frames": 6,
+      "frameWidth": 57,
+      "frameHeight": 91,
+      "sheetWidth": 342,
+      "sheetHeight": 91,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/3949_sheet.webp",
+      "zones": [
+        "juno_plateau"
+      ]
+    },
+    "3951": {
+      "mobId": 3951,
+      "frames": 6,
+      "frameWidth": 83,
+      "frameHeight": 101,
+      "sheetWidth": 498,
+      "sheetHeight": 101,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/3951_sheet.webp",
+      "zones": [
+        "veins_canyon"
+      ]
+    },
+    "3952": {
+      "mobId": 3952,
+      "frames": 6,
+      "frameWidth": 76,
+      "frameHeight": 95,
+      "sheetWidth": 456,
+      "sheetHeight": 95,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/3952_sheet.webp",
+      "zones": [
+        "veins_canyon"
+      ]
+    },
+    "3953": {
+      "mobId": 3953,
+      "frames": 10,
+      "frameWidth": 76,
+      "frameHeight": 165,
+      "sheetWidth": 760,
+      "sheetHeight": 165,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/3953_sheet.webp",
+      "zones": [
+        "ice_cave_1"
+      ]
+    },
+    "3954": {
+      "mobId": 3954,
+      "frames": 8,
+      "frameWidth": 88,
+      "frameHeight": 109,
+      "sheetWidth": 704,
+      "sheetHeight": 109,
+      "fps": 7.14,
+      "sheetUrl": "./assets/mobs/3954_sheet.webp",
+      "zones": [
+        "veins_canyon"
+      ]
+    },
+    "3965": {
+      "mobId": 3965,
+      "frames": 8,
+      "frameWidth": 61,
+      "frameHeight": 54,
+      "sheetWidth": 488,
+      "sheetHeight": 54,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/3965_sheet.webp",
+      "zones": [
+        "geffen_tower"
+      ]
+    },
+    "3967": {
+      "mobId": 3967,
+      "frames": 13,
+      "frameWidth": 72,
+      "frameHeight": 92,
+      "sheetWidth": 936,
+      "sheetHeight": 92,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/3967_sheet.webp",
+      "zones": [
+        "juno_plateau"
+      ]
+    },
+    "3968": {
+      "mobId": 3968,
+      "frames": 6,
+      "frameWidth": 142,
+      "frameHeight": 120,
+      "sheetWidth": 852,
+      "sheetHeight": 120,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/3968_sheet.webp",
+      "zones": [
+        "ant_hell"
+      ]
+    },
+    "4603": {
+      "mobId": 4603,
+      "frames": 1,
+      "frameWidth": 22,
+      "frameHeight": 16,
+      "sheetWidth": 22,
+      "sheetHeight": 16,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/4603_sheet.webp",
+      "zones": [
+        "thor_outskirts"
+      ]
+    },
+    "9001": {
+      "mobId": 9001,
+      "frames": 6,
+      "frameWidth": 58,
+      "frameHeight": 74,
+      "sheetWidth": 348,
+      "sheetHeight": 74,
+      "fps": 12.5,
+      "sheetUrl": "./assets/mobs/9001_sheet.webp",
+      "zones": [
+        "ice_cave_1"
+      ]
+    },
+    "9002": {
+      "mobId": 9002,
+      "frames": 28,
+      "frameWidth": 131,
+      "frameHeight": 241,
+      "sheetWidth": 3668,
+      "sheetHeight": 241,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/9002_sheet.webp",
+      "zones": [
+        "frost_village"
+      ]
+    },
+    "9003": {
+      "mobId": 9003,
+      "frames": 14,
+      "frameWidth": 88,
+      "frameHeight": 157,
+      "sheetWidth": 1232,
+      "sheetHeight": 157,
+      "fps": 12.5,
+      "sheetUrl": "./assets/mobs/9003_sheet.webp",
+      "zones": [
+        "thanatos_tower"
+      ]
+    },
+    "9004": {
+      "mobId": 9004,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 115,
+      "sheetWidth": 420,
+      "sheetHeight": 115,
+      "fps": 8.33,
+      "sheetUrl": "./assets/mobs/9004_sheet.webp",
+      "zones": [
+        "ice_cave_1"
+      ]
+    },
+    "20077": {
+      "mobId": 20077,
+      "frames": 11,
+      "frameWidth": 53,
+      "frameHeight": 39,
+      "sheetWidth": 583,
+      "sheetHeight": 39,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20077_sheet.webp",
+      "zones": [
+        "juperos_ruins"
+      ]
+    },
+    "20078": {
+      "mobId": 20078,
+      "frames": 9,
+      "frameWidth": 49,
+      "frameHeight": 38,
+      "sheetWidth": 441,
+      "sheetHeight": 38,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20078_sheet.webp",
+      "zones": [
+        "juperos_ruins"
+      ]
+    },
+    "20081": {
+      "mobId": 20081,
       "frames": 12,
-      "frameWidth": 218,
-      "frameHeight": 257,
-      "sheetWidth": 2616,
-      "sheetHeight": 257,
-      "fps": 7.69,
-      "sheetUrl": "./assets/mobs/1373_sheet.png",
+      "frameWidth": 133,
+      "frameHeight": 140,
+      "sheetWidth": 1596,
+      "sheetHeight": 140,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20081_sheet.webp",
+      "zones": [
+        "turtle_shore"
+      ]
+    },
+    "20111": {
+      "mobId": 20111,
+      "frames": 9,
+      "frameWidth": 66,
+      "frameHeight": 122,
+      "sheetWidth": 594,
+      "sheetHeight": 122,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20111_sheet.webp",
+      "zones": [
+        "morroc_crack"
+      ]
+    },
+    "20168": {
+      "mobId": 20168,
+      "frames": 12,
+      "frameWidth": 104,
+      "frameHeight": 112,
+      "sheetWidth": 1248,
+      "sheetHeight": 112,
+      "fps": 12.5,
+      "sheetUrl": "./assets/mobs/20168_sheet.webp",
+      "zones": [
+        "niflheim_abyss"
+      ]
+    },
+    "20175": {
+      "mobId": 20175,
+      "frames": 12,
+      "frameWidth": 125,
+      "frameHeight": 185,
+      "sheetWidth": 1500,
+      "sheetHeight": 185,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20175_sheet.webp",
+      "zones": [
+        "ice_cave_1"
+      ]
+    },
+    "20177": {
+      "mobId": 20177,
+      "frames": 21,
+      "frameWidth": 75,
+      "frameHeight": 88,
+      "sheetWidth": 1575,
+      "sheetHeight": 88,
+      "fps": 11.67,
+      "sheetUrl": "./assets/mobs/20177_sheet.webp",
+      "zones": [
+        "frost_village"
+      ]
+    },
+    "20333": {
+      "mobId": 20333,
+      "frames": 12,
+      "frameWidth": 150,
+      "frameHeight": 132,
+      "sheetWidth": 1800,
+      "sheetHeight": 132,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20333_sheet.webp",
+      "zones": [
+        "izlude_arena"
+      ]
+    },
+    "20334": {
+      "mobId": 20334,
+      "frames": 9,
+      "frameWidth": 72,
+      "frameHeight": 114,
+      "sheetWidth": 648,
+      "sheetHeight": 114,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20334_sheet.webp",
+      "zones": [
+        "morroc_crack"
+      ]
+    },
+    "20335": {
+      "mobId": 20335,
+      "frames": 8,
+      "frameWidth": 92,
+      "frameHeight": 117,
+      "sheetWidth": 736,
+      "sheetHeight": 117,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20335_sheet.webp",
+      "zones": [
+        "toy_cavern"
+      ]
+    },
+    "20336": {
+      "mobId": 20336,
+      "frames": 8,
+      "frameWidth": 56,
+      "frameHeight": 100,
+      "sheetWidth": 448,
+      "sheetHeight": 100,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20336_sheet.webp",
+      "zones": [
+        "thor_volcano"
+      ]
+    },
+    "20337": {
+      "mobId": 20337,
+      "frames": 9,
+      "frameWidth": 52,
+      "frameHeight": 98,
+      "sheetWidth": 468,
+      "sheetHeight": 98,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20337_sheet.webp",
+      "zones": [
+        "thor_volcano"
+      ]
+    },
+    "20338": {
+      "mobId": 20338,
+      "frames": 10,
+      "frameWidth": 150,
+      "frameHeight": 156,
+      "sheetWidth": 1500,
+      "sheetHeight": 156,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20338_sheet.webp",
+      "zones": [
+        "rachel_sanctum"
+      ]
+    },
+    "20339": {
+      "mobId": 20339,
+      "frames": 4,
+      "frameWidth": 55,
+      "frameHeight": 103,
+      "sheetWidth": 220,
+      "sheetHeight": 103,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20339_sheet.webp",
+      "zones": [
+        "thor_volcano"
+      ]
+    },
+    "20367": {
+      "mobId": 20367,
+      "frames": 6,
+      "frameWidth": 41,
+      "frameHeight": 109,
+      "sheetWidth": 246,
+      "sheetHeight": 109,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20367_sheet.webp",
+      "zones": [
+        "rachel_sanctum"
+      ]
+    },
+    "20368": {
+      "mobId": 20368,
+      "frames": 20,
+      "frameWidth": 74,
+      "frameHeight": 174,
+      "sheetWidth": 1480,
+      "sheetHeight": 174,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20368_sheet.webp",
+      "zones": [
+        "niflheim_abyss"
+      ]
+    },
+    "20372": {
+      "mobId": 20372,
+      "frames": 8,
+      "frameWidth": 54,
+      "frameHeight": 55,
+      "sheetWidth": 432,
+      "sheetHeight": 55,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20372_sheet.webp",
+      "zones": [
+        "juperos_ruins"
+      ]
+    },
+    "20373": {
+      "mobId": 20373,
+      "frames": 10,
+      "frameWidth": 149,
+      "frameHeight": 157,
+      "sheetWidth": 1490,
+      "sheetHeight": 157,
+      "fps": 12.5,
+      "sheetUrl": "./assets/mobs/20373_sheet.webp",
+      "zones": [
+        "juperos_ruins"
+      ]
+    },
+    "20374": {
+      "mobId": 20374,
+      "frames": 8,
+      "frameWidth": 56,
+      "frameHeight": 60,
+      "sheetWidth": 448,
+      "sheetHeight": 60,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20374_sheet.webp",
+      "zones": [
+        "rachel_sanctum"
+      ]
+    },
+    "20377": {
+      "mobId": 20377,
+      "frames": 9,
+      "frameWidth": 71,
+      "frameHeight": 107,
+      "sheetWidth": 639,
+      "sheetHeight": 107,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20377_sheet.webp",
+      "zones": [
+        "frost_village"
+      ]
+    },
+    "20378": {
+      "mobId": 20378,
+      "frames": 12,
+      "frameWidth": 149,
+      "frameHeight": 133,
+      "sheetWidth": 1788,
+      "sheetHeight": 133,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20378_sheet.webp",
+      "zones": [
+        "geffen_woods"
+      ]
+    },
+    "20504": {
+      "mobId": 20504,
+      "frames": 8,
+      "frameWidth": 122,
+      "frameHeight": 118,
+      "sheetWidth": 976,
+      "sheetHeight": 118,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20504_sheet.webp",
+      "zones": [
+        "niflheim_abyss"
+      ]
+    },
+    "20505": {
+      "mobId": 20505,
+      "frames": 8,
+      "frameWidth": 112,
+      "frameHeight": 118,
+      "sheetWidth": 896,
+      "sheetHeight": 118,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20505_sheet.webp",
+      "zones": [
+        "niflheim_abyss"
+      ]
+    },
+    "20507": {
+      "mobId": 20507,
+      "frames": 6,
+      "frameWidth": 94,
+      "frameHeight": 90,
+      "sheetWidth": 564,
+      "sheetHeight": 90,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20507_sheet.webp",
+      "zones": [
+        "morroc_crack"
+      ]
+    },
+    "20508": {
+      "mobId": 20508,
+      "frames": 8,
+      "frameWidth": 94,
+      "frameHeight": 85,
+      "sheetWidth": 752,
+      "sheetHeight": 85,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20508_sheet.webp",
+      "zones": [
+        "frost_village"
+      ]
+    },
+    "20509": {
+      "mobId": 20509,
+      "frames": 14,
+      "frameWidth": 224,
+      "frameHeight": 202,
+      "sheetWidth": 3136,
+      "sheetHeight": 202,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20509_sheet.webp",
+      "zones": [
+        "toy_cavern"
+      ]
+    },
+    "20512": {
+      "mobId": 20512,
+      "frames": 6,
+      "frameWidth": 72,
+      "frameHeight": 121,
+      "sheetWidth": 432,
+      "sheetHeight": 121,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20512_sheet.webp",
+      "zones": [
+        "morroc_crack"
+      ]
+    },
+    "20514": {
+      "mobId": 20514,
+      "frames": 6,
+      "frameWidth": 140,
+      "frameHeight": 150,
+      "sheetWidth": 840,
+      "sheetHeight": 150,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20514_sheet.webp",
+      "zones": [
+        "thor_outskirts"
+      ]
+    },
+    "20515": {
+      "mobId": 20515,
+      "frames": 6,
+      "frameWidth": 122,
+      "frameHeight": 149,
+      "sheetWidth": 732,
+      "sheetHeight": 149,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20515_sheet.webp",
+      "zones": [
+        "louyang_grove"
+      ]
+    },
+    "20548": {
+      "mobId": 20548,
+      "frames": 8,
+      "frameWidth": 76,
+      "frameHeight": 98,
+      "sheetWidth": 608,
+      "sheetHeight": 98,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20548_sheet.webp",
+      "zones": [
+        "frost_village"
+      ]
+    },
+    "20549": {
+      "mobId": 20549,
+      "frames": 7,
+      "frameWidth": 99,
+      "frameHeight": 89,
+      "sheetWidth": 693,
+      "sheetHeight": 89,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20549_sheet.webp",
+      "zones": [
+        "toy_cavern"
+      ]
+    },
+    "20550": {
+      "mobId": 20550,
+      "frames": 6,
+      "frameWidth": 79,
+      "frameHeight": 63,
+      "sheetWidth": 474,
+      "sheetHeight": 63,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20550_sheet.webp",
+      "zones": [
+        "thor_volcano"
+      ]
+    },
+    "20551": {
+      "mobId": 20551,
+      "frames": 10,
+      "frameWidth": 81,
+      "frameHeight": 125,
+      "sheetWidth": 810,
+      "sheetHeight": 125,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20551_sheet.webp",
+      "zones": [
+        "toy_cavern"
+      ]
+    },
+    "20552": {
+      "mobId": 20552,
+      "frames": 4,
+      "frameWidth": 45,
+      "frameHeight": 42,
+      "sheetWidth": 180,
+      "sheetHeight": 42,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20552_sheet.webp",
+      "zones": [
+        "juperos_ruins"
+      ]
+    },
+    "20553": {
+      "mobId": 20553,
+      "frames": 8,
+      "frameWidth": 69,
+      "frameHeight": 84,
+      "sheetWidth": 552,
+      "sheetHeight": 84,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20553_sheet.webp",
+      "zones": [
+        "thor_volcano"
+      ]
+    },
+    "20554": {
+      "mobId": 20554,
+      "frames": 8,
+      "frameWidth": 68,
+      "frameHeight": 57,
+      "sheetWidth": 544,
+      "sheetHeight": 57,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20554_sheet.webp",
+      "zones": [
+        "rachel_sanctum"
+      ]
+    },
+    "20556": {
+      "mobId": 20556,
+      "frames": 5,
+      "frameWidth": 39,
+      "frameHeight": 33,
+      "sheetWidth": 195,
+      "sheetHeight": 33,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/20556_sheet.webp",
+      "zones": [
+        "ice_cave_1"
+      ]
+    },
+    "20606": {
+      "mobId": 20606,
+      "frames": 5,
+      "frameWidth": 110,
+      "frameHeight": 117,
+      "sheetWidth": 550,
+      "sheetHeight": 117,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20606_sheet.webp",
+      "zones": [
+        "niflheim_abyss"
+      ]
+    },
+    "20773": {
+      "mobId": 20773,
+      "frames": 6,
+      "frameWidth": 87,
+      "frameHeight": 117,
+      "sheetWidth": 522,
+      "sheetHeight": 117,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20773_sheet.webp",
+      "zones": [
+        "toy_cavern"
+      ]
+    },
+    "20774": {
+      "mobId": 20774,
+      "frames": 6,
+      "frameWidth": 82,
+      "frameHeight": 127,
+      "sheetWidth": 492,
+      "sheetHeight": 127,
+      "fps": 6.67,
+      "sheetUrl": "./assets/mobs/20774_sheet.webp",
+      "zones": [
+        "emerald_lake"
+      ]
+    },
+    "20775": {
+      "mobId": 20775,
+      "frames": 6,
+      "frameWidth": 123,
+      "frameHeight": 127,
+      "sheetWidth": 738,
+      "sheetHeight": 127,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20775_sheet.webp",
+      "zones": [
+        "sograt_west"
+      ]
+    },
+    "20776": {
+      "mobId": 20776,
+      "frames": 8,
+      "frameWidth": 45,
+      "frameHeight": 67,
+      "sheetWidth": 360,
+      "sheetHeight": 67,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20776_sheet.webp",
+      "zones": [
+        "rachel_sanctum"
+      ]
+    },
+    "20778": {
+      "mobId": 20778,
+      "frames": 12,
+      "frameWidth": 47,
+      "frameHeight": 133,
+      "sheetWidth": 564,
+      "sheetHeight": 133,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/20778_sheet.webp",
+      "zones": [
+        "frost_village"
+      ]
+    },
+    "20779": {
+      "mobId": 20779,
+      "frames": 8,
+      "frameWidth": 147,
+      "frameHeight": 154,
+      "sheetWidth": 1176,
+      "sheetHeight": 154,
+      "fps": 8.33,
+      "sheetUrl": "./assets/mobs/20779_sheet.webp",
+      "zones": [
+        "veins_canyon"
+      ]
+    },
+    "20782": {
+      "mobId": 20782,
+      "frames": 6,
+      "frameWidth": 70,
+      "frameHeight": 115,
+      "sheetWidth": 420,
+      "sheetHeight": 115,
+      "fps": 6.0,
+      "sheetUrl": "./assets/mobs/20782_sheet.webp",
+      "zones": [
+        "morroc_crack"
+      ]
+    },
+    "20844": {
+      "mobId": 20844,
+      "frames": 7,
+      "frameWidth": 88,
+      "frameHeight": 131,
+      "sheetWidth": 616,
+      "sheetHeight": 131,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/20844_sheet.webp",
       "zones": [
         "thunder_altar"
+      ]
+    },
+    "20845": {
+      "mobId": 20845,
+      "frames": 8,
+      "frameWidth": 85,
+      "frameHeight": 103,
+      "sheetWidth": 680,
+      "sheetHeight": 103,
+      "fps": 8.33,
+      "sheetUrl": "./assets/mobs/20845_sheet.webp",
+      "zones": [
+        "valkyrie_hall"
+      ]
+    },
+    "25128": {
+      "mobId": 25128,
+      "frames": 7,
+      "frameWidth": 50,
+      "frameHeight": 93,
+      "sheetWidth": 350,
+      "sheetHeight": 93,
+      "fps": 14.0,
+      "sheetUrl": "./assets/mobs/25128_sheet.webp",
+      "zones": [
+        "rachel_sanctum"
+      ]
+    },
+    "25187": {
+      "mobId": 25187,
+      "frames": 4,
+      "frameWidth": 45,
+      "frameHeight": 42,
+      "sheetWidth": 180,
+      "sheetHeight": 42,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/25187_sheet.webp",
+      "zones": [
+        "juperos_ruins"
+      ]
+    },
+    "25189": {
+      "mobId": 25189,
+      "frames": 4,
+      "frameWidth": 99,
+      "frameHeight": 93,
+      "sheetWidth": 396,
+      "sheetHeight": 93,
+      "fps": 10.0,
+      "sheetUrl": "./assets/mobs/25189_sheet.webp",
+      "zones": [
+        "toy_cavern"
       ]
     }
   }

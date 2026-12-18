@@ -185,7 +185,13 @@ export class SakuraPetalBatch {
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 
-  public update(dt: number, elapsed: number, sampleGroundY: (x: number, z: number) => number): void {
+  public update(
+    dt: number,
+    elapsed: number,
+    sampleGroundY: (x: number, z: number) => number,
+    focusX = 0,
+    focusZ = 0,
+  ): void {
     const d = this.dummy;
     for (let i = 0; i < this.slots.length; i++) {
       const s = this.slots[i];
@@ -201,17 +207,19 @@ export class SakuraPetalBatch {
       const gx = s.x + Math.sin(elapsed * 1.6 + s.phase) * s.sway;
       const gz = s.z + Math.cos(elapsed * 1.3 + s.phase) * s.sway * 0.75;
       const floorY = sampleGroundY(gx, gz) + 0.15;
+      const dx = Math.abs(s.x - focusX);
+      const dz = Math.abs(s.z - focusZ);
 
       if (this.riseMode) {
-        if (s.y > floorY + 13.5 || Math.abs(s.x) > 35 || Math.abs(s.z) > 35) {
-          s.x = -26 + ((i * 19.3) % 58);
-          s.z = -30 + ((i * 23.7) % 56);
+        if (s.y > floorY + 13.5 || dx > 42 || dz > 42) {
+          s.x = focusX - 36 + ((i * 19.3) % 72);
+          s.z = focusZ - 36 + ((i * 23.7) % 72);
           s.y = sampleGroundY(s.x, s.z) + 0.25 + (i % 5) * 0.35;
         }
-      } else if (s.y < floorY || s.x < -34 || s.z > 34) {
-        s.x = -26 + ((i * 19.3) % 58);
-        s.z = -32 + ((i * 23.7) % 56);
-        s.y = sampleGroundY(s.x, s.z) + 10.0 + (i % 7) * 0.9;
+      } else if (s.y < floorY || dx > 42 || dz > 42) {
+        s.x = focusX - 34 + ((i * 19.3) % 72);
+        s.z = focusZ - 38 + ((i * 23.7) % 72);
+        s.y = sampleGroundY(s.x, s.z) + 9.5 + (i % 7) * 0.9;
       }
 
       d.position.set(gx, s.y, gz);

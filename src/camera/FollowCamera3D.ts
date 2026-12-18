@@ -27,7 +27,7 @@ export class FollowCamera3D {
 
   constructor(aspect = 16 / 9) {
     this.aspect = Math.max(0.3, aspect);
-    this.camera = new THREE.PerspectiveCamera(46, this.aspect, 0.25, 220);
+    this.camera = new THREE.PerspectiveCamera(46, this.aspect, 0.25, 340);
     this.camera.rotation.order = 'YXZ';
     this.snapToTitle();
   }
@@ -35,11 +35,11 @@ export class FollowCamera3D {
   public snapToTitle(): void {
     this.mode = 'titleOrbit';
     this.yaw = -0.22;
-    this.pitch = 0.45;
+    this.pitch = 0.44;
     const isPortrait = this.aspect < 0.92;
-    this.curDist = isPortrait ? 27.5 : 23.5;
+    this.curDist = isPortrait ? 28.5 : 24.5;
     this.curFov = isPortrait ? 56 : 46;
-    this.curFocus.set(0.9, getTerrainHeight(0.9, 1.15) + 1.45, 1.15);
+    this.curFocus.set(-28.0, getTerrainHeight(-28.0, 38.0) + 1.4, 38.0);
     this.computeCameraPos(this.curFocus, this.yaw, this.pitch, this.curDist, this.curPos);
     this.camera.fov = this.curFov;
     this.camera.updateProjectionMatrix();
@@ -60,7 +60,7 @@ export class FollowCamera3D {
 
   public zoomBy(deltaY: number): void {
     if (this.mode !== 'combat25d') return;
-    this.combatDist = THREE.MathUtils.clamp(this.combatDist + deltaY * 0.011, 10.5, 26.0);
+    this.combatDist = THREE.MathUtils.clamp(this.combatDist + deltaY * 0.011, 10.5, 28.0);
   }
 
   public addImpulse(traumaDelta: number, fovKickDelta = 0): void {
@@ -93,15 +93,15 @@ export class FollowCamera3D {
     let focusSpeed: number;
 
     if (this.mode === 'titleOrbit') {
-      // Slow sweeping showcase across Southwind Highlands, Hero, Slimes, Creek, and Windmill
+      // Sweeping orbital showcase around Hero's zone spawn / Camp & Creek
       goalYaw = -0.20 + Math.sin(elapsed * 0.19) * 0.34;
-      goalPitch = 0.45 + Math.sin(elapsed * 0.13) * 0.035;
-      goalDist = (isPortrait ? 27.5 : 23.5) + Math.sin(elapsed * 0.16) * 1.2;
+      goalPitch = 0.44 + Math.sin(elapsed * 0.13) * 0.035;
+      goalDist = (isPortrait ? 28.5 : 24.5) + Math.sin(elapsed * 0.16) * 1.2;
       goalFov = isPortrait ? 56 : 45;
       this.targetFocus.set(
-        0.9 + Math.sin(elapsed * 0.17) * 1.1,
-        Math.max(focusWorldPos.y + 1.2, getTerrainHeight(0.9, 1.15) + 1.45),
-        1.15 + Math.cos(elapsed * 0.14) * 0.9,
+        focusWorldPos.x + Math.sin(elapsed * 0.17) * 1.8,
+        focusWorldPos.y + 1.15,
+        focusWorldPos.z - 2.2 + Math.cos(elapsed * 0.14) * 1.2,
       );
       paramSpeed = 3.2;
       focusSpeed = 3.6;

@@ -5,9 +5,9 @@ import { WATER_Y, WORLD_HALF } from '../world/TerrainHeightmap';
 export function createCrystalWaterMesh(
   env: PastelEnvUniforms,
   riverDepthTex: THREE.DataTexture,
-  liquidMode: 0 | 1 | 2 | 3 = 0,
+  liquidMode: 0 | 1 | 2 | 3 | 4 | 5 = 0,
 ): THREE.Mesh {
-  const geo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2, 96, 96);
+  const geo = new THREE.PlaneGeometry(WORLD_HALF * 2, WORLD_HALF * 2, 120, 120);
   geo.rotateX(-Math.PI / 2);
 
   const mat = new THREE.ShaderMaterial({
@@ -66,7 +66,7 @@ export function createCrystalWaterMesh(
         float w2 = wave(q * 0.32 - vec2(t * 0.48, t * 0.18));
 
         if (uLiquidMode > 1.5 && uLiquidMode < 2.5) {
-          // Zone 3: Glowing Molten Magma Channels & Dark Basalt Crust
+          // Volcano: Glowing Molten Magma Channels
           float flow = fbm2(q * 0.65 + vec2(t * 0.28, -t * 0.16));
           float vein = smoothstep(0.32, 0.72, flow + w1 * 0.25);
           vec3 crust = vec3(0.24, 0.08, 0.06);
@@ -80,23 +80,32 @@ export function createCrystalWaterMesh(
           return;
         }
 
-        // Zones 1, 2, 4: Emerald Creek / High-Clarity Frost Lagoon / Storm Aether
         vec3 shallowCol;
         vec3 deepCol;
         vec3 foamColor;
 
-        if (uLiquidMode > 2.5) {
-          // Zone 4: Luminous Violet-Cyan Storm Aether Stream
+        if (uLiquidMode > 4.5) {
+          // Snow: Crystal Aurora Ice Water
+          shallowCol = vec3(0.62, 0.92, 1.0);
+          deepCol = vec3(0.22, 0.58, 0.92);
+          foamColor = vec3(1.0, 1.0, 1.0);
+        } else if (uLiquidMode > 3.5) {
+          // Desert: Sunlit Turquoise Oasis
+          shallowCol = vec3(0.22, 0.92, 0.82);
+          deepCol = vec3(0.06, 0.64, 0.76);
+          foamColor = vec3(0.98, 0.96, 0.84);
+        } else if (uLiquidMode > 2.5) {
+          // Cavern / Sanctum: Luminous Aether
           shallowCol = vec3(0.68, 0.48, 0.98);
           deepCol = vec3(0.28, 0.18, 0.62);
           foamColor = vec3(0.82, 0.96, 1.0);
         } else if (uLiquidMode > 0.5) {
-          // Zone 2: Crystal-Clear Shallow Frost-Mint Lagoon
+          // Water: Crystal-Clear Frost-Mint Lagoon
           shallowCol = mix(vec3(0.38, 0.96, 0.92), vec3(0.54, 0.92, 1.0), uMood * 0.45);
           deepCol = mix(vec3(0.08, 0.68, 0.88), vec3(0.14, 0.48, 0.78), uMood * 0.5);
           foamColor = vec3(0.96, 1.0, 1.0);
         } else {
-          // Zone 1: Southwind Emerald-Mint Creek
+          // Prairie / Forest: Southwind Emerald-Mint Creek
           shallowCol = mix(vec3(0.26, 0.88, 0.80), vec3(0.58, 0.82, 0.92), uMood * 0.55);
           deepCol = mix(vec3(0.06, 0.56, 0.72), vec3(0.22, 0.34, 0.58), uMood * 0.62);
           foamColor = mix(vec3(0.95, 1.0, 1.0), vec3(1.0, 0.88, 0.82), uMood * 0.65);

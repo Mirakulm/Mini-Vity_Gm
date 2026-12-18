@@ -47,6 +47,7 @@ async function bootstrap(): Promise<void> {
   const classModalGridEl = byId<HTMLElement>('class-modal-grid');
   const closeClassModalBtn = byId<HTMLButtonElement>('btn-close-class');
   const elementBtn = byId<HTMLButtonElement>('btn-element');
+  const safeZonePillEl = byId<HTMLElement>('safe-zone-pill');
   const heroAtkEl = byId<HTMLElement>('hero-atk');
   const hpFillEl = byId<HTMLDivElement>('hp-fill');
   const hpTextEl = byId<HTMLSpanElement>('hp-text');
@@ -72,11 +73,17 @@ async function bootstrap(): Promise<void> {
   const resetSaveBtn = byId<HTMLButtonElement>('btn-reset-save');
 
   const leftQuestCardEl = document.querySelector('#ro-left-panel .ro-left-card') as HTMLElement;
+  const questChapterTagEl = byId<HTMLElement>('quest-chapter-tag');
   const questRewardTagEl = byId<HTMLElement>('quest-reward-tag');
   const questTitleEl = byId<HTMLElement>('quest-title');
   const questFillEl = byId<HTMLDivElement>('quest-progress-fill');
   const questTextEl = byId<HTMLElement>('quest-progress-text');
   const claimQuestBtn = byId<HTMLButtonElement>('btn-claim-quest');
+  const questGuideHintEl = byId<HTMLElement>('quest-guide-hint');
+
+  const worldInteractBtn = byId<HTMLButtonElement>('btn-world-interact');
+  const interactBtnLabelEl = byId<HTMLElement>('interact-btn-label');
+  const interactBtnSubEl = byId<HTMLElement>('interact-btn-sub');
 
   const comboBadgeEl = byId<HTMLDivElement>('combo-badge');
   const comboCountEl = byId<HTMLSpanElement>('combo-count');
@@ -134,7 +141,7 @@ async function bootstrap(): Promise<void> {
   renderer.bakeSunShadow(world.staticShadowGroup, env, 2048);
 
   const syncMoodButtonLabel = (): void => {
-    const zCfg = ZONE_CONFIGS[world.zoneId];
+    const zCfg = ZONE_CONFIGS[world.zoneId] ?? ZONE_CONFIGS.southwind;
     moodBtn.textContent = targetMood > 0.5 ? zCfg.moodAltLabel : zCfg.moodPrimaryLabel;
     moodBtn.classList.toggle('is-active', targetMood > 0.5);
   };
@@ -156,9 +163,16 @@ async function bootstrap(): Promise<void> {
       renderer.bakeSunShadow(world.staticShadowGroup, env, 2048);
       syncMoodButtonLabel();
     },
+    onInteractNpc: (npcId) => {
+      sound.unlock();
+      if (jobModal.isOpen()) jobModal.close();
+      if (minimap.isOpen()) minimap.closeTeleportModal();
+      if (classSelector.isOpen()) classSelector.closeModal();
+      hudCtrl.openNpcDialog(npcId);
+    },
   });
 
-  // Minimap & 4-Zone Quick Teleport Controller
+  // 140m Minimap Radar & 42-Zone Continent World Map Controller
   const minimap = new MinimapController(
     byId<HTMLElement>('minimap-card'),
     byId<HTMLElement>('minimap-zone-name'),
@@ -166,6 +180,7 @@ async function bootstrap(): Promise<void> {
     byId<HTMLElement>('teleport-modal'),
     byId<HTMLElement>('teleport-zone-list'),
     byId<HTMLButtonElement>('btn-close-teleport'),
+    progression,
     (targetZone) => {
       combat.warpToZone(targetZone);
     },
@@ -201,7 +216,7 @@ async function bootstrap(): Promise<void> {
     },
   });
 
-  // RO Collapsible HUD & Bag / Potion / GM Controller
+  // RO Collapsible HUD, NPC Story, AI Party & 3-Tab Bag/Codex Controller
   const hudCtrl = new HudController(progression, {
     onUsePotion: (idx) => {
       sound.unlock();
@@ -240,7 +255,7 @@ async function bootstrap(): Promise<void> {
     onTestModeChanged: (testMode) => {
       sound.playSkill1Ding();
       overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.1, combat.hero.z, 0, {
-        label: testMode ? '🧪 測試模式啟動 (10× EXP + GM條)' : '⚔️ 切換至正式模式 (1× 原始倍率)',
+        label: testMode ? '🧪 測試模式啟動 (10× EXP + 42區全開)' : '⚔️ 切換至正式模式 (1× 原始倍率)',
         color: testMode ? '#fde047' : '#bae6fd',
       });
       updateHudDom();
@@ -252,6 +267,51 @@ async function bootstrap(): Promise<void> {
         color: '#4ade80',
       });
       updateHudDom();
+    },
+    onMaterialsSold: (res) => {
+      sound.playLevelUp();
+      const coreNote = res.bonusCores > 0 ? ` +${res.bonusCores}★` : '';
+      overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.1, combat.hero.z, 0, {
+        label: `💰 售出 ${res.itemsSold} 材料 → +${res.goldGained}幣${coreNote}`,
+        color: '#fde047',
+      });
+      updateHudDom();
+    },
+    onPartyChanged: () => {
+      sound.playSkill1Ding();
+      combat.syncPartyFromStore();
+      updateHudDom();
+    },
+    onStoryAcceptedAndPartyChanged: () => {
+      sound.playLevelUp();
+      combat.syncPartyFromStore();
+      overlay.spawnDamage(combat.hero.x, combat.hero.y + 3.25, combat.hero.z, 0, {
+        label: '📜 序章接案! 前往西北風之遺跡探索',
+        color: '#fde047',
+      });
+      updateHudDom();
+    },
+    onClaimChapter1TurnIn: () => {
+      combat.claimActiveQuest();
+      updateHudDom();
+    },
+    onTeleportFromCodex: (zoneId) => {
+      hudCtrl.closeAllHudModals();
+      combat.warpToZone(zoneId);
+    },
+    onOpenWorldMap: () => {
+      hudCtrl.closeAllHudModals();
+      minimap.openTeleportModal(world.zoneId);
+    },
+    getHeroAvatarUrl: (cid) => sprites.heroes.getAvatarUrl(cid),
+    getMobSpriteMeta: (mobId) => {
+      const m = sprites.mobSheets.getManifestEntry(mobId);
+      return {
+        sheetUrl: m?.sheetUrl ?? `./assets/mobs/${mobId}_sheet.webp`,
+        frames: m?.frames ?? 1,
+        frameWidth: m?.frameWidth ?? 96,
+        frameHeight: m?.frameHeight ?? 96,
+      };
     },
   });
 
@@ -281,7 +341,7 @@ async function bootstrap(): Promise<void> {
   );
   heroAvatarBtn.addEventListener('click', () => {
     if (jobModal.isOpen()) jobModal.close();
-    if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
+    hudCtrl.closeAllHudModals();
     if (minimap.isOpen()) minimap.closeTeleportModal();
   });
 
@@ -324,7 +384,12 @@ async function bootstrap(): Promise<void> {
   window.addEventListener('resize', syncSize);
 
   const anyModalOpen = (): boolean =>
-    jobModal.isOpen() || hudCtrl.isBagOpen() || minimap.isOpen() || classSelector.isOpen();
+    jobModal.isOpen() ||
+    hudCtrl.isBagOpen() ||
+    hudCtrl.isNpcOpen() ||
+    hudCtrl.isPartyOpen() ||
+    minimap.isOpen() ||
+    classSelector.isOpen();
 
   canvas.addEventListener(
     'wheel',
@@ -360,22 +425,30 @@ async function bootstrap(): Promise<void> {
 
     if (e.code === 'Escape') {
       if (jobModal.isOpen()) jobModal.close();
-      if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
+      hudCtrl.closeAllHudModals();
       if (minimap.isOpen()) minimap.closeTeleportModal();
       if (classSelector.isOpen()) classSelector.closeModal();
+      return;
+    }
+    if (e.code === 'KeyF' && !anyModalOpen()) {
+      e.preventDefault();
+      sound.unlock();
+      if (combat.triggerPrimaryWorldInteraction()) {
+        updateHudDom();
+      }
       return;
     }
     if (e.code === 'KeyV') {
       e.preventDefault();
       if (jobModal.isOpen()) jobModal.close();
-      if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
+      hudCtrl.closeAllHudModals();
       if (minimap.isOpen()) minimap.closeTeleportModal();
       classSelector.toggleModal();
       return;
     }
     if (e.code === 'KeyT') {
       e.preventDefault();
-      if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
+      hudCtrl.closeAllHudModals();
       if (minimap.isOpen()) minimap.closeTeleportModal();
       if (classSelector.isOpen()) classSelector.closeModal();
       jobModal.toggle();
@@ -384,6 +457,8 @@ async function bootstrap(): Promise<void> {
     if (e.code === 'KeyB') {
       e.preventDefault();
       if (jobModal.isOpen()) jobModal.close();
+      if (hudCtrl.isNpcOpen()) hudCtrl.closeNpcModal();
+      if (hudCtrl.isPartyOpen()) hudCtrl.closePartyModal();
       if (minimap.isOpen()) minimap.closeTeleportModal();
       if (classSelector.isOpen()) classSelector.closeModal();
       hudCtrl.toggleBag();
@@ -397,7 +472,7 @@ async function bootstrap(): Promise<void> {
     if (e.code === 'KeyM') {
       e.preventDefault();
       if (jobModal.isOpen()) jobModal.close();
-      if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
+      hudCtrl.closeAllHudModals();
       if (classSelector.isOpen()) classSelector.closeModal();
       if (minimap.isOpen()) minimap.closeTeleportModal();
       else minimap.openTeleportModal(world.zoneId);
@@ -409,9 +484,19 @@ async function bootstrap(): Promise<void> {
     }
   });
 
+  worldInteractBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!playing) return;
+    sound.unlock();
+    if (combat.triggerPrimaryWorldInteraction()) {
+      updateHudDom();
+    }
+  });
+
   techTreeBtn.addEventListener('click', () => {
     if (!playing) return;
-    if (hudCtrl.isBagOpen()) hudCtrl.closeBag();
+    hudCtrl.closeAllHudModals();
     if (minimap.isOpen()) minimap.closeTeleportModal();
     if (classSelector.isOpen()) classSelector.closeModal();
     jobModal.toggle();
@@ -465,7 +550,7 @@ async function bootstrap(): Promise<void> {
     resetSaveBtn.classList.remove('is-confirming');
     resetSaveBtn.textContent = '重置';
     jobModal.close();
-    hudCtrl.closeBag();
+    hudCtrl.closeAllHudModals();
     minimap.closeTeleportModal();
     classSelector.closeModal();
     combat.resetToFreshSave();
@@ -490,6 +575,7 @@ async function bootstrap(): Promise<void> {
     classSelector.syncSelection(snap.heroClass, snap.heroClassLoading);
 
     heroAtkEl.textContent = String(snap.atk);
+    safeZonePillEl.classList.toggle('is-hidden', !snap.isSafeZone);
     techBtnBadge.textContent = snap.freeSkillPoints > 0 ? `+${snap.freeSkillPoints}` : `★${snap.starCores}`;
 
     const elemMeta = ELEMENT_META[snap.heroElement];
@@ -510,8 +596,9 @@ async function bootstrap(): Promise<void> {
     jobExpFillEl.style.width = `${jExpPct.toFixed(1)}%`;
     expMetaTextEl.textContent = `Base Lv.${snap.level} (${Math.round(expPct)}%) · Job Lv.${snap.jobLevel} (${Math.round(jExpPct)}%)`;
 
-    // Bounty Quest Tracker
+    // Chapter 1 Story / Bounty Quest Tracker
     const q = snap.quest;
+    questChapterTagEl.textContent = q.chapterTitle ?? 'RO 大世界遠征委託';
     questTitleEl.textContent = q.title;
     questRewardTagEl.textContent = `+${q.rewardCores}★`;
     const qPct = Math.max(0, Math.min(100, (q.progress / Math.max(1, q.target)) * 100));
@@ -519,6 +606,18 @@ async function bootstrap(): Promise<void> {
     questTextEl.textContent = `${q.progress} / ${q.target}`;
     leftQuestCardEl.classList.toggle('is-ready', q.completed);
     claimQuestBtn.classList.toggle('is-hidden', !q.completed);
+    questGuideHintEl.textContent = q.guideHint ?? '';
+    questGuideHintEl.classList.toggle('is-hidden', !q.guideHint);
+
+    // Contextual World Interaction Pill (NPC / Crystal / Nearby Portal)
+    if (playing && snap.interactPrompt && !anyModalOpen()) {
+      worldInteractBtn.classList.remove('is-hidden');
+      worldInteractBtn.dataset.kind = snap.interactPrompt.kind;
+      interactBtnLabelEl.textContent = snap.interactPrompt.label;
+      interactBtnSubEl.textContent = snap.interactPrompt.subHint;
+    } else {
+      worldInteractBtn.classList.add('is-hidden');
+    }
 
     // Boss HP Bar
     if (snap.boss) {

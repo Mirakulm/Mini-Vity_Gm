@@ -20,18 +20,18 @@
       <!-- Live 3D World Title Overlay -->
       <section id="title-overlay" aria-label="遊戲標題畫面">
         <div class="title-card">
-          <div class="title-eyebrow">PURE 3D · RO WORLD 6 CLASSES</div>
+          <div class="title-eyebrow">PURE 3D · 42 ZONES · 259 RO MOBS</div>
           <h1 class="title-logo">蒼嵐物語</h1>
           <div class="title-en">PASTEL STORMBLADE</div>
-          <p class="title-sub">四境 3D 奇幻原野 × 六大職業三階轉職樹 × 經典可收折 RO 介面</p>
+          <p class="title-sub">140m 首章探索營地 × AI 夥伴組隊 × 42 區 RO 大世界 × 259 魔物圖鑑卡片</p>
           <div id="title-class-bar" class="title-class-bar" role="radiogroup" aria-label="選擇出戰職業"></div>
           <button id="btn-start-game" type="button" class="btn-start">
             <span class="btn-start-glow"></span>
             <span>開始冒險</span>
           </button>
           <div class="title-hints">
-            <span class="hint-desktop">WASD 移動 · J/左鍵 普攻 · Space 閃避 · 1~5 技能 · Tab 翻頁 · Z/X/C 藥水 · T 技能樹 · H 清屏</span>
-            <span class="hint-mobile">點擊開始後，左下虛擬搖桿移動 · 右下雙排技能輪盤 · 全側邊可滑動收折</span>
+            <span class="hint-desktop">WASD 移動 · J/左鍵 普攻 · Space 閃避 · F 互動對話 · 1~5 技能 · M 世界地圖 · B 行囊圖鑑 · T 技能樹</span>
+            <span class="hint-mobile">點擊開始進入南風營地，左下虛擬搖桿 · 靠近 NPC／水晶可點擊互動 · 全側邊可收折</span>
           </div>
         </div>
       </section>
@@ -59,6 +59,7 @@
             <div class="ro-status-meta">
               <div class="hero-name-row">
                 <span id="hero-class-name" class="hero-title">聖殿騎士</span>
+                <span id="safe-zone-pill" class="safe-zone-pill is-hidden">🏕️ 安全營地</span>
                 <button id="btn-element" type="button" class="elem-pill elem-wind" title="點擊或按 Q 切換屬性">
                   風
                 </button>
@@ -158,17 +159,19 @@
               <button id="tab-party" type="button" class="left-tab-btn">⚔️ 隊伍</button>
             </div>
             <div id="left-quest-body" class="left-body">
+              <div id="quest-chapter-tag" class="quest-chapter-tag">第一章：星核裂隙・序章</div>
               <div class="quest-top-row">
                 <span id="quest-reward-tag" class="quest-reward-tag">+2★</span>
-                <span id="quest-title" class="quest-title">南風試煉：擊退 6 隻原野魔物</span>
+                <span id="quest-title" class="quest-title">與營地「巡林官艾莉」對話接案</span>
               </div>
               <div class="quest-bottom-row">
                 <div class="quest-bar-track">
                   <div id="quest-progress-fill" class="quest-bar-fill"></div>
-                  <span id="quest-progress-text" class="quest-bar-text">0 / 6</span>
+                  <span id="quest-progress-text" class="quest-bar-text">0 / 1</span>
                 </div>
                 <button id="btn-claim-quest" type="button" class="btn-claim-quest is-hidden">領取</button>
               </div>
+              <div id="quest-guide-hint" class="quest-guide-hint"></div>
             </div>
             <div id="left-party-body" class="left-body is-hidden"></div>
           </div>
@@ -225,6 +228,12 @@
             <div id="joystick-knob" class="joystick-knob"></div>
           </div>
         </div>
+
+        <!-- Contextual World Interaction Pill (NPC / Unbalanced Crystal / Nearby Portal) -->
+        <button id="btn-world-interact" type="button" class="world-interact-btn is-hidden" aria-live="polite">
+          <span id="interact-btn-label" class="interact-main">💬 與巡林官艾莉對話 [F]</span>
+          <span id="interact-btn-sub" class="interact-sub">序章引導人</span>
+        </button>
 
         <!-- Bottom-Right Classic RO 2-Row Circular Skill Wheel + 1/2 Page Toggle + Main Attack -->
         <div id="ro-wheel-cluster" aria-label="戰鬥技能輪盤區">
@@ -367,25 +376,31 @@
         </div>
       </section>
 
-      <!-- RO Backpack Modal (Shortcut: B) -->
-      <section id="bag-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="冒險背包與魔物卡片">
+      <!-- RO 3-Tab Backpack, Card Collection & 259-Mob Codex Modal (Shortcut: B) -->
+      <section id="bag-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="冒險行囊・卡片・魔物圖鑑">
         <div class="modal-window bag-window">
           <header class="modal-header">
             <div class="modal-title-group">
-              <span class="modal-title">🎒 冒險行囊與卡片收藏</span>
+              <span class="modal-title">🎒 冒險行囊・卡片・魔物圖鑑</span>
             </div>
             <button id="btn-close-bag" type="button" class="modal-close-btn">✕ 關閉</button>
           </header>
+          <nav class="job-tabs-bar bag-tabs-bar" aria-label="行囊分頁">
+            <button id="bag-tab-loot" type="button" class="job-tab-btn is-active">🎒 行囊戰利品</button>
+            <button id="bag-tab-cards" type="button" class="job-tab-btn">🃏 卡片收藏</button>
+            <button id="bag-tab-codex" type="button" class="job-tab-btn">📖 魔物圖鑑 (259)</button>
+          </nav>
           <div id="bag-modal-body" class="bag-modal-body"></div>
         </div>
       </section>
 
-      <!-- Four Elemental Realms Quick Teleport Modal -->
-      <section id="teleport-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="四境快速傳送選單">
-        <div class="modal-window tp-window">
+      <!-- RO Continent 42-Zone World Map Modal (Shortcut: M) -->
+      <section id="teleport-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="RO 盧恩米德加茲大世界地圖">
+        <div class="modal-window tp-window worldmap-window">
           <header class="modal-header">
             <div class="modal-title-group">
-              <span class="modal-title">🌀 四境星盤傳送</span>
+              <span class="modal-title">🗺️ RO 盧恩米德加茲大世界地圖 (42 區)</span>
+              <span id="worldmap-mode-pill" class="core-balance-pill">探索解鎖模式</span>
             </div>
             <button id="btn-close-teleport" type="button" class="modal-close-btn">✕ 關閉</button>
           </header>
@@ -404,6 +419,33 @@
             <button id="btn-close-class" type="button" class="modal-close-btn">✕ 關閉</button>
           </header>
           <div id="class-modal-grid" class="class-modal-grid"></div>
+        </div>
+      </section>
+
+      <!-- Chapter 1 On-Demand NPC Story Dialogue Modal -->
+      <section id="npc-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="NPC 故事對話">
+        <div class="modal-window npc-window">
+          <header class="modal-header">
+            <div class="modal-title-group">
+              <span id="npc-modal-title" class="modal-title">💬 巡林官艾莉</span>
+            </div>
+            <button id="btn-close-npc" type="button" class="modal-close-btn">✕ 關閉</button>
+          </header>
+          <div id="npc-modal-body" class="npc-modal-body"></div>
+          <div id="npc-modal-actions" class="npc-modal-actions"></div>
+        </div>
+      </section>
+
+      <!-- AI Adventure Companion Party Modal -->
+      <section id="party-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="AI 冒險夥伴組隊面板">
+        <div class="modal-window party-window">
+          <header class="modal-header">
+            <div class="modal-title-group">
+              <span class="modal-title">🤝 冒險夥伴招募所（最多 2 名 AI 隊友）</span>
+            </div>
+            <button id="btn-close-party" type="button" class="modal-close-btn">✕ 關閉</button>
+          </header>
+          <div id="party-modal-body" class="party-modal-body"></div>
         </div>
       </section>
     </div>

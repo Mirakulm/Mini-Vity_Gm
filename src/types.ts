@@ -17,13 +17,69 @@ export const HERO_CLASS_ORDER: readonly HeroClassId[] = [
   'ninja',
 ] as const;
 
-export type ZoneId = 'southwind' | 'emerald_lake' | 'flame_canyon' | 'thunder_altar';
+export type BiomeId =
+  | 'prairie'
+  | 'forest'
+  | 'desert'
+  | 'water'
+  | 'volcano'
+  | 'snow'
+  | 'cavern'
+  | 'sanctum';
+
+export type ZoneDangerTier = 'normal' | 'dungeon' | 'mvp';
+
+export type ZoneId = string;
 
 export const ZONE_ORDER: readonly ZoneId[] = [
-  'southwind',
-  'emerald_lake',
-  'flame_canyon',
+  // Row 0 (Far North — Lv.110..180)
+  'frost_village',
+  'lutie_snowfield',
+  'toy_cavern',
   'thunder_altar',
+  'valkyrie_hall',
+  'niflheim_abyss',
+  'biolab_sanctum',
+  // Row 1 (Northern Highlands — Lv.76..160)
+  'ice_cave_1',
+  'ice_cave_deep',
+  'juperos_ruins',
+  'juno_plateau',
+  'glast_outskirts',
+  'glast_chivalry',
+  'thanatos_tower',
+  // Row 2 (Flame Range — Lv.54..116)
+  'einbroch_mine',
+  'thor_outskirts',
+  'flame_canyon',
+  'thor_volcano',
+  'geffen_woods',
+  'geffen_tower',
+  'rachel_sanctum',
+  // Row 3 (Central Seas & Sakura — Lv.20..68)
+  'umbala_jungle',
+  'louyang_grove',
+  'emerald_lake',
+  'byalan_island',
+  'payon_cherry',
+  'payon_cave',
+  'amatsu_shrine',
+  // Row 4 (Southern Fields & Chapter 1 — Lv.1..74)
+  'prontera_west',
+  'southwind',
+  'prontera_north',
+  'alberta_bay',
+  'turtle_shore',
+  'turtle_palace',
+  'izlude_arena',
+  // Row 5 (Deep South Deserts — Lv.12..145)
+  'sograt_west',
+  'morroc_oasis',
+  'ant_hell',
+  'sphinx_tomb',
+  'pyramid_deep',
+  'veins_canyon',
+  'morroc_crack',
 ] as const;
 
 export type TechBranchId = 'wind' | 'star' | 'survive';
@@ -136,7 +192,7 @@ export interface InputSnapshot {
 }
 
 export interface MinimapMarker {
-  kind: 'portal' | 'chest' | 'shrine' | 'elite' | 'boss';
+  kind: 'portal' | 'chest' | 'shrine' | 'elite' | 'boss' | 'npc' | 'crystal' | 'quest_star' | 'ally' | 'camp';
   x: number;
   z: number;
   label?: string;
@@ -152,6 +208,9 @@ export interface QuestSnapshot {
   rewardExp: number;
   rewardCores: number;
   targetZone?: ZoneId;
+  chapterTitle?: string;
+  guideHint?: string;
+  targetPoint?: { x: number; z: number } | null;
 }
 
 export interface ActiveBuffBadge {
@@ -186,9 +245,29 @@ export interface PotionHudSlot {
   cdTotal: number;
 }
 
+export interface WorldInteractPrompt {
+  kind: 'npc_ellie' | 'npc_recruiter' | 'crystal' | 'portal';
+  label: string;
+  subHint: string;
+  crystalIdx?: number;
+  targetZone?: ZoneId;
+}
+
+export interface PartyMemberHudInfo {
+  slot: number;
+  classId: HeroClassId;
+  name: string;
+  roleLabel: string;
+  avatarUrl: string;
+  hp: number;
+  maxHp: number;
+}
+
 export interface HudStateSnapshot {
   zoneId: ZoneId;
   zoneName: string;
+  zoneLvText: string;
+  isSafeZone: boolean;
   heroClass: HeroClassId;
   heroClassName: string;
   heroAvatarUrl: string;
@@ -213,6 +292,7 @@ export interface HudStateSnapshot {
   kills: number;
   gold: number;
   starCores: number;
+  codexCount: number;
   combo: number;
   comboRatio: number;
   heroElement: ElementType;
@@ -223,6 +303,8 @@ export interface HudStateSnapshot {
   potions: PotionHudSlot[];
   buffs: ActiveBuffBadge[];
   companionLabel: string | null;
+  partyMembers: PartyMemberHudInfo[];
+  interactPrompt: WorldInteractPrompt | null;
   dodgeCooldown: { remaining: number; total: number; charges: number; maxCharges: number };
   boss: { name: string; roTag: string; hp: number; maxHp: number; phase2: boolean } | null;
   quest: QuestSnapshot;
