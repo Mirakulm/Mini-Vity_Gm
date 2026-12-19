@@ -369,9 +369,9 @@ export class GmPanelController {
 
       <div class="gm-section">
         <div class="gm-sec-title">
-          <span>${getHeroClassDef(inspectCid).name} 技能調整</span>
+          <span>${getHeroClassDef(inspectCid).name} 技能 · 已用 ${this.store.getUsedSkillPoints(inspectCid)}/${this.store.getSkillPointBudget(inspectCid)}（剩 ${this.store.getFreeSkillPoints(inspectCid)} 點 · J.${this.store.getMemberLoadout(inspectCid).jobLevel}）</span>
           <span class="gm-row">
-            <button type="button" class="gm-chip" id="gm-sk-max">全滿</button>
+            <button type="button" class="gm-chip" id="gm-sk-max">依點數補滿</button>
             <button type="button" class="gm-chip" id="gm-sk-one">歸一</button>
           </span>
         </div>
@@ -576,13 +576,17 @@ export class GmPanelController {
     this.bodyEl.querySelectorAll<HTMLButtonElement>('[data-gm-sk-inc]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const sid = btn.dataset.gmSkInc!;
-        this.store.gmSetSkillLevel(inspectCid, sid, (build.skillLevels[sid] ?? 0) + 1);
+        const ok = this.store.gmSetSkillLevel(inspectCid, sid, (build.skillLevels[sid] ?? 0) + 1);
+        if (!ok) {
+          this.statusMsg = `已達 Job Lv.${this.store.getMemberLoadout(inspectCid).jobLevel} 可用技能點上限（${this.store.getSkillPointBudget(inspectCid)} 點）`;
+        }
         this.callbacks.onSkillsChanged();
         this.render();
       });
     });
     this.bodyEl.querySelector('#gm-sk-max')?.addEventListener('click', () => {
-      this.store.gmMaxAllSkills(inspectCid);
+      const res = this.store.gmMaxAllSkills(inspectCid);
+      this.statusMsg = `已依 Job Lv.${this.store.getMemberLoadout(inspectCid).jobLevel} 點數補滿：${res.used}/${res.budget} 點`;
       this.callbacks.onSkillsChanged();
       this.render();
     });

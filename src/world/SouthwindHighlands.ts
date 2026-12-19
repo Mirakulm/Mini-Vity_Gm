@@ -932,15 +932,8 @@ export class SouthwindHighlands {
       b.pop();
     }
 
-    // --- 8. Blessing Buff Shrine Pedestal ---
+    // --- 8. Roadside Blessing Buff Shrine removed per balance update ---
     this.shrinePos = snapToWalkable(cfg.shrinePos.x, cfg.shrinePos.z, 0.65);
-    const shY = getWalkableHeight(this.shrinePos.x, this.shrinePos.z);
-    b.push(this.shrinePos.x, shY, this.shrinePos.z);
-    b.cyl(0, 0, 0, 1.35, 1.15, 0.26, stoneMid, 8, KIND_STONE);
-    b.cyl(0, 0.26, 0, 0.52, 0.42, 1.15, stoneLight, 8, KIND_STONE);
-    b.torus(0, 1.42, 0, 0.65, 0.08, goldTrim, KIND_GOLD, 20, 6, 'xz');
-    b.crystal(0, 1.95, 0, 0.32, 0.62, 0x4ade80, 0xfef08a, KIND_CRYSTAL, 6);
-    b.pop();
 
     // --- 9. Northern Boss Sanctuary 16-Step Staircase & Spacious Perimeter Colonnade ---
     const dzStep = (STAIR_Z_BOTTOM - STAIR_Z_TOP) / STAIR_STEPS;

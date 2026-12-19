@@ -517,8 +517,9 @@ export class ProgressionStore {
     return this.state.jobBuilds[classId];
   }
 
-  public getSkillPointBudget(): number {
-    return 10 + (this.state.jobLevel - 1) * 2 + this.state.starCores * 2;
+  public getSkillPointBudget(classId?: HeroClassId): number {
+    const jlv = classId ? this.getMemberLoadout(classId).jobLevel : this.state.jobLevel;
+    return 10 + (jlv - 1) * 2 + this.state.starCores * 2;
   }
 
   public getUsedSkillPoints(classId: HeroClassId = this.state.heroClass): number {
@@ -529,7 +530,7 @@ export class ProgressionStore {
   }
 
   public getFreeSkillPoints(classId: HeroClassId = this.state.heroClass): number {
-    return Math.max(0, this.getSkillPointBudget() - this.getUsedSkillPoints(classId));
+    return Math.max(0, this.getSkillPointBudget(classId) - this.getUsedSkillPoints(classId));
   }
 
   public getStatPointBudget(): number {
@@ -903,39 +904,133 @@ export class ProgressionStore {
     this.save();
   }
 
+  /**
+   * Allocates skill points strictly within the character's Job Level budget, respecting prerequisites.
+   * Prioritizes the active school's recommended skills first, then fills tier 1 -> 2 -> 3 until budget runs out.
+   */
+  private fillSkillsWithinBudget(
+    classId: HeroClassId,
+    resetFirst: boolean,
+  ): { used: number; budget: number } {
+    const job = RO_JOBS_DB[classId];
+    const b = this.getBuild(classId);
+    const school = job.schools.find((s) => s.id === b.schoolId) ?? job.schools[0];
+    b.schoolId = school.id;
+    const budget = this.getSkillPointBudget(classId);
+
+    const nextLevels: Record<string, number> = {};
+    let used = 0;
+
+    if (!resetFirst) {
+      for (const tier of [1, 2, 3] as const) {
+        for (const sk of job.skillTree) {
+          if (sk.tier !== tier) continue;
+          const cur = Math.max(0, Math.min(sk.maxLv, b.skillLevels[sk.id] ?? 0));
+          if (cur <= 0 || used >= budget) continue;
+          if (sk.prereq && (nextLevels[sk.prereq.skillId] ?? 0) < sk.prereq.lv) continue;
+          const keep = Math.min(cur, budget - used);
+          nextLevels[sk.id] = keep;
+          used += keep;
+        }
+      }
+    }
+
+    // Pass 1: Raise school-recommended skills up to their target (within remaining budget)
+    let remaining = Math.max(0, budget - used);
+    let progressed = true;
+    while (remaining > 0 && progressed) {
+      progressed = false;
+      for (const tier of [1, 2, 3] as const) {
+        for (const sk of job.skillTree) {
+          if (sk.tier !== tier || remaining <= 0) continue;
+          const want = school.recommendedSkills[sk.id] ?? 0;
+          const cur = nextLevels[sk.id] ?? 0;
+          if (want <= cur || cur >= sk.maxLv) continue;
+          if (sk.prereq && (nextLevels[sk.prereq.skillId] ?? 0) < sk.prereq.lv) continue;
+          const add = Math.min(sk.maxLv - cur, want - cur, remaining);
+          if (add > 0) {
+            nextLevels[sk.id] = cur + add;
+            remaining -= add;
+            used += add;
+            progressed = true;
+          }
+        }
+      }
+    }
+
+    // Pass 2: Spend any remaining budget on prereq-unlocked skills tier 1 -> 2 -> 3 up to maxLv
+    progressed = true;
+    while (remaining > 0 && progressed) {
+      progressed = false;
+      for (const tier of [1, 2, 3] as const) {
+        for (const sk of job.skillTree) {
+          if (sk.tier !== tier || remaining <= 0) continue;
+          const cur = nextLevels[sk.id] ?? 0;
+          if (cur >= sk.maxLv) continue;
+          if (sk.prereq && (nextLevels[sk.prereq.skillId] ?? 0) < sk.prereq.lv) continue;
+          const add = Math.min(sk.maxLv - cur, remaining);
+          if (add > 0) {
+            nextLevels[sk.id] = cur + add;
+            remaining -= add;
+            used += add;
+            progressed = true;
+          }
+        }
+      }
+    }
+
+    b.skillLevels = nextLevels;
+    b.hotbar = b.hotbar.map((sid) => (sid && (nextLevels[sid] ?? 0) > 0 ? sid : null));
+    for (const sid of school.recommendedHotbar) {
+      if (sid && (nextLevels[sid] ?? 0) > 0 && !b.hotbar.includes(sid)) {
+        const emptyIdx = b.hotbar.findIndex((x) => x === null);
+        if (emptyIdx !== -1) b.hotbar[emptyIdx] = sid;
+      }
+    }
+    for (const sk of job.skillTree) {
+      if (sk.type !== 'passive' && (nextLevels[sk.id] ?? 0) > 0 && !b.hotbar.includes(sk.id)) {
+        const emptyIdx = b.hotbar.findIndex((x) => x === null);
+        if (emptyIdx !== -1) b.hotbar[emptyIdx] = sk.id;
+      }
+    }
+    return { used, budget };
+  }
+
   public gmSetSkillLevel(classId: HeroClassId, skillId: string, lv: number): boolean {
     const sk = getSkillById(classId, skillId);
     if (!sk) return false;
     const b = this.getBuild(classId);
-    const clamped = Math.max(0, Math.min(sk.maxLv, Math.round(lv)));
-    if (clamped === 0) {
+    const cur = b.skillLevels[skillId] ?? 0;
+    const desired = Math.max(0, Math.min(sk.maxLv, Math.round(lv)));
+    if (desired > cur) {
+      const free = this.getFreeSkillPoints(classId);
+      if (free <= 0) return false;
+      const clamped = Math.min(desired, cur + free);
+      if (clamped === cur) return false;
+      b.skillLevels[skillId] = clamped;
+      if (cur === 0 && sk.type !== 'passive' && !b.hotbar.includes(skillId)) {
+        const emptyIdx = b.hotbar.findIndex((x) => x === null);
+        if (emptyIdx !== -1) b.hotbar[emptyIdx] = skillId;
+      }
+      this.save();
+      return true;
+    }
+    if (desired === 0) {
       delete b.skillLevels[skillId];
       for (let i = 0; i < b.hotbar.length; i++) {
         if (b.hotbar[i] === skillId) b.hotbar[i] = null;
       }
     } else {
-      const wasZero = (b.skillLevels[skillId] ?? 0) === 0;
-      b.skillLevels[skillId] = clamped;
-      if (wasZero && sk.type !== 'passive' && !b.hotbar.includes(skillId)) {
-        const emptyIdx = b.hotbar.findIndex((x) => x === null);
-        if (emptyIdx !== -1) b.hotbar[emptyIdx] = skillId;
-      }
+      b.skillLevels[skillId] = desired;
     }
     this.save();
     return true;
   }
 
-  public gmMaxAllSkills(classId: HeroClassId): void {
-    const job = RO_JOBS_DB[classId];
-    const b = this.getBuild(classId);
-    for (const sk of job.skillTree) {
-      b.skillLevels[sk.id] = sk.maxLv;
-      if (sk.type !== 'passive' && !b.hotbar.includes(sk.id)) {
-        const emptyIdx = b.hotbar.findIndex((x) => x === null);
-        if (emptyIdx !== -1) b.hotbar[emptyIdx] = sk.id;
-      }
-    }
+  public gmMaxAllSkills(classId: HeroClassId): { used: number; budget: number } {
+    const res = this.fillSkillsWithinBudget(classId, false);
     this.save();
+    return res;
   }
 
   public gmResetSkillsToOne(classId: HeroClassId): void {
@@ -946,6 +1041,21 @@ export class ProgressionStore {
         b.skillLevels[sk.id] = 1;
       } else if (sk.type !== 'passive' && sk.tier === 1) {
         b.skillLevels[sk.id] = 1;
+      }
+    }
+    // Keep within budget after resetting to Lv.1 baselines
+    const budget = this.getSkillPointBudget(classId);
+    let used = this.getUsedSkillPoints(classId);
+    if (used > budget) {
+      for (let i = job.skillTree.length - 1; i >= 0 && used > budget; i--) {
+        const sid = job.skillTree[i].id;
+        if ((b.skillLevels[sid] ?? 0) > 0) {
+          used -= b.skillLevels[sid];
+          delete b.skillLevels[sid];
+          for (let h = 0; h < b.hotbar.length; h++) {
+            if (b.hotbar[h] === sid) b.hotbar[h] = null;
+          }
+        }
       }
     }
     this.save();
@@ -1094,29 +1204,7 @@ export class ProgressionStore {
       const school = job.schools.find((s) => s.id === b.schoolId) ?? job.schools[0];
       b.schoolId = school.id;
 
-      let skillBudget = this.getSkillPointBudget();
-      const nextLevels: Record<string, number> = {};
-      for (const tier of [1, 2, 3] as const) {
-        for (const sk of job.skillTree) {
-          if (sk.tier !== tier) continue;
-          const want = school.recommendedSkills[sk.id] ?? (sk.type !== 'passive' ? 3 : 2);
-          if (want <= 0 || skillBudget <= 0) continue;
-          if (sk.prereq && (nextLevels[sk.prereq.skillId] ?? 0) < sk.prereq.lv) continue;
-          const give = Math.min(sk.maxLv, Math.max(1, want), skillBudget);
-          nextLevels[sk.id] = give;
-          skillBudget -= give;
-        }
-      }
-      b.skillLevels = nextLevels;
-      b.hotbar = school.recommendedHotbar.map((sid) => (sid && (nextLevels[sid] ?? 0) > 0 ? sid : null));
-      // Ensure active skills occupy hotbar slots if empty
-      for (const sk of job.skillTree) {
-        if (sk.type === 'passive' || (b.skillLevels[sk.id] ?? 0) <= 0) continue;
-        if (!b.hotbar.includes(sk.id)) {
-          const empty = b.hotbar.findIndex((x) => x === null);
-          if (empty !== -1) b.hotbar[empty] = sk.id;
-        }
-      }
+      this.fillSkillsWithinBudget(cid, true);
       b.affixes = [...school.recommendedAffixes];
       const setDef = RO_GEM_SETS.find((g) => g.id === school.recommendedGemSetId) ?? RO_GEM_SETS[0];
       b.gemSlots = [
