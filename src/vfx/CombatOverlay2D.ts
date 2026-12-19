@@ -20,6 +20,7 @@ export interface OverheadBar {
   wx: number;
   wy: number;
   wz: number;
+  footWy?: number;
   ratio: number;
   widthPx: number;
   fillColor: string;
@@ -27,9 +28,15 @@ export interface OverheadBar {
   badgeLabel?: string;
   badgeColor?: string;
   badgeStroke?: string;
+  levelLabel?: string; // e.g. '12' or '??'
+  shortName?: string;
   roHeaderTag?: string; // e.g. `[風1/小] 蜂兵` or `👑 [聖4/中] 天使波利`
   isElite?: boolean;
   isAlly?: boolean;
+  selected?: boolean;
+  idleOnly?: boolean;
+  alpha?: number;
+  downed?: boolean;
 }
 
 export interface WorldPromptTag {
@@ -300,58 +307,143 @@ export class CombatOverlay2D {
       ctx.fillText(tag.text, sx, sy + 0.5);
     }
 
-    // 1. Render RO monster overhead `[屬性/體型]` tag + HP bar + RO element pill
+    // 1. Render monster / ally names & slim HP bars with selection arrow, 3s fade, and collision avoidance
+    const projectedBars: Array<{
+      b: OverheadBar;
+      sx: number;
+      sy: number;
+      footSy: number;
+      priority: number;
+    }> = [];
     for (let i = 0; i < bars.length; i++) {
       const b = bars[i];
+      if ((b.alpha ?? 1) <= 0.02) continue;
       _projVec.set(b.wx, b.wy, b.wz).project(camera);
       if (_projVec.z < -1 || _projVec.z > 1) continue;
       const sx = (_projVec.x * 0.5 + 0.5) * this.width;
       const sy = (-_projVec.y * 0.5 + 0.5) * this.height;
-      if (sx < -90 || sx > this.width + 90 || sy < -50 || sy > this.height + 50) continue;
+      if (sx < -100 || sx > this.width + 100 || sy < -60 || sy > this.height + 60) continue;
+      let footSy = sy + 36;
+      if (b.footWy !== undefined) {
+        _projVec.set(b.wx, b.footWy, b.wz).project(camera);
+        if (_projVec.z >= -1 && _projVec.z <= 1) {
+          footSy = (-_projVec.y * 0.5 + 0.5) * this.height + 10;
+        }
+      }
+      const priority = b.selected ? 4 : b.isElite && !b.idleOnly ? 3 : !b.idleOnly && !b.isAlly ? 2 : b.isAlly ? 1 : 0;
+      projectedBars.push({ b, sx, sy, footSy, priority });
+    }
+    projectedBars.sort((a, b) => b.priority - a.priority || a.sy - b.sy);
 
-      const w = b.widthPx;
+    const occupied: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+    const collides = (x1: number, y1: number, x2: number, y2: number): boolean =>
+      occupied.some((r) => !(x2 < r.x1 || x1 > r.x2 || y2 < r.y1 || y1 > r.y2));
+
+    for (const item of projectedBars) {
+      const { b, sx, footSy, priority } = item;
+      let sy = item.sy;
+      const baseAlpha = Math.max(0, Math.min(1, b.alpha ?? 1));
+
+      if (b.idleOnly) {
+        const label = b.shortName ?? b.roHeaderTag ?? '';
+        if (!label) continue;
+        const wEst = Math.max(44, label.length * 10);
+        if (collides(sx - wEst * 0.5, footSy - 8, sx + wEst * 0.5, footSy + 8)) {
+          continue; // Fade out crowded distant idle labels
+        }
+        occupied.push({ x1: sx - wEst * 0.5, y1: footSy - 8, x2: sx + wEst * 0.5, y2: footSy + 8 });
+        ctx.save();
+        ctx.globalAlpha = baseAlpha * 0.92;
+        ctx.font = '700 10.5px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif';
+        ctx.strokeStyle = 'rgba(20, 14, 10, 0.92)';
+        ctx.lineWidth = 2.8;
+        ctx.strokeText(label, sx, footSy);
+        ctx.fillStyle = '#fdf6e3';
+        ctx.fillText(label, sx, footSy);
+        ctx.restore();
+        continue;
+      }
+
+      const w = b.isAlly ? 52 : b.isElite ? 92 : Math.max(72, Math.min(92, b.widthPx));
       const h = b.isElite ? 7 : 6;
-      const bLabel = b.badgeLabel ?? (b.element ? ELEMENT_META[b.element].label : '');
-      const bColor = b.badgeColor ?? (b.element ? ELEMENT_META[b.element].color : '#e2e8f0');
-      const bStroke = b.badgeStroke ?? (b.element ? ELEMENT_META[b.element].stroke : '#1e293b');
-      const badgeW = bLabel ? 18 : 0;
+      const lvLabel = b.levelLabel ?? b.badgeLabel ?? (b.element ? ELEMENT_META[b.element].label : '');
+      const badgeW = lvLabel ? (lvLabel.length > 2 ? 26 : 20) : 0;
       const totalW = w + badgeW;
+
+      // Push colliding active bars gently upward so target bar always stays readable
+      let boxY = sy - (b.roHeaderTag ? 22 : 10);
+      let tries = 0;
+      while (tries < 5 && collides(sx - totalW * 0.5 - 3, boxY, sx + totalW * 0.5 + 3, sy + 9)) {
+        sy -= 16;
+        boxY -= 16;
+        tries++;
+      }
+      if (tries >= 5 && priority < 2) continue;
+      occupied.push({ x1: sx - totalW * 0.5 - 3, y1: boxY, x2: sx + totalW * 0.5 + 3, y2: sy + 9 });
+
       const x = sx - totalW * 0.5 + badgeW;
       const y = sy - h * 0.5;
 
+      ctx.save();
+      ctx.globalAlpha = baseAlpha;
+
+      // Grayscale-distinct Target Selection Arrow above the bar
+      if (b.selected) {
+        const ay = y - (b.roHeaderTag ? 24 : 12);
+        ctx.fillStyle = '#fde047';
+        ctx.strokeStyle = '#1f160c';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx, ay + 8);
+        ctx.lineTo(sx - 7, ay - 2);
+        ctx.lineTo(sx + 7, ay - 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
       if (b.roHeaderTag) {
-        ctx.font = `${b.isElite ? 900 : 800} ${b.isElite ? '10.5px' : '9.5px'} "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif`;
-        ctx.strokeStyle = b.isElite ? '#3b0764' : b.isAlly ? 'rgba(9, 28, 25, 0.94)' : 'rgba(15, 23, 42, 0.92)';
-        ctx.lineWidth = 3;
+        ctx.font = `${b.isElite || b.selected ? 900 : 800} ${b.isElite ? '10.5px' : '10px'} "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif`;
+        ctx.strokeStyle = b.isElite ? '#2c0f38' : b.isAlly ? 'rgba(9, 28, 25, 0.94)' : 'rgba(20, 14, 10, 0.94)';
+        ctx.lineWidth = 2.8;
         ctx.strokeText(b.roHeaderTag, sx, y - 9);
-        ctx.fillStyle = b.isElite ? '#fde047' : b.isAlly ? '#bbf7d0' : '#f8fafc';
+        ctx.fillStyle = b.downed ? '#94a3b8' : b.isElite ? '#fde047' : b.isAlly ? '#bbf7d0' : '#fdf6e3';
         ctx.fillText(b.roHeaderTag, sx, y - 9);
       }
 
-      ctx.fillStyle = b.isElite ? 'rgba(42, 18, 56, 0.88)' : b.isAlly ? 'rgba(12, 34, 30, 0.88)' : 'rgba(18, 26, 36, 0.82)';
+      // Dark brown slim recessed trough (2px crisp border, no thick white pill!)
+      ctx.fillStyle = b.downed ? 'rgba(30, 41, 59, 0.85)' : 'rgba(38, 24, 18, 0.88)';
+      ctx.strokeStyle = b.selected ? '#fde047' : b.isElite ? '#f59e0b' : 'rgba(130, 96, 62, 0.72)';
+      ctx.lineWidth = b.selected ? 1.5 : 1;
       ctx.beginPath();
-      ctx.roundRect(x - 1.5, y - 1.5, w + 3, h + 3, 4);
+      ctx.roundRect(x - 1, y - 1, w + 2, h + 2, 3);
       ctx.fill();
+      ctx.stroke();
 
-      ctx.fillStyle = b.fillColor;
-      const fillW = Math.max(2, w * Math.max(0, Math.min(1, b.ratio)));
-      ctx.beginPath();
-      ctx.roundRect(x, y, fillW, h, 3);
-      ctx.fill();
-
-      if (bLabel) {
-        const bx = x - badgeW * 0.5 - 2;
-        ctx.fillStyle = bStroke;
+      const clampedRatio = Math.max(0, Math.min(1, b.ratio));
+      if (clampedRatio > 0) {
+        ctx.fillStyle = b.fillColor;
+        const fillW = Math.max(1.5, w * clampedRatio);
         ctx.beginPath();
-        ctx.roundRect(bx - 9, sy - 7, 18, 14, 7);
+        ctx.roundRect(x, y, fillW, h, 2);
         ctx.fill();
-        ctx.strokeStyle = b.isElite ? '#fde047' : bColor;
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-        ctx.fillStyle = bColor;
-        ctx.font = '900 8.5px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif';
-        ctx.fillText(bLabel, bx, sy + 0.5);
       }
+
+      if (lvLabel) {
+        const bx = x - badgeW * 0.5 - 2;
+        ctx.fillStyle = b.badgeStroke ?? 'rgba(32, 20, 16, 0.94)';
+        ctx.beginPath();
+        ctx.roundRect(bx - badgeW * 0.5, sy - 7.5, badgeW, 15, 4);
+        ctx.fill();
+        ctx.strokeStyle = b.selected ? '#fde047' : (b.badgeColor ?? '#d97706');
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = b.badgeColor ?? '#fef3c7';
+        ctx.font = '900 8.5px "Noto Sans TC", "PingFang TC", system-ui, sans-serif';
+        ctx.fillText(lvLabel, bx, sy + 0.5);
+      }
+
+      ctx.restore();
     }
 
     // 2. Gema 2 clean screen-space lane-stacked digit rows + jagged red starburst crits

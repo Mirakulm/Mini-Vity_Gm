@@ -17,12 +17,16 @@ import {
 import { ALL_RO_MOB_LIST } from '../data/mob_db';
 import {
   computeWeaponBonus,
+  getAccessoryTierDef,
+  getArmorTierDef,
   getWeaponRefineCost,
   getWeaponTierDef,
+  recommendGearTierForLevel,
   recommendWeaponForLevel,
   type ComputedWeaponBonus,
   type EquippedWeaponSave,
 } from '../data/weapons_db';
+import { PartyLab, roster as labRoster, type MemberLabOverride } from './PartyLab';
 import {
   createDefaultAppearances,
   EYE_COLOR_SWATCHES,
@@ -298,6 +302,8 @@ function sanitizeBuild(classId: HeroClassId, raw: Partial<ClassBuildSave> | unde
 
 export class ProgressionStore {
   public state: PersistedSaveV7;
+  public readonly lab = new PartyLab();
+  private official?: PersistedSaveV7;
   private listeners: Array<() => void> = [];
 
   constructor() {
@@ -339,6 +345,7 @@ export class ProgressionStore {
       const partyCompanions = Array.isArray(parsed.partyCompanions)
         ? parsed.partyCompanions
             .filter((c): c is HeroClassId => HERO_CLASS_ORDER.includes(c as HeroClassId) && c !== heroClass)
+            .filter((c, i, arr) => arr.indexOf(c) === i)
             .slice(0, 3)
         : [];
 
@@ -398,7 +405,7 @@ export class ProgressionStore {
         starCores: Math.max(0, Math.floor(parsed.starCores ?? 2)),
         questIndex: Math.max(0, Math.floor(parsed.questIndex ?? 0)),
         questProgress: Math.max(0, Math.floor(parsed.questProgress ?? 0)),
-        testMode: Boolean(parsed.testMode),
+        testMode: false,
         difficulty,
         godMode: Boolean(parsed.godMode),
         activeSkillPage: parsed.activeSkillPage === 1 ? 1 : 0,
@@ -473,7 +480,16 @@ export class ProgressionStore {
     }
   }
 
+  public isTestIsolated(): boolean {
+    return Boolean(this.state.testMode || this.official);
+  }
+
   public save(): void {
+    // Strictly isolate live localStorage from any GM / 4-player test session mutations!
+    if (this.state.testMode || this.official) {
+      this.notify();
+      return;
+    }
     try {
       window.localStorage.setItem(SAVE_STORAGE_KEY_V7, JSON.stringify(this.state));
     } catch {
@@ -483,6 +499,10 @@ export class ProgressionStore {
   }
 
   public resetAll(): void {
+    // Never wipe the real save while inside isolated GM test mode
+    if (this.official || this.state.testMode) {
+      return;
+    }
     try {
       window.localStorage.removeItem(SAVE_STORAGE_KEY_V7);
       window.localStorage.removeItem(SAVE_STORAGE_KEY_V6);
@@ -529,8 +549,18 @@ export class ProgressionStore {
     return this.state.weapons[classId] ?? { tier: 1, refine: 0, cards: [null, null] };
   }
 
+  public getMemberLoadout(classId: HeroClassId = this.state.heroClass): MemberLabOverride {
+    const w = this.getWeaponSave(classId);
+    const rec = recommendGearTierForLevel(this.state.level);
+    return this.lab.read(this.state, classId, w, this.state.testMode ? rec : 1, this.state.testMode ? rec : 1);
+  }
+
   public getWeaponBonus(classId: HeroClassId = this.state.heroClass): ComputedWeaponBonus {
-    return computeWeaponBonus(classId, this.getWeaponSave(classId));
+    const kit = this.getMemberLoadout(classId);
+    const effectiveWeapon: EquippedWeaponSave = this.state.testMode
+      ? { tier: kit.weaponTier, refine: kit.refine, cards: kit.cards }
+      : this.getWeaponSave(classId);
+    return computeWeaponBonus(classId, effectiveWeapon);
   }
 
   public getCardCollectionBonus(): { cards: number; atkBonus: number; matkBonus: number; hpBonus: number; critBonusPct: number } {
@@ -549,7 +579,8 @@ export class ProgressionStore {
   }
 
   public getComputedProfile(classId: HeroClassId = this.state.heroClass): ComputedJobCombatProfile {
-    const prof = computeJobCombatProfile(classId, this.state.level, this.state.jobLevel, this.getBuild(classId));
+    const kit = this.getMemberLoadout(classId);
+    const prof = computeJobCombatProfile(classId, kit.level, kit.jobLevel, this.getBuild(classId));
     const cardBonus = this.getCardCollectionBonus();
     if (cardBonus.cards > 0) {
       prof.atk += cardBonus.atkBonus;
@@ -558,11 +589,14 @@ export class ProgressionStore {
       prof.critPct = Math.min(0.85, prof.critPct + cardBonus.critBonusPct);
     }
     const wb = this.getWeaponBonus(classId);
+    const armor = getArmorTierDef(kit.armorTier);
+    const acc = getAccessoryTierDef(kit.accessoryTier);
     prof.atk += wb.atk;
     prof.matk += wb.matk;
-    prof.maxHp += wb.maxHp;
-    prof.critPct = Math.min(0.9, prof.critPct + wb.critPct);
-    prof.aspdMult = Math.min(2.6, prof.aspdMult * (1 + wb.aspdPct));
+    prof.maxHp += wb.maxHp + armor.maxHp;
+    prof.critPct = Math.min(0.92, prof.critPct + wb.critPct + acc.critPct);
+    prof.aspdMult = Math.min(2.8, prof.aspdMult * (1 + wb.aspdPct + acc.aspdPct));
+    prof.dmgRedPct = Math.min(0.75, prof.dmgRedPct + armor.defPct + acc.dmgRedPct);
     return prof;
   }
 
@@ -1153,10 +1187,121 @@ export class ProgressionStore {
     return companions;
   }
 
+  public getLabFallback(cid: HeroClassId): {
+    weapon: EquippedWeaponSave;
+    armor: 1 | 2 | 3 | 4 | 5 | 6;
+    accessory: 1 | 2 | 3 | 4 | 5 | 6;
+  } {
+    const rec = recommendGearTierForLevel(this.state.level);
+    return {
+      weapon: this.getWeaponSave(cid),
+      armor: this.state.testMode ? rec : 1,
+      accessory: this.state.testMode ? rec : 1,
+    };
+  }
+
   public setTestMode(enabled: boolean): void {
-    this.state.testMode = enabled;
-    this.state.hudCollapsed.gmBar = !enabled;
-    this.save();
+    if (enabled === this.state.testMode && Boolean(this.official) === enabled) return;
+    if (enabled) {
+      if (!this.official) {
+        this.official = structuredClone(this.state);
+      }
+      this.state = structuredClone(this.official);
+      this.state.testMode = true;
+      this.state.hudCollapsed.gmBar = false;
+      this.notify();
+    } else {
+      this.exitTestMode();
+    }
+  }
+
+  public exitTestMode(): void {
+    this.lab.clear();
+    if (this.official) {
+      this.state = structuredClone(this.official);
+      this.official = undefined;
+    }
+    this.state.testMode = false;
+    this.state.hudCollapsed.gmBar = true;
+    this.notify();
+  }
+
+  public saveLabPreset(slotIdx: 0 | 1 | 2): void {
+    const key = 'southwind_gm_presets_v1';
+    let list: Array<{
+      name: string;
+      heroClass: HeroClassId;
+      partyCompanions: HeroClassId[];
+      level: number;
+      jobLevel: number;
+      overrides: Array<[HeroClassId, MemberLabOverride]>;
+    } | null> = [null, null, null];
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = [parsed[0] ?? null, parsed[1] ?? null, parsed[2] ?? null];
+      }
+      const members = labRoster(this.state);
+      list[slotIdx] = {
+        name: `配置${slotIdx + 1} · Lv.${this.state.level} (${members.length}人)`,
+        heroClass: this.state.heroClass,
+        partyCompanions: [...this.state.partyCompanions],
+        level: this.state.level,
+        jobLevel: this.state.jobLevel,
+        overrides: members.map((cid) => [cid, this.getMemberLoadout(cid)]),
+      };
+      window.localStorage.setItem(key, JSON.stringify(list));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  public listLabPresets(): Array<{ slot: 0 | 1 | 2; name: string } | null> {
+    try {
+      const raw = window.localStorage.getItem('southwind_gm_presets_v1');
+      if (!raw) return [null, null, null];
+      const parsed = JSON.parse(raw);
+      return ([0, 1, 2] as const).map((i) =>
+        parsed?.[i]?.name ? { slot: i, name: String(parsed[i].name) } : null,
+      );
+    } catch {
+      return [null, null, null];
+    }
+  }
+
+  public loadLabPreset(slotIdx: 0 | 1 | 2): boolean {
+    if (!this.state.testMode) this.setTestMode(true);
+    try {
+      const raw = window.localStorage.getItem('southwind_gm_presets_v1');
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      const p = parsed?.[slotIdx];
+      if (!p || !HERO_CLASS_ORDER.includes(p.heroClass)) return false;
+      this.state.heroClass = p.heroClass;
+      this.state.partyCompanions = Array.isArray(p.partyCompanions)
+        ? p.partyCompanions
+            .filter((c: unknown): c is HeroClassId => HERO_CLASS_ORDER.includes(c as HeroClassId) && c !== p.heroClass)
+            .filter((c: HeroClassId, i: number, a: HeroClassId[]) => a.indexOf(c) === i)
+            .slice(0, 3)
+        : [];
+      this.state.level = Math.max(1, Math.min(180, Math.round(Number(p.level) || 1)));
+      this.state.jobLevel = Math.max(1, Math.min(99, Math.round(Number(p.jobLevel) || 1)));
+      this.lab.clear();
+      if (Array.isArray(p.overrides)) {
+        const map = new Map<HeroClassId, MemberLabOverride>();
+        for (const [cid, ov] of p.overrides) {
+          if (HERO_CLASS_ORDER.includes(cid) && ov && typeof ov === 'object') {
+            map.set(cid, ov as MemberLabOverride);
+          }
+        }
+        this.lab.restore(map);
+      }
+      this.notify();
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   public setHudCollapsed<K extends keyof HudCollapsedState>(key: K, value: HudCollapsedState[K]): void {
@@ -1197,14 +1342,14 @@ export class ProgressionStore {
     if (this.state.heroClass !== classId) {
       this.state.heroClass = classId;
       // Ensure no duplicate companion matches active Hero class
-      if (this.state.partyCompanions.includes(classId)) {
-        const replacement = HERO_CLASS_ORDER.find(
-          (c) => c !== classId && !this.state.partyCompanions.includes(c),
-        );
-        this.state.partyCompanions = this.state.partyCompanions
-          .map((c) => (c === classId ? replacement : c))
-          .filter((c): c is HeroClassId => Boolean(c));
+      const clean = this.state.partyCompanions
+        .filter((c, i, arr) => c !== classId && arr.indexOf(c) === i)
+        .slice(0, 3);
+      if (clean.length < this.state.partyCompanions.length) {
+        const replacement = HERO_CLASS_ORDER.find((c) => c !== classId && !clean.includes(c));
+        if (replacement) clean.push(replacement);
       }
+      this.state.partyCompanions = clean.slice(0, 3);
       this.save();
     }
   }

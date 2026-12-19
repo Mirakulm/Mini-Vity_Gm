@@ -568,9 +568,9 @@ export class HudController {
         .join('');
     }
 
-    // 2. Left Party Tab (Hero + Live 0..3 AI Companion HP bars + Synergy + Recruit CTA)
+    // 2. Left Party Tab (Hero + Live 0..3 AI/LAN Companion HP bars + Synergy + Recruit CTA)
     const partySig = `${snap.heroClass}:${snap.level}:${snap.hp}/${snap.maxHp}|${snap.partySynergyLabel ?? ''}|` +
-      snap.partyMembers.map((m) => `${m.classId}:${m.hp}/${m.maxHp}`).join(',');
+      snap.partyMembers.map((m) => `${m.classId}:${m.hp}/${m.maxHp}:${m.downed ? 1 : 0}:${m.guestActive ? 1 : 0}`).join(',');
     if (partySig !== this.lastPartySig) {
       this.lastPartySig = partySig;
       const heroHpPct = Math.max(0, Math.min(100, (snap.hp / Math.max(1, snap.maxHp)) * 100));
@@ -581,12 +581,14 @@ export class HudController {
         snap.partyMembers.length > 0
           ? snap.partyMembers
               .map((m) => {
-                const mPct = Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+                const mPct = m.downed ? 0 : Math.max(0, Math.min(100, (m.hp / Math.max(1, m.maxHp)) * 100));
+                const badge = m.guestActive ? `P${m.slot + 1}` : 'AI';
+                const stateTag = m.downed ? '倒地' : m.roleLabel;
                 return `
-                  <div class="party-member-row">
+                  <div class="party-member-row${m.downed ? ' is-downed' : ''}">
                     <img class="pm-avatar" src="${m.avatarUrl}" alt="${m.name}" />
                     <div class="pm-info">
-                      <div class="pm-head"><strong>${m.name}</strong><span>${m.roleLabel}</span></div>
+                      <div class="pm-head"><strong><i class="pm-tag${m.guestActive ? ' is-guest' : ''}">${badge}</i>${m.name}</strong><span>${stateTag}</span></div>
                       <div class="pm-hp-track"><div class="pm-hp-fill" style="width:${mPct.toFixed(0)}%"></div></div>
                     </div>
                   </div>

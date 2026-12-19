@@ -214,3 +214,58 @@ export function getBiomeMerchantMeta(biome: BiomeId): { name: string; roleTitle:
       return { name: '驛站補給官', roleTitle: '風格安全驛站', ringHex: 0x00ff88, greet: '歡迎來到沿途安全驛站，可購買藥水、祝福與武器。' };
   }
 }
+
+export interface ArmorTierDef {
+  tier: 1 | 2 | 3 | 4 | 5 | 6;
+  name: string;
+  maxHp: number;
+  defPct: number; // flat dmg reduction bonus 0..0.32
+  mdefPct: number;
+  color: string;
+}
+
+export const ARMOR_TIER_DEFS: readonly ArmorTierDef[] = [
+  { tier: 1, name: '見習旅衣', maxHp: 0, defPct: 0.0, mdefPct: 0.0, color: '#cbd5e1' },
+  { tier: 2, name: '精鋼鎖子甲', maxHp: 320, defPct: 0.06, mdefPct: 0.05, color: '#4ade80' },
+  { tier: 3, name: '秘銀聖紋鎧', maxHp: 780, defPct: 0.12, mdefPct: 0.10, color: '#38bdf8' },
+  { tier: 4, name: '蒼嵐護界戰袍', maxHp: 1450, defPct: 0.18, mdefPct: 0.15, color: '#c084fc' },
+  { tier: 5, name: '星骸不滅重甲', maxHp: 2400, defPct: 0.24, mdefPct: 0.20, color: '#fb923c' },
+  { tier: 6, name: '神話・天穹聖衣', maxHp: 3650, defPct: 0.30, mdefPct: 0.26, color: '#fde047' },
+];
+
+export interface AccessoryTierDef {
+  tier: 1 | 2 | 3 | 4 | 5 | 6;
+  name: string;
+  critPct: number;
+  aspdPct: number;
+  dmgRedPct: number;
+  color: string;
+}
+
+export const ACCESSORY_TIER_DEFS: readonly AccessoryTierDef[] = [
+  { tier: 1, name: '木雕護符', critPct: 0.0, aspdPct: 0.0, dmgRedPct: 0.0, color: '#cbd5e1' },
+  { tier: 2, name: '疾風指環', critPct: 0.03, aspdPct: 0.04, dmgRedPct: 0.02, color: '#4ade80' },
+  { tier: 3, name: '秘銀共鳴鍊', critPct: 0.06, aspdPct: 0.08, dmgRedPct: 0.04, color: '#38bdf8' },
+  { tier: 4, name: '蒼嵐雙子墜', critPct: 0.09, aspdPct: 0.12, dmgRedPct: 0.06, color: '#c084fc' },
+  { tier: 5, name: '星骸洞察印', critPct: 0.13, aspdPct: 0.16, dmgRedPct: 0.08, color: '#fb923c' },
+  { tier: 6, name: '神話・永恆星戒', critPct: 0.18, aspdPct: 0.22, dmgRedPct: 0.12, color: '#fde047' },
+];
+
+export function getArmorTierDef(tier: number): ArmorTierDef {
+  const idx = Math.max(0, Math.min(5, Math.round(tier) - 1));
+  return ARMOR_TIER_DEFS[idx];
+}
+
+export function getAccessoryTierDef(tier: number): AccessoryTierDef {
+  const idx = Math.max(0, Math.min(5, Math.round(tier) - 1));
+  return ACCESSORY_TIER_DEFS[idx];
+}
+
+export function recommendGearTierForLevel(lv: number): 1 | 2 | 3 | 4 | 5 | 6 {
+  if (lv >= 125) return 6;
+  if (lv >= 90) return 5;
+  if (lv >= 60) return 4;
+  if (lv >= 35) return 3;
+  if (lv >= 15) return 2;
+  return 1;
+}

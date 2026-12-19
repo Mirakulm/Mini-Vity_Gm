@@ -458,6 +458,26 @@ async function bootstrap(): Promise<void> {
       gmPanel.toggle();
       return;
     }
+    if (e.shiftKey && progression.state.testMode) {
+      if (e.code === 'KeyU') {
+        e.preventDefault();
+        gmPanel.quickAction('up');
+        updateHudDom();
+        return;
+      }
+      if (e.code === 'KeyR') {
+        e.preventDefault();
+        gmPanel.quickAction('heal');
+        updateHudDom();
+        return;
+      }
+      if (e.code === 'KeyF') {
+        e.preventDefault();
+        gmPanel.quickAction('gather');
+        updateHudDom();
+        return;
+      }
+    }
     if (e.code === 'KeyF' && !anyModalOpen()) {
       e.preventDefault();
       sound.unlock();
@@ -642,6 +662,35 @@ async function bootstrap(): Promise<void> {
     shopModal.openModal(ZONE_CONFIGS[world.zoneId].biome, 'supply');
   });
 
+  let battleSnap: {
+    zoneId: string;
+    heroClass: string;
+    level: number;
+    jobLevel: number;
+    heroHp: number;
+    heroSp: number;
+    companions: string[];
+    labMap: ReturnType<typeof progression.lab.snapshot>;
+  } | null = null;
+
+  let lanToken = '';
+  let lanRoom = '';
+  let lanConnected = 0;
+  let lanActive = 0;
+  let lanHostOk = false;
+  const HOST_SESSION_KEY = 'southwind_coop_host_token_v1';
+  const hashToken = new URLSearchParams(window.location.hash.slice(1)).get('host');
+  if (hashToken && /^[a-f0-9]{32}$/.test(hashToken)) {
+    lanToken = hashToken;
+    try { window.sessionStorage.setItem(HOST_SESSION_KEY, hashToken); } catch {}
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+  } else {
+    try {
+      const savedTok = window.sessionStorage.getItem(HOST_SESSION_KEY);
+      if (savedTok && /^[a-f0-9]{32}$/.test(savedTok)) lanToken = savedTok;
+    } catch {}
+  }
+
   const gmPanel = new GmPanelController(progression, {
     onSwitchClass: (cid) => {
       sound.unlock();
@@ -652,13 +701,13 @@ async function bootstrap(): Promise<void> {
       });
       updateHudDom();
     },
-    onLevelsChanged: () => {
-      combat.gmSyncLevelsAndStats();
+    onLevelsChanged: (refillOverride) => {
+      combat.gmSyncLevelsAndStats(refillOverride);
       if (jobModal.isOpen()) jobModal.refreshAll();
       updateHudDom();
     },
     onSkillsChanged: () => {
-      combat.gmSyncLevelsAndStats();
+      combat.gmSyncLevelsAndStats(gmPanel.isAutoRefill());
       if (jobModal.isOpen()) jobModal.refreshAll();
       updateHudDom();
     },
@@ -675,6 +724,10 @@ async function bootstrap(): Promise<void> {
       combat.gmFullRestore();
       updateHudDom();
     },
+    onRegroup: () => {
+      combat.labRegroup();
+      updateHudDom();
+    },
     onAddWealth: () => {
       progression.addStarCores(10);
       progression.addGold(10000);
@@ -689,13 +742,20 @@ async function bootstrap(): Promise<void> {
     },
     onTestModeChanged: (enabled) => {
       hudCtrl.syncLayoutFromStore();
-      overlay.note('系統', enabled ? '全42區解鎖 + 10× 經驗啟動' : '恢復正式進度模式');
+      overlay.note('系統', enabled ? '進入隔離測試模式（不寫入正式存檔）' : '已離開測試模式，還原正式存檔');
+      updateHudDom();
+    },
+    onExitTest: () => {
+      combat.guestInputs = [];
+      combat.gmSyncLevelsAndStats(true);
+      hudCtrl.syncLayoutFromStore();
+      overlay.note('系統', '已捨棄本次測試變更並還原正式存檔');
       updateHudDom();
     },
     onApplyFullLevelPreset: (lv) => {
       const res = progression.gmApplyFullLevelPreset(lv);
-      combat.gmSyncLevelsAndStats();
-      combat.gmFullRestore();
+      combat.gmSyncLevelsAndStats(gmPanel.isAutoRefill());
+      if (gmPanel.isAutoRefill()) combat.gmFullRestore(true);
       sound.playLevelUp();
       overlay.note(
         'GM',
@@ -706,7 +766,7 @@ async function bootstrap(): Promise<void> {
     },
     onApplyPartyPreset: (preset) => {
       progression.gmApplyPartyPreset(preset);
-      combat.gmSyncLevelsAndStats();
+      combat.gmSyncLevelsAndStats(gmPanel.isAutoRefill());
       const label = preset === 'balanced' ? '均衡4人(坦補雙輸出)' : preset === 'burst' ? '極限爆發' : '遠程風箏';
       overlay.note('隊伍', `已一鍵同步陣型與裝備：${label}`);
       updateHudDom();
@@ -719,7 +779,97 @@ async function bootstrap(): Promise<void> {
       appearanceModal.close();
       shopModal.openModal(ZONE_CONFIGS[world.zoneId].biome, 'weapon');
     },
+    onPauseChanged: (paused) => {
+      input.setEnabled(playing && !paused);
+    },
+    onAutoRefillChanged: (autoRefill) => {
+      combat.gmAutoRefill = autoRefill;
+    },
+    onRoomReset: () => {
+      if (!lanToken) return;
+      void fetch('/room/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${lanToken}` },
+        body: '{}',
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.room) {
+            lanRoom = String(data.room);
+            combat.guestInputs = [];
+            overlay.note('區網', `已重開房間，新房號：${lanRoom}`);
+            gmPanel.refresh();
+          }
+        })
+        .catch(() => {});
+    },
+    getRoomStatus: () => ({ room: lanRoom, connected: lanConnected, active: lanActive, hostOk: lanHostOk }),
+    getGuestActive: (slot) => Boolean(combat.guestInputs[slot]),
+    getMemberDowned: (slot) => Boolean(combat.getHudSnapshot().partyMembers[slot]?.downed),
+    captureBattleSnapshot: () => {
+      const s = progression.state;
+      battleSnap = {
+        zoneId: world.zoneId,
+        heroClass: s.heroClass,
+        level: s.level,
+        jobLevel: s.jobLevel,
+        heroHp: combat.hero.hp,
+        heroSp: combat.hero.sp,
+        companions: [...s.partyCompanions],
+        labMap: progression.lab.snapshot(),
+      };
+    },
+    restoreBattleSnapshot: () => {
+      if (!battleSnap) return false;
+      const s = progression.state;
+      s.level = battleSnap.level;
+      s.jobLevel = battleSnap.jobLevel;
+      s.partyCompanions = [...battleSnap.companions] as typeof s.partyCompanions;
+      progression.lab.restore(battleSnap.labMap);
+      combat.gmSyncLevelsAndStats(false);
+      combat.hero.hp = Math.max(1, Math.min(combat.hero.maxHp, battleSnap.heroHp));
+      combat.hero.sp = Math.max(0, Math.min(combat.hero.maxSp, battleSnap.heroSp));
+      updateHudDom();
+      return true;
+    },
+    hasBattleSnapshot: () => Boolean(battleSnap),
   });
+
+  if (lanToken) {
+    let lanBusy = false;
+    window.setInterval(() => {
+      if (lanBusy) return;
+      lanBusy = true;
+      void fetch('/room/host', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${lanToken}` },
+        body: JSON.stringify(
+          progression.state.testMode ? { ...combat.labView(), paused: gmPanel.isPausedForGm() } : null,
+        ),
+        signal: AbortSignal.timeout(1200),
+      })
+        .then((r) => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json();
+        })
+        .then((data) => {
+          lanHostOk = true;
+          lanRoom = String(data.room || '');
+          combat.guestInputs = Array.isArray(data.inputs) ? data.inputs : [];
+          lanConnected = Array.isArray(data.seats) ? data.seats.filter((it: { connected: boolean }) => it.connected).length : 0;
+          lanActive = combat.guestInputs.filter(Boolean).length;
+        })
+        .catch(() => {
+          lanHostOk = false;
+          combat.guestInputs = [];
+          lanConnected = 0;
+          lanActive = 0;
+        })
+        .finally(() => {
+          lanBusy = false;
+        });
+    }, 100);
+  }
 
   const projVec = new THREE.Vector3();
   let elapsed = 0;
@@ -812,10 +962,17 @@ async function bootstrap(): Promise<void> {
       node.label.textContent = slotData.name.length <= 5 ? slotData.name : slotData.name.slice(0, 4);
       node.btn.dataset.elem = slotData.element;
       node.btn.classList.toggle('is-empty', !slotData.skillId);
-      if (slotData.remaining > 0.04) {
+      const isCooling = slotData.remaining > 0.04;
+      const noSp = Boolean(slotData.skillId) && slotData.spCost > 0 && snap.sp < slotData.spCost;
+      node.btn.classList.toggle('is-cooling', isCooling);
+      node.btn.classList.toggle('is-no-sp', !isCooling && noSp);
+      if (isCooling) {
         const pct = Math.min(100, (slotData.remaining / Math.max(0.01, slotData.total)) * 100);
         node.mask.style.height = `${pct.toFixed(0)}%`;
         node.text.textContent = slotData.remaining.toFixed(1);
+      } else if (noSp) {
+        node.mask.style.height = '0%';
+        node.text.textContent = 'SP';
       } else {
         node.mask.style.height = '0%';
         node.text.textContent = '';
@@ -883,16 +1040,17 @@ async function bootstrap(): Promise<void> {
     }
     updateAtmosphere(env, elapsed, curMood, world.zoneId, fogScale);
 
+    const gmPaused = gmPanel.isPausedForGm();
     let inputSnap = null;
     if (playing) {
       projVec.copy(combat.getFocusVector()).project(camRig.camera);
       const heroScreenX = (projVec.x * 0.5 + 0.5) * window.innerWidth;
       const heroScreenY = (-projVec.y * 0.5 + 0.5) * window.innerHeight;
       const consumed = input.consumeSnapshot(heroScreenX, heroScreenY);
-      inputSnap = anyModalOpen() ? null : consumed;
+      inputSnap = anyModalOpen() || gmPaused ? null : consumed;
     }
 
-    combat.update(dt, playing, inputSnap, camRig.yaw, camRig.pitch, camRig.camera.position);
+    combat.update(dt, playing && !gmPaused, inputSnap, camRig.yaw, camRig.pitch, camRig.camera.position);
 
     const leadX = playing ? combat.hero.dirX * 0.85 : 0;
     const leadZ = playing ? combat.hero.dirZ * 0.85 : 0;

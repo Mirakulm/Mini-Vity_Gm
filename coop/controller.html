@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<title>蒼嵐物語｜隊員控制器</title>
+<style>
+  * { box-sizing: border-box; touch-action: manipulation; }
+  body { margin: 0; background: #0e1b19; color: #f8eacc; font: 16px "Noto Sans TC", system-ui, sans-serif; text-align: center; overscroll-behavior: none; }
+  h2 { color: #eac881; margin: 0 0 8px; }
+  form { padding: 10vh 6vw; max-width: 460px; margin: 0 auto; }
+  input, button { font: inherit; font-weight: 700; background: #29453b; color: #fff1d4; border: 1px solid #ba9d68; border-radius: 12px; padding: 12px 16px; max-width: 95vw; }
+  input { text-transform: uppercase; width: 11em; text-align: center; letter-spacing: 0.14em; }
+  button:active, .active { background: #e4bd7a; color: #142420; }
+  main { height: 100dvh; display: flex; flex-direction: column; justify-content: center; user-select: none; padding: env(safe-area-inset-top, 8px) env(safe-area-inset-right, 12px) env(safe-area-inset-bottom, 8px) env(safe-area-inset-left, 12px); }
+  main[hidden], form[hidden] { display: none; }
+  .top-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
+  .leave-btn { padding: 4px 10px; font-size: 12px; border-radius: 8px; background: rgba(127, 29, 29, 0.72); border-color: #f87171; }
+  section { display: flex; align-items: center; justify-content: space-evenly; gap: 12px; flex-wrap: wrap; flex: 1; }
+  canvas { background: #142824; border: 1.5px solid #ba9d68; border-radius: 50%; width: min(56vh, 42vw, 320px); aspect-ratio: 1; }
+  #pad { border: 2px solid #72a286; background: #1e352f; border-radius: 50%; width: min(32vw, 46vh, 210px); aspect-ratio: 1; display: grid; place-items: center; touch-action: none; }
+  #pad i { border-radius: 50%; width: 40%; aspect-ratio: 1; background: #99c5a1; pointer-events: none; transition: transform 0.03s linear; }
+  article { display: grid; gap: 10px; }
+  article button { border-radius: 50%; width: min(19vw, 30vh, 112px); aspect-ratio: 1; touch-action: none; padding: 0; font-size: 15px; }
+  #skill { border-color: #38bdf8; }
+  #attack { border-color: #fde047; }
+  small { color: #b4cbb9; font-size: 12px; }
+  p { margin: 6px; font-size: 13.5px; }
+  #err { color: #fca5a5; min-height: 1.2em; }
+  @media (orientation: portrait) {
+    canvas { order: -1; width: 62vw; margin: 8px 16vw; }
+    #pad { width: 42vw; }
+    article button { width: 22vw; }
+  }
+</style>
+</head>
+<body>
+<form id="join-form">
+  <h2>蒼嵐物語 · 隊員加入</h2>
+  <p>請輸入主機顯示的八碼房號（僅限可信同 Wi-Fi）</p>
+  <input id="room-input" maxlength="8" autocomplete="off" required aria-label="房號" placeholder="例如 A1B2C3D4" />
+  <button id="join-btn" type="submit">加入</button>
+  <p id="err"></p>
+</form>
+<main id="pad-main" hidden>
+  <div class="top-row">
+    <b id="who">等候同步...</b>
+    <button id="leave-btn" class="leave-btn" type="button">離開座位</button>
+  </div>
+  <p id="status"></p>
+  <section>
+    <div id="pad"><i></i></div>
+    <canvas id="radar" width="400" height="400"></canvas>
+    <article>
+      <button id="skill" type="button">技能</button>
+      <button id="attack" type="button">普攻</button>
+    </article>
+  </section>
+  <small>金色：自己 · 綠色：隊友 · 灰：倒地 · 紅色：怪物｜重整頁面將自動嘗試重連原座位</small>
+</main>
+<script>
+const $ = (s) => document.querySelector(s);
+const ctx = $('#radar').getContext('2d');
+const pad = $('#pad');
+const SESSION_KEY = 'southwind_coop_seat_v1';
+
+let slot = 0;
+let key = '';
+let roomCode = '';
+let busy = false;
+let timer = null;
+const command = { x: 0, y: 0, attack: false, skill: false };
+
+function saveSeat() {
+  try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ slot, key, roomCode })); } catch {}
+}
+function clearSeat() {
+  try { sessionStorage.removeItem(SESSION_KEY); } catch {}
+}
+function loadSeat() {
+  try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; }
+}
+
+async function post(route, data) {
+  const res = await fetch('/room/' + route, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    body: JSON.stringify(data),
+    signal: AbortSignal.timeout(1800),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(json.error || ('主機回應錯誤 ' + res.status));
+  return json;
+}
+
+function enterPad() {
+  $('#join-form').hidden = true;
+  $('#pad-main').hidden = false;
+  $('#who').textContent = 'P' + slot + '（已連線）';
+  if (timer) clearInterval(timer);
+  timer = setInterval(tick, 90);
+}
+
+function returnToJoin(msg) {
+  if (timer) { clearInterval(timer); timer = null; }
+  clearSeat();
+  $('#pad-main').hidden = true;
+  $('#join-form').hidden = false;
+  $('#err').textContent = msg || '';
+}
+
+async function joinRoom(code, reconnectKey = '') {
+  $('#join-btn').disabled = true;
+  $('#err').textContent = '';
+  try {
+    const res = await post('join', { room: code, reconnectKey });
+    slot = res.slot;
+    key = res.key;
+    roomCode = code;
+    saveSeat();
+    enterPad();
+  } catch (err) {
+    $('#err').textContent = err.message;
+    if (reconnectKey) clearSeat();
+  } finally {
+    $('#join-btn').disabled = false;
+  }
+}
+
+$('#join-form').onsubmit = (e) => {
+  e.preventDefault();
+  const code = $('#room-input').value.trim().toUpperCase();
+  if (!code) return;
+  void joinRoom(code);
+};
+
+$('#leave-btn').onclick = async () => {
+  try { await post('leave', {}); } catch {}
+  returnToJoin('已釋出座位並離開房間');
+};
+
+function updateStick(e) {
+  const r = pad.getBoundingClientRect();
+  const d = r.width * 0.32;
+  const x = (e.clientX - r.left - r.width / 2) / d;
+  const y = (e.clientY - r.top - r.height / 2) / d;
+  const l = Math.max(1, Math.hypot(x, y));
+  command.x = x / l;
+  command.y = y / l;
+  pad.firstElementChild.style.transform = `translate(${(x / l) * d}px, ${(y / l) * d}px)`;
+}
+
+pad.onpointerdown = (e) => { pad.setPointerCapture(e.pointerId); updateStick(e); };
+pad.onpointermove = (e) => { if (pad.hasPointerCapture(e.pointerId)) updateStick(e); };
+pad.onlostpointercapture = () => { command.x = 0; command.y = 0; pad.firstElementChild.style.transform = ''; };
+
+for (const k of ['attack', 'skill']) {
+  const btn = $('#' + k);
+  btn.onpointerdown = (e) => { btn.setPointerCapture(e.pointerId); command[k] = true; btn.classList.add('active'); };
+  btn.onlostpointercapture = () => { command[k] = false; btn.classList.remove('active'); };
+}
+
+document.oncontextmenu = (e) => e.preventDefault();
+window.onblur = () => Object.assign(command, { attack: false, skill: false, x: 0, y: 0 });
+window.addEventListener('pagehide', () => {
+  Object.assign(command, { attack: false, skill: false, x: 0, y: 0 });
+});
+
+async function tick() {
+  if (busy) return;
+  busy = true;
+  try {
+    const { state, hostAlive } = await post('pad', command);
+    if (!hostAlive || !state) {
+      $('#status').textContent = '等候主機開啟 GM 測試模式並回到戰場...';
+      return;
+    }
+    const me = state.players?.[slot - 1];
+    if (!me) {
+      $('#status').textContent = '等候主機補滿四人隊伍';
+      return;
+    }
+    $('#who').textContent = `P${slot} · ${me.name} Lv.${me.level}　HP ${Math.round(me.hp)} / ${me.maxHp}${me.downed ? '（倒地）' : ''}`;
+    $('#status').textContent = state.paused
+      ? '⏸ 主機開啟 GM 調整中，遊戲暫停'
+      : me.downed
+        ? '☠ 已倒地，等待祭司復活或回營地'
+        : `技能 ${me.cd > 0 ? me.cd.toFixed(1) + ' 秒' : '就緒'}`;
+
+    ctx.clearRect(0, 0, 400, 400);
+    const dot = (p, col, r, txt) => {
+      const x = p.x - me.x;
+      const z = p.z - me.z;
+      const u = 200 + 10 * (x * Math.cos(-0.2) - z * Math.sin(-0.2));
+      const v = 200 + 10 * (x * Math.sin(-0.2) + z * Math.cos(-0.2));
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.arc(u, v, r, 0, Math.PI * 2);
+      ctx.fill();
+      if (txt) {
+        ctx.fillStyle = '#fff9db';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 16px system-ui';
+        ctx.fillText(txt, u, v - 15);
+      }
+    };
+    for (const f of state.foes || []) dot(f, '#f17d61', f.boss ? 13 : 6);
+    (state.players || []).forEach((p, i) => dot(p, p.downed ? '#64748b' : p === me ? '#ffcf75' : '#99daaf', 10, 'P' + (i + 1)));
+  } catch (err) {
+    $('#status').textContent = err.message;
+    if (/失效|重新加入/.test(err.message)) {
+      returnToJoin(err.message);
+    }
+  } finally {
+    busy = false;
+  }
+}
+
+// Auto-rejoin previous seat after accidental phone reload
+const saved = loadSeat();
+if (saved && saved.roomCode && saved.key) {
+  $('#room-input').value = saved.roomCode;
+  void joinRoom(saved.roomCode, saved.key);
+}
+</script>
+</body>
+</html>

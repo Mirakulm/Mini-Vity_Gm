@@ -8,6 +8,7 @@ import {
   type RoMobRecord,
 } from '../data/mob_db';
 import type { HeroActionKey, HeroClassId, ZoneId } from '../types';
+import { assetUrl } from '../assetUrl';
 
 export interface HeroActionManifestEntry {
   url: string;
@@ -172,7 +173,7 @@ function loadImageTexture(
         releaseImgLoad();
         resolve({ texture: fallbackFn(), isFallback: true });
       };
-      img.src = url;
+      img.src = assetUrl(url);
     };
     scheduleImgLoad(() => attemptLoad(0));
   });
@@ -520,7 +521,7 @@ export class MobSheetLoader {
 
 async function fetchJsonOrNull<T>(url: string): Promise<T | null> {
   try {
-    const res = await fetch(url, { cache: 'no-cache' });
+    const res = await fetch(assetUrl(url), { cache: 'no-cache' });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {

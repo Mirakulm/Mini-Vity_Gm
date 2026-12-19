@@ -164,6 +164,7 @@ interface MonsterUnit {
   chillTimer: number;
   poisonTickTimer: number;
   provokedTimer?: number;
+  lastCombatTimer?: number;
 }
 
 interface GoldenChestUnit {
@@ -208,6 +209,13 @@ interface CampNpcUnit {
   facing: number;
 }
 
+export interface GuestInput {
+  x: number;
+  y: number;
+  attack: boolean;
+  skill: boolean;
+}
+
 interface CompanionUnit {
   slot: number;
   classId: HeroClassId;
@@ -228,6 +236,7 @@ interface CompanionUnit {
   hp: number;
   maxHp: number;
   phase: number;
+  downed?: boolean;
 }
 
 interface AfterimageGhost {
@@ -643,6 +652,11 @@ export class CombatWorld3D {
     starPoints: number;
   }> = [];
 
+  public guestInputs: Array<GuestInput | null> = [];
+  public gmAutoRefill = true;
+  private selectedMobId: number | null = null;
+  private wipeReviveTimer = 0;
+
   private readonly skillCdsById = new Map<string, { remaining: number; total: number }>();
   private readonly activeBuffs = new Map<string, ActiveBuffEffect>();
   private readonly triResonanceElements = new Set<'fire' | 'water' | 'wind'>();
@@ -887,8 +901,10 @@ export class CombatWorld3D {
     });
   }
 
-  public syncPartyFromStore(): void {
-    const allyClasses = this.progression.state.partyCompanions;
+  public syncPartyFromStore(refillHp = false): void {
+    const allyClasses = this.progression.state.partyCompanions
+      .filter((c, i, arr) => c !== this.hero.classId && arr.indexOf(c) === i)
+      .slice(0, 3);
     const roleMap: Record<HeroClassId, string> = {
       knight: '🛡️ 坦克扛怪',
       priest: '💚 神聖補師',
@@ -902,15 +918,22 @@ export class CombatWorld3D {
     const wingAngles = [-2.05, 2.05, Math.PI];
     const wingDists = [2.85, 2.85, 3.65];
 
-    allyClasses.slice(0, 3).forEach((cid, slot) => {
+    allyClasses.forEach((cid, slot) => {
       void this.sprites.heroes.preloadClass(cid);
       const clsDef = getHeroClassDef(cid);
       const prev = prevBySlot.get(slot);
-      const maxHp = Math.max(240, Math.round(this.hero.maxHp * (cid === 'knight' ? 1.5 : 0.96)));
+      const prof = this.progression.getComputedProfile(cid);
+      const maxHp = Math.max(240, Math.round(prof.maxHp * (cid === 'knight' ? 1.18 : 1.0)));
       const ang = wingAngles[slot] ?? Math.PI;
       const dist = wingDists[slot] ?? 3.2;
       const sx = this.hero.x + Math.cos(ang) * dist;
       const sz = this.hero.z + Math.sin(ang) * dist;
+      const keepPrev = prev && prev.classId === cid;
+      const nextHp = refillHp || !keepPrev
+        ? maxHp
+        : prev.downed
+          ? 0
+          : Math.max(1, Math.min(maxHp, Math.round(maxHp * (prev.hp / Math.max(1, prev.maxHp)))));
       this.companions.push({
         slot,
         classId: cid,
@@ -928,9 +951,10 @@ export class CombatWorld3D {
         actionDuration: 0.4,
         attackCd: 0.35 + slot * 0.22,
         skillCd: 2.0 + slot * 0.9,
-        hp: prev && prev.classId === cid ? Math.min(maxHp, prev.hp) : maxHp,
+        hp: nextHp,
         maxHp,
         phase: slot * 1.45,
+        downed: !refillHp && Boolean(keepPrev && prev.downed),
       });
     });
   }
@@ -1194,20 +1218,108 @@ export class CombatWorld3D {
     });
   }
 
-  public gmFullRestore(): void {
+  public gmFullRestore(quiet = false): void {
     const h = this.hero;
+    this.wipeReviveTimer = 0;
     this.syncStatsFromStore(true);
+    this.syncPartyFromStore(true);
+    for (const ally of this.companions) {
+      ally.downed = false;
+      ally.hp = ally.maxHp;
+      ally.skillCd = 0;
+      ally.attackCd = 0;
+    }
     this.skillCdsById.clear();
     this.potionCds[0] = 0;
     this.potionCds[1] = 0;
     this.potionCds[2] = 0;
     h.dodgeCharges = this.getEffectiveMaxDodgeCharges();
-    this.sound.playSkill1Ding();
-    this.rings.push({ x: h.x, z: h.z, r0: 0.4, r1: 3.8, width: 0.55, hex: 0x4ade80, age: 0, duration: 0.4 });
-    this.emitSparkBurst(h.x, h.y + 1.2, h.z, 26, 0x4ade80, 0x67e8f9);
-    this.overlay.spawnDamage(h.x, h.y + 3.0, h.z, 0, {
-      label: 'GM 全滿回復 + 清除冷卻!',
-      color: '#4ade80',
+    if (!quiet) {
+      this.sound.playSkill1Ding();
+      this.rings.push({ x: h.x, z: h.z, r0: 0.4, r1: 3.8, width: 0.55, hex: 0x4ade80, age: 0, duration: 0.4 });
+      this.emitSparkBurst(h.x, h.y + 1.2, h.z, 26, 0x4ade80, 0x67e8f9);
+      this.overlay.spawnDamage(h.x, h.y + 3.0, h.z, 0, {
+        label: 'GM 全滿回復 + 清除冷卻!',
+        color: '#4ade80',
+      });
+    }
+  }
+
+  public labRegroup(): void {
+    const h = this.hero;
+    const angles = [-2.0, 2.0, Math.PI];
+    this.companions.forEach((ally, i) => {
+      const ang = angles[i % 3];
+      const res = resolveWalkableMove(h.x, h.z, h.x + Math.cos(ang) * 2.7, h.z + Math.sin(ang) * 2.7, 0.4);
+      ally.x = res.x;
+      ally.z = res.z;
+      ally.y = res.y;
+      ally.jumpY = 0;
+    });
+    this.overlay.spawnDamage(h.x, h.y + 2.8, h.z, 0, {
+      label: '全隊集合完成',
+      color: '#5eead4',
+    });
+  }
+
+  public labView() {
+    const h = this.hero;
+    const pInfo = (cid: HeroClassId, x: number, z: number, hp: number, maxHp: number, cd: number, downed = false) => ({
+      name: getHeroClassDef(cid).name,
+      level: this.progression.getMemberLoadout(cid).level,
+      x,
+      z,
+      hp,
+      maxHp,
+      cd,
+      downed,
+    });
+    return {
+      zone: this.world.zoneId,
+      players: [
+        pInfo(h.classId, h.x, h.z, h.hp, h.maxHp, h.skillCds[1] ?? 0, h.hp <= 0),
+        ...this.companions.map((c) => pInfo(c.classId, c.x, c.z, c.hp, c.maxHp, c.skillCd, Boolean(c.downed))),
+      ],
+      foes: this.monsters
+        .filter((m) => m.alive && Math.hypot(m.x - h.x, m.z - h.z) <= 28)
+        .slice(0, 20)
+        .map((m) => ({ x: m.x, z: m.z, boss: m.kind === 'boss' })),
+    };
+  }
+
+  private damageCompanion(ally: CompanionUnit, rawDmg: number): void {
+    if (ally.downed) return;
+    const prof = this.progression.getComputedProfile(ally.classId);
+    const dmg = Math.max(2, Math.round(rawDmg * (1 - Math.min(0.75, prof.dmgRedPct))));
+    ally.hp = Math.max(0, ally.hp - dmg);
+    ally.action = 'hurt';
+    ally.actionDuration = 0.24;
+    ally.actionTimer = 0.24;
+    if (ally.hp <= 0) {
+      ally.downed = true;
+      ally.action = 'idle';
+      this.overlay.spawnDamage(ally.x, ally.y + 2.3, ally.z, 0, {
+        label: `☠ ${ally.name} 倒地!`,
+        color: '#94a3b8',
+      });
+    }
+  }
+
+  public reviveWholeParty(atSafeCamp: boolean): void {
+    if (atSafeCamp) {
+      const cfg = ZONE_CONFIGS[this.world.zoneId] ?? ZONE_CONFIGS.southwind;
+      const sx = cfg.safeCampCenter?.x ?? cfg.heroSpawn.x;
+      const sz = cfg.safeCampCenter?.z ?? cfg.heroSpawn.z;
+      this.hero.x = sx;
+      this.hero.z = sz;
+      this.hero.y = getWalkableHeight(sx, sz);
+    }
+    this.wipeReviveTimer = 0;
+    this.gmFullRestore(true);
+    this.labRegroup();
+    this.overlay.spawnDamage(this.hero.x, this.hero.y + 3.0, this.hero.z, 0, {
+      label: atSafeCamp ? '全隊已於安全點復活！' : '全隊已原地復活！',
+      color: '#fde047',
     });
   }
 
@@ -1237,14 +1349,15 @@ export class CombatWorld3D {
     this.warpToZone('thunder_altar');
   }
 
-  public gmSyncLevelsAndStats(): void {
+  public gmSyncLevelsAndStats(refillOverride?: boolean): void {
+    const refill = refillOverride ?? this.gmAutoRefill;
     const s = this.progression.state;
     const h = this.hero;
     h.level = s.level;
     h.exp = s.exp;
     h.expToNext = s.expToNext;
-    this.syncStatsFromStore(true);
-    this.syncPartyFromStore();
+    this.syncStatsFromStore(refill);
+    this.syncPartyFromStore(refill);
     this.sound.playSkill1Ding();
   }
 
@@ -2286,9 +2399,16 @@ export class CombatWorld3D {
 
   private updateCompanions(dt: number, camYaw: number): void {
     const h = this.hero;
+    if (this.wipeReviveTimer > 0) {
+      this.wipeReviveTimer -= dt;
+      if (this.wipeReviveTimer <= 0) {
+        this.reviveWholeParty(true);
+      }
+      return;
+    }
     if (this.companions.length === 0) return;
 
-    const heroInSafeCamp = isInSafeCampArea(h.x, h.z);
+    const heroInSafeCamp = this.isInAnySafeSanctuary(h.x, h.z);
     const wingOffsets = [-2.05, 2.05, Math.PI];
     const wingDists = [2.85, 2.85, 3.65];
 
@@ -2299,6 +2419,20 @@ export class CombatWorld3D {
         ally.actionTimer = Math.max(0, ally.actionTimer - dt);
       }
 
+      if (ally.downed) {
+        if (heroInSafeCamp) {
+          ally.downed = false;
+          ally.hp = Math.round(ally.maxHp * 0.65);
+          this.overlay.spawnDamage(ally.x, ally.y + 2.3, ally.z, ally.hp, { label: `✦ ${ally.name} 蘇醒`, heal: true });
+        } else {
+          ally.action = 'idle';
+          ally.jumpY = 0;
+          continue;
+        }
+      }
+
+      const allyProf = this.progression.getComputedProfile(ally.classId);
+
       // Teleport catch-up if far behind Hero
       const distToHero = Math.hypot(ally.x - h.x, ally.z - h.z);
       if (distToHero > 26.0) {
@@ -2308,6 +2442,59 @@ export class CombatWorld3D {
         ally.z = tp.z;
         ally.y = tp.y;
         this.emitSparkBurst(ally.x, ally.y + 1.1, ally.z, 10, 0x5eead4, 0xffffff);
+      }
+
+      // LAN Co-op Phone Controller Override (P2-P4 inside test mode!)
+      const pad = this.progression.state.testMode ? this.guestInputs[ally.slot] : null;
+      if (pad) {
+        const mag = Math.hypot(pad.x, pad.y);
+        if (mag > 0.08) {
+          const moveSpd = 6.2;
+          const mx = pad.x * Math.cos(camYaw) + pad.y * Math.sin(camYaw);
+          const mz = -pad.x * Math.sin(camYaw) + pad.y * Math.cos(camYaw);
+          const res = resolveWalkableMove(ally.x, ally.z, ally.x + mx * moveSpd * dt, ally.z + mz * moveSpd * dt, 0.4);
+          ally.x = res.x;
+          ally.z = res.z;
+          ally.y = res.y;
+          ally.dirX = mx / (Math.hypot(mx, mz) || 1);
+          ally.dirZ = mz / (Math.hypot(mx, mz) || 1);
+          ally.action = 'move';
+          ally.facing = pad.x >= 0 ? 1 : -1;
+          ally.jumpY = Math.abs(Math.sin(this.elapsed * 10 + ally.phase)) * 0.07;
+        } else if (ally.actionTimer <= 0) {
+          ally.action = 'idle';
+          ally.jumpY = 0;
+        }
+        const guestPower = (ally.classId === 'mage' || ally.classId === 'priest' ? allyProf.matk : allyProf.atk) * 0.65;
+        if (pad.skill && ally.skillCd <= 0) {
+          ally.skillCd = 4.2;
+          ally.action = 'skill';
+          ally.actionDuration = 0.48;
+          ally.actionTimer = 0.48;
+          if (ally.classId === 'priest') {
+            h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.3));
+            for (const c of this.companions) {
+              c.downed = false;
+              c.hp = Math.min(c.maxHp, c.hp + Math.round(c.maxHp * 0.35));
+            }
+            this.spawnMagicCircle(ally.x, ally.z, 4.4, 0x4ade80, 0xffdf00, 1.1, 2.0, 8);
+          } else {
+            const foe = this.findNearestEnemy(ally.x, ally.z, 12.0);
+            if (foe) {
+              this.damageMonster(foe, guestPower * 1.9, true, 0, 0, 3.2, 1.8, 0, getHeroClassDef(ally.classId).defaultElement, true, ally.classId === 'mage');
+            }
+          }
+        } else if (pad.attack && ally.attackCd <= 0) {
+          ally.attackCd = 0.65;
+          ally.action = 'attack';
+          ally.actionDuration = 0.3;
+          ally.actionTimer = 0.3;
+          const foe = this.findNearestEnemy(ally.x, ally.z, ally.classId === 'knight' || ally.classId === 'assassin' ? 3.8 : 11.5);
+          if (foe) {
+            this.damageMonster(foe, guestPower, false, 0, 0, 1.4, 0.4, 0, getHeroClassDef(ally.classId).defaultElement, true, ally.classId === 'mage' || ally.classId === 'priest');
+          }
+        }
+        continue;
       }
 
       // 1. Dodge out of Boss lightning red circles, charge lanes, and enemy windups
@@ -2368,10 +2555,25 @@ export class CombatWorld3D {
         continue;
       }
 
-      // 2. Priest Support Heal Priority (works everywhere!)
+      // 2. Priest Support Heal & Revive Priority!
       if (ally.classId === 'priest' && ally.skillCd <= 0) {
+        const downedAlly = this.companions.find((c) => c.downed);
         const lowHero = h.hp < h.maxHp * 0.78;
-        const lowAlly = this.companions.some((c) => c.hp < c.maxHp * 0.78);
+        const lowAlly = this.companions.some((c) => !c.downed && c.hp < c.maxHp * 0.78);
+        if (downedAlly) {
+          ally.skillCd = 6.5;
+          ally.action = 'skill';
+          ally.actionDuration = 0.52;
+          ally.actionTimer = 0.52;
+          downedAlly.downed = false;
+          downedAlly.hp = Math.round(downedAlly.maxHp * 0.5);
+          this.spawnMagicCircle(downedAlly.x, downedAlly.z, 3.6, 0x4ade80, 0xffdf00, 1.3, 2.2, 8);
+          this.overlay.spawnDamage(downedAlly.x, downedAlly.y + 2.5, downedAlly.z, downedAlly.hp, {
+            label: `✦ 復活術 · ${downedAlly.name}!`,
+            heal: true,
+          });
+          continue;
+        }
         if (lowHero || lowAlly) {
           ally.skillCd = 4.6;
           ally.action = 'skill';
@@ -2380,9 +2582,9 @@ export class CombatWorld3D {
           const healHero = Math.max(85, Math.round(h.maxHp * 0.26));
           h.hp = Math.min(h.maxHp, h.hp + healHero);
           for (const c of this.companions) {
-            c.hp = Math.min(c.maxHp, c.hp + Math.round(c.maxHp * 0.3));
+            if (!c.downed) c.hp = Math.min(c.maxHp, c.hp + Math.round(c.maxHp * 0.3));
           }
-          this.rings.push({ x: h.x, z: h.z, r0: 0.4, r1: 4.5, width: 0.55, hex: 0x4ade80, age: 0, duration: 0.46 });
+          this.spawnMagicCircle(h.x, h.z, 4.4, 0x4ade80, 0xffdf00, 1.0, 1.8, 8);
           this.pillars.push({ x: h.x, y: h.y, z: h.z, height: 8.5, radius: 0.85, hex: 0xfef08a, age: 0, duration: 0.5 });
           this.emitSparkBurst(h.x, h.y + 1.1, h.z, 20, 0x4ade80, 0xfef08a);
           this.overlay.spawnDamage(h.x, h.y + 2.6, h.z, healHero, { heal: true });
@@ -2390,7 +2592,7 @@ export class CombatWorld3D {
         }
       }
 
-      // 3. Acquire nearest enemy near Hero outside Safe Camp
+      // 3. Acquire nearest enemy near Hero outside Safe Sanctuary
       const target = heroInSafeCamp ? null : this.findNearestEnemy(h.x, h.z, 20.5);
       if (target) {
         const dx = target.x - ally.x;
@@ -2409,7 +2611,7 @@ export class CombatWorld3D {
           const moveSpd = ally.classId === 'assassin' || ally.classId === 'ninja' ? 6.2 : 5.3;
           const nx = ally.x + ally.dirX * moveSpd * dt;
           const nz = ally.z + ally.dirZ * moveSpd * dt;
-          if (!isInSafeCampArea(nx, nz)) {
+          if (!this.isInAnySafeSanctuary(nx, nz)) {
             const res = resolveWalkableMove(ally.x, ally.z, nx, nz, 0.4);
             ally.x = res.x;
             ally.z = res.z;
@@ -2419,7 +2621,7 @@ export class CombatWorld3D {
           ally.jumpY = Math.abs(Math.sin(this.elapsed * 9.5 + ally.phase)) * 0.07;
         } else if (dist <= desiredDist + 1.8) {
           ally.jumpY = 0;
-          const allyPower = (ally.classId === 'mage' || ally.classId === 'priest' ? h.matk : h.atk) * 0.5;
+          const allyPower = (ally.classId === 'mage' || ally.classId === 'priest' ? allyProf.matk : allyProf.atk) * 0.52;
           if (ally.skillCd <= 0) {
             ally.skillCd = 4.0 + ally.slot * 0.55;
             ally.action = 'skill';
@@ -2673,19 +2875,25 @@ export class CombatWorld3D {
     const h = this.hero;
     const cfg = ZONE_CONFIGS[this.world.zoneId] ?? ZONE_CONFIGS.southwind;
 
-    // AI Companion Overhead Mini Green HP Bars
+    // AI/LAN Companion Overhead Slim Bars
     for (const ally of this.companions) {
       const sheet = this.sprites.heroes.getActionSheet(ally.classId, ally.action);
+      const allyLv = this.progression.getMemberLoadout(ally.classId).level;
+      const guestTag = this.guestInputs[ally.slot] ? `P${ally.slot + 2}` : 'AI';
       this.overheadBars.push({
         wx: ally.x,
-        wy: ally.y + ally.jumpY + sheet.worldHeight + 0.16,
+        wy: ally.y + ally.jumpY + sheet.worldHeight + 0.14,
         wz: ally.z,
-        ratio: ally.hp / Math.max(1, ally.maxHp),
-        widthPx: 44,
-        fillColor: '#4ade80',
-        roHeaderTag: `🤝 ${ally.name}`,
+        footWy: ally.y + ally.jumpY + 0.04,
+        ratio: ally.downed ? 0 : ally.hp / Math.max(1, ally.maxHp),
+        widthPx: 64,
+        fillColor: ally.downed ? '#64748b' : '#4ade80',
+        levelLabel: String(allyLv),
+        shortName: ally.name,
+        roHeaderTag: `${guestTag} · ${ally.name}${ally.downed ? ' (倒地)' : ''}`,
         isElite: false,
         isAlly: true,
+        downed: Boolean(ally.downed),
       });
     }
 
@@ -2698,23 +2906,51 @@ export class CombatWorld3D {
       const spH = sheet.worldHeight * eliteScale;
       const masked = m.roDef.level >= h.level + 10;
       const isPassiveLow = m.roDef.level <= h.level - 10 && (m.provokedTimer ?? 0) <= 0;
+      const selected = m.id === this.selectedMobId;
+      const combatLeft = m.lastCombatTimer ?? 0;
+      const engaged = m.chasing || combatLeft > 0 || m.hp < m.maxHp || selected;
+      if (!engaged) {
+        this.overheadBars.push({
+          wx: m.x,
+          wy: m.y + m.jumpY + spH + 0.12,
+          wz: m.z,
+          footWy: m.y + 0.05,
+          ratio: 1,
+          widthPx: 72,
+          fillColor: roMeta.color,
+          levelLabel: masked ? '??' : String(m.roDef.level),
+          shortName: masked ? `?? ${m.name}` : m.name,
+          isElite: m.elite || masked,
+          idleOnly: true,
+          alpha: 0.92,
+        });
+        continue;
+      }
       const attrSizeTag = masked ? 'Lv.???' : formatRoAttrSizeTag(m.roDef);
+      const fadeAlpha =
+        m.chasing || selected ? 1 : Math.max(0.18, Math.min(1, combatLeft > 0 ? combatLeft / 1.1 : 0.72));
       this.overheadBars.push({
         wx: m.x,
         wy: m.y + m.jumpY + spH + 0.18,
         wz: m.z,
-        ratio: m.hp / m.maxHp,
-        widthPx: m.elite || masked ? 58 : 42,
+        footWy: m.y + 0.05,
+        ratio: m.hp / Math.max(1, m.maxHp),
+        widthPx: m.elite || masked ? 92 : 84,
         fillColor: masked ? '#ef4444' : m.elite ? '#facc15' : isPassiveLow ? '#94a3b8' : roMeta.color,
         badgeLabel: masked ? '??' : `${roMeta.label}${m.roDef.element.level}`,
         badgeColor: masked ? '#ef4444' : roMeta.color,
         badgeStroke: masked ? '#450a0a' : roMeta.stroke,
+        levelLabel: masked ? '??' : String(m.roDef.level),
+        shortName: m.name,
         roHeaderTag: masked
-          ? `☠ [??] 未知強敵 ${m.name}`
+          ? `☠ 未知強敵 ${m.name}`
           : m.elite
             ? `👑 ${attrSizeTag} ${m.name}`
             : `${attrSizeTag} ${m.name}`,
         isElite: m.elite || masked,
+        selected,
+        idleOnly: false,
+        alpha: fadeAlpha,
       });
     }
 
@@ -4878,6 +5114,11 @@ export class CombatWorld3D {
         if (h.invulnTimer <= 0 && Math.hypot(h.x - lz.x, h.z - lz.z) <= lz.radius) {
           this.damageHero(34);
         }
+        for (const ally of this.companions) {
+          if (!ally.downed && Math.hypot(ally.x - lz.x, ally.z - lz.z) <= lz.radius) {
+            this.damageCompanion(ally, ally.classId === 'knight' ? 18 : 26);
+          }
+        }
       }
       if (lz.elapsed >= lz.delay + 0.35) {
         this.lightningZones.splice(i, 1);
@@ -4948,6 +5189,7 @@ export class CombatWorld3D {
       m.ashTimer = Math.max(0, m.ashTimer - dt);
       m.chillTimer = Math.max(0, m.chillTimer - dt);
       m.provokedTimer = Math.max(0, (m.provokedTimer ?? 0) - dt);
+      m.lastCombatTimer = Math.max(0, (m.lastCombatTimer ?? 0) - dt);
       if (m.poisonTimer > 0) {
         m.poisonTimer = Math.max(0, m.poisonTimer - dt);
         m.poisonTickTimer -= dt;
@@ -4998,7 +5240,7 @@ export class CombatWorld3D {
       const isPassiveLowLv = m.kind === 'mob' && m.roDef.level <= h.level - 10 && (m.provokedTimer ?? 0) <= 0;
       const knightAlly = !heroSafe && !isPassiveLowLv
         ? this.companions.find(
-            (c) => c.classId === 'knight' && c.hp > c.maxHp * 0.16 && Math.hypot(c.x - m.x, c.z - m.z) < 12.0,
+            (c) => c.classId === 'knight' && !c.downed && c.hp > 0 && Math.hypot(c.x - m.x, c.z - m.z) < 12.0,
           )
         : undefined;
       const distHero = Math.hypot(h.x - m.x, h.z - m.z);
@@ -5058,11 +5300,13 @@ export class CombatWorld3D {
               this.damageHero(Math.round(m.contactDmg * (m.elite ? 1.45 : 1.25)));
             }
             if (aggroKnight && knightAlly && Math.hypot(knightAlly.x - wx, knightAlly.z - wz) <= m.windupRadius) {
-              const tankDmg = Math.max(3, Math.round(m.contactDmg * 0.55));
-              knightAlly.hp = Math.max(Math.round(knightAlly.maxHp * 0.12), knightAlly.hp - tankDmg);
-              knightAlly.action = 'hurt';
-              knightAlly.actionDuration = 0.24;
-              knightAlly.actionTimer = 0.24;
+              const tankDmg = Math.max(3, Math.round(m.contactDmg * 0.65));
+              this.damageCompanion(knightAlly, tankDmg);
+            }
+            for (const ally of this.companions) {
+              if (!ally.downed && ally !== knightAlly && Math.hypot(ally.x - wx, ally.z - wz) <= m.windupRadius) {
+                this.damageCompanion(ally, Math.round(m.contactDmg * 0.85));
+              }
             }
           }
         }
@@ -5087,11 +5331,8 @@ export class CombatWorld3D {
           } else {
             m.attackCd = 1.95;
             if (aggroKnight && knightAlly) {
-              const tankDmg = Math.max(2, Math.round(m.contactDmg * 0.45));
-              knightAlly.hp = Math.max(Math.round(knightAlly.maxHp * 0.12), knightAlly.hp - tankDmg);
-              knightAlly.action = 'hurt';
-              knightAlly.actionDuration = 0.24;
-              knightAlly.actionTimer = 0.24;
+              const tankDmg = Math.max(2, Math.round(m.contactDmg * 0.55));
+              this.damageCompanion(knightAlly, tankDmg);
             } else if (h.invulnTimer <= 0) {
               this.damageHero(m.contactDmg);
             }
@@ -5191,11 +5432,8 @@ export class CombatWorld3D {
           } else if (dist <= 2.85 && m.attackCd <= 0) {
             m.attackCd = 2.15;
             if (aggroKnight && knightAlly) {
-              const tankDmg = Math.max(4, Math.round(m.contactDmg * 0.55));
-              knightAlly.hp = Math.max(Math.round(knightAlly.maxHp * 0.12), knightAlly.hp - tankDmg);
-              knightAlly.action = 'hurt';
-              knightAlly.actionDuration = 0.24;
-              knightAlly.actionTimer = 0.24;
+              const tankDmg = Math.max(4, Math.round(m.contactDmg * 0.65));
+              this.damageCompanion(knightAlly, tankDmg);
             } else if (h.invulnTimer <= 0) {
               this.damageHero(m.contactDmg);
             }
@@ -5214,7 +5452,7 @@ export class CombatWorld3D {
 
   private damageHero(amount: number): void {
     const h = this.hero;
-    if (h.invulnTimer > 0 || this.progression.state.godMode) return;
+    if (h.invulnTimer > 0 || this.progression.state.godMode || this.wipeReviveTimer > 0) return;
 
     const p = this.combatProfile;
     const buffTotals = this.getActiveBuffTotals();
@@ -5238,7 +5476,7 @@ export class CombatWorld3D {
       return;
     }
 
-    const knightGuardBonus = this.companions.some((c) => c.classId === 'knight' && c.hp > c.maxHp * 0.15) ? 0.15 : 0;
+    const knightGuardBonus = this.companions.some((c) => c.classId === 'knight' && !c.downed && c.hp > 0) ? 0.15 : 0;
     const totalRed = Math.min(0.8, p.dmgRedPct + buffTotals.dmgRedPct + knightGuardBonus);
     let reduced = Math.max(1, Math.round(amount * (1 - totalRed)));
 
@@ -5287,9 +5525,28 @@ export class CombatWorld3D {
       return;
     }
 
-    h.hp = Math.max(1, h.hp - reduced);
+    h.hp = Math.max(0, h.hp - reduced);
     h.invulnTimer = 0.55;
     h.hitFlash = 0.9;
+    if (h.hp <= 0) {
+      const priestAlly = this.companions.find((c) => c.classId === 'priest' && !c.downed && c.skillCd <= 0);
+      if (priestAlly) {
+        priestAlly.skillCd = 12.0;
+        h.hp = Math.round(h.maxHp * 0.45);
+        h.invulnTimer = 1.6;
+        this.spawnMagicCircle(h.x, h.z, 4.8, 0x4ade80, 0xffdf00, 1.5, 2.2, 8);
+        this.overlay.spawnDamage(h.x, h.y + 2.8, h.z, h.hp, { label: '✦ 神官緊急復活術!', heal: true });
+        return;
+      }
+      this.wipeReviveTimer = 2.6;
+      h.invulnTimer = 3.0;
+      this.sound.playBossRoar();
+      this.overlay.spawnDamage(h.x, h.y + 2.9, h.z, 0, {
+        label: '☠ 全隊倒地滅團！即將返回安全點復活…',
+        color: '#fda4af',
+      });
+      return;
+    }
     if (h.state === 'idle' || h.state === 'run') {
       h.state = 'hurt';
       h.actionKey = 'hurt';
@@ -5339,11 +5596,11 @@ export class CombatWorld3D {
     const bossSizeBonus = p.affixSet.has('kn_bleed_wound') && m.roDef.size === 'large' ? 1.18 : 1.0;
     const weaponBossMult = m.kind === 'boss' ? 1 + weaponBonus.bossDmgPct : 1.0;
     // Boss Solo Penalty Aura: < 2 teammates reduces damage dealt by 38%; Tank(knight)+Healer(priest) grants +15% break bonus!
-    const hasTank = h.classId === 'knight' || this.companions.some((c) => c.classId === 'knight');
-    const hasHealer = h.classId === 'priest' || this.companions.some((c) => c.classId === 'priest');
+    const hasTank = h.classId === 'knight' || this.companions.some((c) => c.classId === 'knight' && !c.downed);
+    const hasHealer = h.classId === 'priest' || this.companions.some((c) => c.classId === 'priest' && !c.downed);
     const bossTeamMult =
       m.kind === 'boss'
-        ? this.companions.length < 2
+        ? this.companions.filter((c) => !c.downed).length < 2
           ? 0.62
           : hasTank && hasHealer
             ? 1.15
@@ -5358,6 +5615,8 @@ export class CombatWorld3D {
     m.hp -= finalDmg;
     m.hitFlash = 1.0;
     m.provokedTimer = 12.0;
+    m.lastCombatTimer = 3.6;
+    if (!fromChain) this.selectedMobId = m.id;
 
     const kbResist = m.kind === 'boss' ? 0.25 : m.elite ? 0.55 : 1.0;
     m.vx += kx * kbStrength * kbResist;
@@ -5915,14 +6174,25 @@ export class CombatWorld3D {
           aFrame = Math.floor(Math.max(0, prog) * allySheet.frames);
         }
       }
-      this.euler.set(tiltBack, camYaw, 0, 'YXZ');
+      this.euler.set(tiltBack, camYaw, ally.downed ? -0.35 : 0, 'YXZ');
       d.quaternion.setFromEuler(this.euler);
-      d.position.set(ally.x, ally.y + ally.jumpY + groundSeatOffset, ally.z);
-      d.scale.set(allySheet.worldWidth * 0.94, allySheet.worldHeight * 0.94, 1);
+      const downDrop = ally.downed ? -0.22 : 0;
+      d.position.set(ally.x, ally.y + ally.jumpY + groundSeatOffset + downDrop, ally.z);
+      d.scale.set(allySheet.worldWidth * 0.94, allySheet.worldHeight * (ally.downed ? 0.72 : 0.94), 1);
       d.updateMatrix();
       batch.mesh.setMatrixAt(0, d.matrix);
-      batch.dataAttr.setXYZW(0, allySheet.naturalFacing * ally.facing, 0, 1.0, ally.action === 'skill' ? 0.3 : 0);
-      batch.tintAttr.setXYZ(0, 1, 1, 1);
+      batch.dataAttr.setXYZW(
+        0,
+        allySheet.naturalFacing * ally.facing,
+        0,
+        ally.downed ? 0.62 : 1.0,
+        ally.action === 'skill' && !ally.downed ? 0.3 : 0,
+      );
+      if (ally.downed) {
+        batch.tintAttr.setXYZ(0, 0.45, 0.48, 0.54);
+      } else {
+        batch.tintAttr.setXYZ(0, 1, 1, 1);
+      }
       batch.frameAttr.setX(0, aFrame);
       batch.mesh.count = 1;
       batch.mesh.visible = true;
@@ -5930,7 +6200,7 @@ export class CombatWorld3D {
       batch.dataAttr.needsUpdate = true;
       batch.tintAttr.needsUpdate = true;
       batch.frameAttr.needsUpdate = true;
-      putShadow(ally.x, ally.y, ally.z, ally.jumpY, 1.72);
+      putShadow(ally.x, ally.y, ally.z, ally.jumpY, ally.downed ? 1.25 : 1.72);
     }
 
     // 2C. Camp & Portal Sanctuary NPCs (0..6, distance-culled > 48m)
@@ -6936,6 +7206,8 @@ export class CombatWorld3D {
         avatarUrl: renderAppearancePortraitDataUrl(c.classId, this.progression.getAppearance(c.classId)),
         hp: Math.max(0, Math.round(c.hp)),
         maxHp: Math.max(1, c.maxHp),
+        downed: Boolean(c.downed),
+        guestActive: Boolean(this.guestInputs[c.slot]),
       };
     });
 

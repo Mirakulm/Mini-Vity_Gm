@@ -261,6 +261,8 @@ export interface PartyMemberHudInfo {
   avatarUrl: string;
   hp: number;
   maxHp: number;
+  downed?: boolean;
+  guestActive?: boolean;
 }
 
 export type DifficultyMode = 'normal' | 'challenge' | 'extreme';
