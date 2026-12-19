@@ -2637,8 +2637,18 @@ export class CombatWorld3D {
         }
       }
 
-      // 3. Acquire nearest enemy near Hero outside Safe Sanctuary
-      const target = heroInSafeCamp ? null : this.findNearestEnemy(h.x, h.z, 20.5);
+      // 3. Acquire GM's active target (or nearest enemy) whenever hero is attacking or outside Safe Sanctuary
+      const heroAttacking = h.state === 'attack' || h.state.startsWith('skill');
+      const selectedTarget =
+        this.selectedMobId !== null
+          ? this.monsters.find(
+              (m) => m.alive && m.id === this.selectedMobId && Math.hypot(m.x - h.x, m.z - h.z) <= 26.0,
+            ) ?? null
+          : null;
+      const target =
+        heroAttacking || !heroInSafeCamp
+          ? selectedTarget ?? this.findNearestEnemy(h.x, h.z, heroAttacking ? 24.0 : 20.5)
+          : null;
       if (target) {
         const dx = target.x - ally.x;
         const dz = target.z - ally.z;
@@ -2646,17 +2656,22 @@ export class CombatWorld3D {
         const isRanged =
           ally.classId === 'mage' || ally.classId === 'archer' || ally.classId === 'priest' || ally.classId === 'ninja';
         const desiredDist =
-          ally.classId === 'knight' ? 2.2 : ally.classId === 'assassin' ? 2.1 : ally.classId === 'ninja' ? 7.2 : 9.5;
+          ally.classId === 'knight' ? 2.4 : ally.classId === 'assassin' ? 2.3 : ally.classId === 'ninja' ? 7.8 : 10.2;
         ally.dirX = dx / dist;
         ally.dirZ = dz / dist;
         const scrX = ally.dirX * Math.cos(camYaw) - ally.dirZ * Math.sin(camYaw);
         if (Math.abs(scrX) > 0.08) ally.facing = scrX >= 0 ? 1 : -1;
 
+        const skillCastRange = desiredDist + (isRanged ? 4.5 : 2.6);
+        if (heroAttacking && ally.skillCd > 1.2) {
+          ally.skillCd = Math.max(0, ally.skillCd - dt * 1.45);
+        }
+
         if (dist > desiredDist + 0.65 && ally.actionTimer <= 0) {
-          const moveSpd = ally.classId === 'assassin' || ally.classId === 'ninja' ? 6.2 : 5.3;
+          const moveSpd = (ally.classId === 'assassin' || ally.classId === 'ninja' ? 6.4 : 5.5) + (heroAttacking ? 1.2 : 0);
           const nx = ally.x + ally.dirX * moveSpd * dt;
           const nz = ally.z + ally.dirZ * moveSpd * dt;
-          if (!this.isInAnySafeSanctuary(nx, nz)) {
+          if (heroAttacking || !this.isInAnySafeSanctuary(nx, nz)) {
             const res = resolveWalkableMove(ally.x, ally.z, nx, nz, 0.4);
             ally.x = res.x;
             ally.z = res.z;
@@ -2664,24 +2679,29 @@ export class CombatWorld3D {
           }
           ally.action = 'move';
           ally.jumpY = Math.abs(Math.sin(this.elapsed * 9.5 + ally.phase)) * 0.07;
-        } else if (dist <= desiredDist + 1.8) {
-          ally.jumpY = 0;
+        }
+        if (dist <= skillCastRange) {
+          if (dist <= desiredDist + 0.65) ally.jumpY = 0;
           const allyLv = this.progression.getMemberLoadout(ally.classId).level;
           const allyPower = (ally.classId === 'mage' || ally.classId === 'priest' ? allyProf.matk : allyProf.atk) * 0.52;
           if (ally.skillCd <= 0) {
-            ally.skillCd = 4.0 + ally.slot * 0.55;
+            ally.skillCd = 2.8 + ally.slot * 0.45;
             ally.action = 'skill';
             ally.actionDuration = 0.48;
             ally.actionTimer = 0.48;
             const elemHex = ELEMENT_META[getHeroClassDef(ally.classId).defaultElement].hex;
             if (ally.classId === 'knight') {
+              this.spawnMagicCircle(ally.x, ally.z, 3.8, 0xfb923c, 0xfef08a, 0.75, 2.2, 6);
               this.rings.push({ x: ally.x, z: ally.z, r0: 0.4, r1: 4.4, width: 0.6, hex: 0xfb923c, age: 0, duration: 0.38 });
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 怒爆!', color: '#fdba74' });
               for (const m of this.monsters) {
-                if (m.alive && Math.hypot(m.x - ally.x, m.z - ally.z) <= 4.6) {
+                if (m.alive && Math.hypot(m.x - ally.x, m.z - ally.z) <= 4.8) {
                   this.damageMonster(m, allyPower * 1.4, true, (m.x - ally.x) / 3, (m.z - ally.z) / 3, 4.2, 2.2, 0, 'fire', true, false, 'fire', allyLv);
                 }
               }
             } else if (ally.classId === 'archer') {
+              this.spawnMagicCircle(ally.x, ally.z, 2.6, 0x34d399, 0xfef08a, 0.6, 2.4, 6);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 散射箭雨!', color: '#6ee7b7' });
               const baseAng = Math.atan2(ally.dirZ, ally.dirX);
               for (const off of [-0.16, 0, 0.16]) {
                 this.spawnProjectile({
@@ -2704,6 +2724,8 @@ export class CombatWorld3D {
                 });
               }
             } else if (ally.classId === 'mage') {
+              this.spawnMagicCircle(target.x, target.z, 3.3, 0xfb923c, 0xfef08a, 0.85, 2.6, 8);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 星火爆炎!', color: '#fcd34d' });
               this.spawnProjectile({
                 kind: 'bolt',
                 fromAlly: true,
@@ -2726,6 +2748,8 @@ export class CombatWorld3D {
                 homingId: target.id,
               });
             } else if (ally.classId === 'priest') {
+              this.spawnMagicCircle(target.x, target.z, 3.0, 0xfef08a, 0x38bdf8, 0.8, 2.2, 8);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 聖光審判!', color: '#fef08a' });
               this.spawnProjectile({
                 kind: 'holy_spear',
                 fromAlly: true,
@@ -2749,6 +2773,8 @@ export class CombatWorld3D {
                 homingId: target.id,
               });
             } else if (ally.classId === 'ninja') {
+              this.spawnMagicCircle(ally.x, ally.z, 2.6, 0x38bdf8, 0xc084fc, 0.65, 2.8, 6);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 風魔雙鏢!', color: '#7dd3fc' });
               const baseAng = Math.atan2(ally.dirZ, ally.dirX);
               for (const off of [-0.18, 0.18]) {
                 this.spawnProjectile({
@@ -2771,6 +2797,8 @@ export class CombatWorld3D {
                 });
               }
             } else {
+              this.spawnMagicCircle(target.x, target.z, 2.8, elemHex, 0xf43f5e, 0.65, 3.0, 6);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 音速十字斬!', color: '#fda4af' });
               const aimAng = Math.atan2(ally.dirZ, ally.dirX);
               this.slashes.push({
                 cx: ally.x + ally.dirX * 0.9,
@@ -2789,7 +2817,7 @@ export class CombatWorld3D {
               });
               this.damageMonster(target, allyPower * 1.55, true, ally.dirX, ally.dirZ, 3.0, 1.5, 0, getHeroClassDef(ally.classId).defaultElement, true, false, undefined, allyLv);
             }
-          } else if (ally.attackCd <= 0) {
+          } else if (dist <= desiredDist + 1.8 && ally.attackCd <= 0) {
             ally.attackCd = ally.classId === 'assassin' || ally.classId === 'ninja' ? 0.85 : 1.15;
             ally.action = 'attack';
             ally.actionDuration = 0.34;
