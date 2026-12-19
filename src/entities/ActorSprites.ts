@@ -106,35 +106,75 @@ const DEFAULT_ACTION_FPS: Record<HeroActionKey, { fps: number; loop: boolean }> 
   hurt: { fps: 14, loop: false },
 };
 
+let _activeImgLoads = 0;
+const _imgLoadQueue: Array<() => void> = [];
+const MAX_CONCURRENT_IMG_LOADS = 2;
+const IMG_PACING_MS = 90;
+
+function scheduleImgLoad(run: () => void): void {
+  if (_activeImgLoads < MAX_CONCURRENT_IMG_LOADS) {
+    _activeImgLoads++;
+    run();
+  } else {
+    _imgLoadQueue.push(run);
+  }
+}
+
+function releaseImgLoad(): void {
+  setTimeout(() => {
+    _activeImgLoads = Math.max(0, _activeImgLoads - 1);
+    const next = _imgLoadQueue.shift();
+    if (next) {
+      _activeImgLoads++;
+      next();
+    }
+  }, IMG_PACING_MS);
+}
+
+const RETRY_DELAYS_MS = [450, 1000, 1800, 3000];
+
 function loadImageTexture(
   url: string,
   fallbackFn: () => THREE.CanvasTexture,
   isSpriteSheet = false,
-): Promise<THREE.Texture> {
+): Promise<{ texture: THREE.Texture; isFallback: boolean }> {
   return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const tex = new THREE.Texture(img);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = THREE.ClampToEdgeWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
-      if (isSpriteSheet) {
-        // Disable mipmaps on horizontal strips so adjacent frames never bleed at low mip levels
-        tex.generateMipmaps = false;
-        tex.minFilter = THREE.LinearFilter;
-        tex.magFilter = THREE.LinearFilter;
-      } else {
-        tex.generateMipmaps = true;
-        tex.minFilter = THREE.LinearMipMapLinearFilter;
-        tex.magFilter = THREE.LinearFilter;
-        tex.anisotropy = 4;
-      }
-      tex.needsUpdate = true;
-      resolve(tex);
+    const attemptLoad = (attemptIdx: number): void => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const tex = new THREE.Texture(img);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.ClampToEdgeWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        if (isSpriteSheet) {
+          // Disable mipmaps on horizontal strips so adjacent frames never bleed at low mip levels
+          tex.generateMipmaps = false;
+          tex.minFilter = THREE.LinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+        } else {
+          tex.generateMipmaps = true;
+          tex.minFilter = THREE.LinearMipMapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.anisotropy = 4;
+        }
+        tex.needsUpdate = true;
+        releaseImgLoad();
+        resolve({ texture: tex, isFallback: false });
+      };
+      img.onerror = () => {
+        if (attemptIdx < RETRY_DELAYS_MS.length) {
+          const delay = RETRY_DELAYS_MS[attemptIdx];
+          releaseImgLoad();
+          setTimeout(() => scheduleImgLoad(() => attemptLoad(attemptIdx + 1)), delay);
+          return;
+        }
+        releaseImgLoad();
+        resolve({ texture: fallbackFn(), isFallback: true });
+      };
+      img.src = url;
     };
-    img.onerror = () => resolve(fallbackFn());
-    img.src = url;
+    scheduleImgLoad(() => attemptLoad(0));
   });
 }
 
@@ -275,9 +315,9 @@ export class HeroSheetLoader {
     const promise = Promise.all(
       ALL_HERO_ACTIONS.map(async (action) => {
         const spec = clsEntry?.actions?.[action];
-        const url = spec?.url ?? `./assets/heroes/${classId}_${action}.png`;
-        const tex = await loadImageTexture(url, () => drawHeroFallback(classId, action), true);
-        const frames = Math.max(1, spec?.frames ?? 1);
+        const url = spec?.url ?? `./assets/heroes/${classId}_${action}.webp`;
+        const { texture: tex, isFallback } = await loadImageTexture(url, () => drawHeroFallback(classId, action), true);
+        const frames = isFallback ? 1 : Math.max(1, spec?.frames ?? 1);
         tex.repeat.set(1 / frames, 1);
         const defMeta = DEFAULT_ACTION_FPS[action];
         return [
@@ -292,7 +332,7 @@ export class HeroSheetLoader {
             worldWidth: spec?.worldWidth ?? 2.48,
             worldHeight: spec?.worldHeight ?? 2.48,
             naturalFacing: spec?.naturalFacing ?? clsEntry?.naturalFacing ?? -1,
-            ready: true,
+            ready: !isFallback,
           } satisfies HeroSheetAsset,
         ] as const;
       }),
@@ -421,8 +461,8 @@ export class MobSheetLoader {
       sheetUrl: `./assets/mobs/${mobId}_sheet.webp`,
     };
 
-    const promise = loadImageTexture(meta.sheetUrl, () => drawRoMobFallback(roMob), true).then((tex) => {
-      const frames = Math.max(1, meta.frames);
+    const promise = loadImageTexture(meta.sheetUrl, () => drawRoMobFallback(roMob), true).then(({ texture: tex, isFallback }) => {
+      const frames = isFallback ? 1 : Math.max(1, meta.frames);
       tex.repeat.set(1 / frames, 1);
       const dims = computeMobWorldDimensions(meta.frameWidth, meta.frameHeight, roMob);
       const asset: MobSheetAsset = {
@@ -435,7 +475,7 @@ export class MobSheetLoader {
         worldWidth: dims.worldWidth,
         worldHeight: dims.worldHeight,
         naturalFacing: roMob.naturalFacing,
-        ready: true,
+        ready: !isFallback,
       };
       this.loadedAssets.set(mobId, asset);
       this.inflightLoads.delete(mobId);

@@ -344,7 +344,7 @@ export class HudController {
 
     const activeChipsHtml = [
       `<span class="party-slot-pill is-leader">👑 隊長：${heroDef.name}</span>`,
-      ...[0, 1].map((slot) => {
+      ...[0, 1, 2].map((slot) => {
         const cid = activeAllies[slot];
         if (!cid) return `<span class="party-slot-pill is-empty">＋ 空位 ${slot + 1}</span>`;
         const cDef = getHeroClassDef(cid);
@@ -357,7 +357,7 @@ export class HudController {
         const cDef = getHeroClassDef(cid);
         const role = ALLY_ROLE_META[cid];
         const recruited = activeAllies.includes(cid);
-        const full = !recruited && activeAllies.length >= 2;
+        const full = !recruited && activeAllies.length >= 3;
         return `
           <button
             type="button"
@@ -370,7 +370,7 @@ export class HudController {
                 <div class="prc-name">${cDef.name} <small>${RO_JOBS_DB[cid].tierTitle}</small></div>
                 <div class="prc-role">${role.tag}</div>
               </div>
-              <span class="prc-badge">${recruited ? '✓ 出戰中' : full ? '已滿員' : '＋招募'}</span>
+              <span class="prc-badge">${recruited ? '✓ 出戰中' : full ? '替換上場' : '＋招募'}</span>
             </div>
             <div class="prc-desc">${role.desc}</div>
           </button>
@@ -380,13 +380,15 @@ export class HudController {
 
     this.partyBodyModalEl.innerHTML = `
       <div class="party-active-strip">
-        <div class="party-strip-title">當前冒險小隊編制（點擊下方職業即可上陣／替換，AI 夥伴會主動跟隨、施放技能與躲避紅圈）</div>
+        <div class="party-strip-title">當前 4 人冒險小隊編制（隊長＋3 位 AI 夥伴，遠程會發射箭矢／魔彈／苦無、祭司會補血、騎士會扛怪）</div>
         <div class="party-slots-row">${activeChipsHtml}</div>
       </div>
       <div class="party-recruit-grid">${cardsHtml}</div>
       <div class="party-modal-footer">
-        <button type="button" id="btn-party-dismiss-all" class="modal-sub-btn">解散所有夥伴（單人挑戰）</button>
-        <button type="button" id="btn-party-recommended" class="npc-primary-btn">⚡ 一鍵推薦：坦克+補師組合</button>
+        <button type="button" id="btn-party-dismiss-all" class="modal-sub-btn">解散夥伴</button>
+        <button type="button" id="btn-party-balanced" class="npc-primary-btn">🛡️ 均衡4人(坦補雙輸出)</button>
+        <button type="button" id="btn-party-burst" class="modal-sub-btn">🔥 極限爆發</button>
+        <button type="button" id="btn-party-ranged" class="modal-sub-btn">🏹 遠程風箏</button>
       </div>
     `;
 
@@ -398,7 +400,7 @@ export class HudController {
         const idx = cur.indexOf(cid);
         if (idx !== -1) {
           cur.splice(idx, 1);
-        } else if (cur.length < 2) {
+        } else if (cur.length < 3) {
           cur.push(cid);
         } else {
           cur.shift();
@@ -416,13 +418,14 @@ export class HudController {
       this.renderPartyModal();
     });
 
-    this.partyBodyModalEl.querySelector('#btn-party-recommended')?.addEventListener('click', () => {
-      const prefOrder: HeroClassId[] = ['knight', 'priest', 'archer', 'mage'];
-      const rec = prefOrder.filter((c) => c !== heroCid).slice(0, 2);
-      this.store.setPartyCompanions(rec);
+    const applyPreset = (preset: 'balanced' | 'burst' | 'ranged'): void => {
+      this.store.gmApplyPartyPreset(preset);
       this.actions.onPartyChanged();
       this.renderPartyModal();
-    });
+    };
+    this.partyBodyModalEl.querySelector('#btn-party-balanced')?.addEventListener('click', () => applyPreset('balanced'));
+    this.partyBodyModalEl.querySelector('#btn-party-burst')?.addEventListener('click', () => applyPreset('burst'));
+    this.partyBodyModalEl.querySelector('#btn-party-ranged')?.addEventListener('click', () => applyPreset('ranged'));
   }
 
   private syncBagTabButtons(): void {
@@ -565,12 +568,15 @@ export class HudController {
         .join('');
     }
 
-    // 2. Left Party Tab (Hero + Live 0..2 AI Companion HP bars + Recruit CTA)
-    const partySig = `${snap.heroClass}:${snap.level}:${snap.hp}/${snap.maxHp}|` +
+    // 2. Left Party Tab (Hero + Live 0..3 AI Companion HP bars + Synergy + Recruit CTA)
+    const partySig = `${snap.heroClass}:${snap.level}:${snap.hp}/${snap.maxHp}|${snap.partySynergyLabel ?? ''}|` +
       snap.partyMembers.map((m) => `${m.classId}:${m.hp}/${m.maxHp}`).join(',');
     if (partySig !== this.lastPartySig) {
       this.lastPartySig = partySig;
       const heroHpPct = Math.max(0, Math.min(100, (snap.hp / Math.max(1, snap.maxHp)) * 100));
+      const synergyHtml = snap.partySynergyLabel
+        ? `<div class="party-synergy-note">${snap.partySynergyLabel}</div>`
+        : '';
       const alliesHtml =
         snap.partyMembers.length > 0
           ? snap.partyMembers
@@ -587,7 +593,7 @@ export class HudController {
                 `;
               })
               .join('')
-          : `<div class="party-empty-note">尚未招募隊友（最多 2 名 AI 協戰）</div>`;
+          : `<div class="party-empty-note">尚未招募隊友（最多 3 名 AI · 4 人共鬥）</div>`;
 
       this.partyBodyEl.innerHTML = `
         <div class="party-member-row is-leader">
@@ -598,8 +604,9 @@ export class HudController {
           </div>
         </div>
         ${alliesHtml}
+        ${synergyHtml}
         <button type="button" id="btn-open-party-modal" class="party-manage-btn">
-          🤝 編隊 / 招募 (${snap.partyMembers.length}/2)
+          🤝 編隊 / 招募 (${snap.partyMembers.length}/3)
         </button>
       `;
 

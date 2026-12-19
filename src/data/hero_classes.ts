@@ -38,7 +38,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     accentColor: '#0284c7',
     glowColor: '#38bdf8',
     perkSummary: 'HP +15% · 普攻揮砍範圍 +8%',
-    avatarUrl: './assets/heroes/knight_avatar.png',
+    avatarUrl: './assets/heroes/knight_avatar.webp',
     perks: {
       hpMult: 1.15,
       atkMult: 1.04,
@@ -62,7 +62,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     accentColor: '#ea580c',
     glowColor: '#fb923c',
     perkSummary: '技能 1~4 爆發威力 +15%',
-    avatarUrl: './assets/heroes/mage_avatar.png',
+    avatarUrl: './assets/heroes/mage_avatar.webp',
     perks: {
       hpMult: 0.96,
       atkMult: 1.0,
@@ -86,7 +86,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     accentColor: '#059669',
     glowColor: '#34d399',
     perkSummary: '攻速 +12% · 跑速 +8%',
-    avatarUrl: './assets/heroes/archer_avatar.png',
+    avatarUrl: './assets/heroes/archer_avatar.webp',
     perks: {
       hpMult: 1.0,
       atkMult: 1.02,
@@ -110,7 +110,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     accentColor: '#7c3aed',
     glowColor: '#c084fc',
     perkSummary: '暴擊率 +12% · 閃避突襲靈敏',
-    avatarUrl: './assets/heroes/assassin_avatar.png',
+    avatarUrl: './assets/heroes/assassin_avatar.webp',
     perks: {
       hpMult: 0.98,
       atkMult: 1.06,
@@ -134,7 +134,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     accentColor: '#d97706',
     glowColor: '#facc15',
     perkSummary: '每秒緩回 2% HP · 聖雷破魔 +10%',
-    avatarUrl: './assets/heroes/priest_avatar.png',
+    avatarUrl: './assets/heroes/priest_avatar.webp',
     perks: {
       hpMult: 1.08,
       atkMult: 1.0,
@@ -158,7 +158,7 @@ export const HERO_CLASSES: Record<HeroClassId, HeroClassDef> = {
     accentColor: '#0d9488',
     glowColor: '#2dd4bf',
     perkSummary: '技能冷卻恢復 +12% · 跑速 +6%',
-    avatarUrl: './assets/heroes/ninja_avatar.png',
+    avatarUrl: './assets/heroes/ninja_avatar.webp',
     perks: {
       hpMult: 1.0,
       atkMult: 1.04,

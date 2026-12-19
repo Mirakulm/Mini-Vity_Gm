@@ -246,7 +246,7 @@ export interface PotionHudSlot {
 }
 
 export interface WorldInteractPrompt {
-  kind: 'npc_ellie' | 'npc_recruiter' | 'crystal' | 'portal';
+  kind: 'npc_ellie' | 'npc_recruiter' | 'npc_merchant' | 'crystal' | 'portal';
   label: string;
   subHint: string;
   crystalIdx?: number;
@@ -262,6 +262,41 @@ export interface PartyMemberHudInfo {
   hp: number;
   maxHp: number;
 }
+
+export type DifficultyMode = 'normal' | 'challenge' | 'extreme';
+
+export const DIFFICULTY_META: Record<
+  DifficultyMode,
+  { label: string; shortLabel: string; hpMult: number; atkMult: number; expMult: number; speedMult: number; desc: string }
+> = {
+  normal: {
+    label: '標準 1×',
+    shortLabel: '標準',
+    hpMult: 1.0,
+    atkMult: 1.0,
+    expMult: 1.0,
+    speedMult: 1.0,
+    desc: '輕鬆體驗',
+  },
+  challenge: {
+    label: '挑戰 2.6×',
+    shortLabel: '挑戰',
+    hpMult: 2.6,
+    atkMult: 1.38,
+    expMult: 1.3,
+    speedMult: 1.12,
+    desc: '推薦！耐打連段與團隊配合',
+  },
+  extreme: {
+    label: '極限 5×',
+    shortLabel: '極限',
+    hpMult: 5.0,
+    atkMult: 1.9,
+    expMult: 1.85,
+    speedMult: 1.24,
+    desc: '四人組隊高壓共鬥挑戰',
+  },
+};
 
 export interface HudStateSnapshot {
   zoneId: ZoneId;
@@ -286,9 +321,13 @@ export interface HudStateSnapshot {
   matk: number;
   aspd: number;
   crit: number;
+  weaponName: string;
+  weaponBossDmgPct: number;
   freeSkillPoints: number;
   freeStatPoints: number;
   testMode: boolean;
+  difficulty: DifficultyMode;
+  godMode: boolean;
   kills: number;
   gold: number;
   starCores: number;
@@ -304,9 +343,10 @@ export interface HudStateSnapshot {
   buffs: ActiveBuffBadge[];
   companionLabel: string | null;
   partyMembers: PartyMemberHudInfo[];
+  partySynergyLabel: string | null;
   interactPrompt: WorldInteractPrompt | null;
   dodgeCooldown: { remaining: number; total: number; charges: number; maxCharges: number };
-  boss: { name: string; roTag: string; hp: number; maxHp: number; phase2: boolean } | null;
+  boss: { name: string; roTag: string; hp: number; maxHp: number; phase2: boolean; masked?: boolean } | null;
   quest: QuestSnapshot;
   heroPos: { x: number; z: number; dirX: number; dirZ: number };
   minimapMarkers: MinimapMarker[];

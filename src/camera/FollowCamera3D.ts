@@ -3,13 +3,20 @@ import { getTerrainHeight } from '../world/TerrainHeightmap';
 
 export type CameraMode = 'titleOrbit' | 'combat25d';
 
+export const CAMERA_ZOOM_PRESETS = [
+  { label: '近', dist: 14.0 },
+  { label: '中', dist: 20.0 },
+  { label: '遠', dist: 28.5 },
+  { label: '超遠', dist: 38.0 },
+] as const;
+
 export class FollowCamera3D {
   public readonly camera: THREE.PerspectiveCamera;
   public mode: CameraMode = 'titleOrbit';
   public yaw = -0.22;
   public pitch = 0.43;
 
-  private combatDist = 16.5;
+  private combatDist = 20.0;
   private curDist = 25.0;
   private curFov = 46;
   private curFocus = new THREE.Vector3(1.2, 2.2, -1.8);
@@ -27,7 +34,7 @@ export class FollowCamera3D {
 
   constructor(aspect = 16 / 9) {
     this.aspect = Math.max(0.3, aspect);
-    this.camera = new THREE.PerspectiveCamera(46, this.aspect, 0.25, 340);
+    this.camera = new THREE.PerspectiveCamera(46, this.aspect, 0.25, 680);
     this.camera.rotation.order = 'YXZ';
     this.snapToTitle();
   }
@@ -37,8 +44,8 @@ export class FollowCamera3D {
     this.yaw = -0.22;
     this.pitch = 0.44;
     const isPortrait = this.aspect < 0.92;
-    this.curDist = isPortrait ? 28.5 : 24.5;
-    this.curFov = isPortrait ? 56 : 46;
+    this.curDist = isPortrait ? 30.0 : 25.5;
+    this.curFov = isPortrait ? 56 : 47;
     this.curFocus.set(-28.0, getTerrainHeight(-28.0, 38.0) + 1.4, 38.0);
     this.computeCameraPos(this.curFocus, this.yaw, this.pitch, this.curDist, this.curPos);
     this.camera.fov = this.curFov;
@@ -50,6 +57,7 @@ export class FollowCamera3D {
 
   public setMode(nextMode: CameraMode): void {
     this.mode = nextMode;
+    this.fovKick = 0;
   }
 
   public resize(width: number, height: number): void {
@@ -60,15 +68,46 @@ export class FollowCamera3D {
 
   public zoomBy(deltaY: number): void {
     if (this.mode !== 'combat25d') return;
-    this.combatDist = THREE.MathUtils.clamp(this.combatDist + deltaY * 0.011, 10.5, 28.0);
+    this.combatDist = THREE.MathUtils.clamp(this.combatDist + deltaY * 0.015, 11.5, 42.0);
+  }
+
+  public setZoomDistance(dist: number): void {
+    this.combatDist = THREE.MathUtils.clamp(dist, 11.5, 42.0);
+  }
+
+  public getZoomDistance(): number {
+    return this.combatDist;
+  }
+
+  public getZoomPresetIndex(): number {
+    let best = 0;
+    let bestDiff = Infinity;
+    for (let i = 0; i < CAMERA_ZOOM_PRESETS.length; i++) {
+      const diff = Math.abs(this.combatDist - CAMERA_ZOOM_PRESETS[i].dist);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        best = i;
+      }
+    }
+    return best;
+  }
+
+  public getZoomPresetLabel(): string {
+    return CAMERA_ZOOM_PRESETS[this.getZoomPresetIndex()].label;
+  }
+
+  public cycleZoomPreset(): { label: string; dist: number } {
+    const nextIdx = (this.getZoomPresetIndex() + 1) % CAMERA_ZOOM_PRESETS.length;
+    const preset = CAMERA_ZOOM_PRESETS[nextIdx];
+    this.combatDist = preset.dist;
+    return { label: preset.label, dist: preset.dist };
   }
 
   public addImpulse(traumaDelta: number, fovKickDelta = 0): void {
     this.trauma = THREE.MathUtils.clamp(this.trauma + traumaDelta, 0, 1);
-    if (Math.abs(fovKickDelta) > Math.abs(this.fovKick)) {
-      this.fovKick = THREE.MathUtils.clamp(fovKickDelta, -6, 9);
-    } else {
-      this.fovKick = THREE.MathUtils.clamp(this.fovKick + fovKickDelta * 0.4, -6, 9);
+    const clamped = THREE.MathUtils.clamp(fovKickDelta, -0.8, 1.8);
+    if (Math.abs(clamped) > Math.abs(this.fovKick)) {
+      this.fovKick = clamped;
     }
   }
 
@@ -106,17 +145,22 @@ export class FollowCamera3D {
       paramSpeed = 3.2;
       focusSpeed = 3.6;
     } else {
+      const zoomNorm = THREE.MathUtils.clamp((this.combatDist - 14.0) / (38.0 - 14.0), 0, 1);
       goalYaw = -0.20;
-      goalPitch = isPortrait ? 0.60 : 0.56;
+      goalPitch = isPortrait
+        ? THREE.MathUtils.lerp(0.60, 0.44, zoomNorm)
+        : THREE.MathUtils.lerp(0.56, 0.39, zoomNorm);
       goalDist = this.combatDist * (isPortrait ? 1.22 : 1.0);
-      goalFov = isPortrait ? 58 : 46;
+      goalFov = isPortrait
+        ? THREE.MathUtils.lerp(58, 62, zoomNorm)
+        : THREE.MathUtils.lerp(45, 52, zoomNorm);
       this.targetFocus.set(
         focusWorldPos.x + lookLeadX * 1.05,
-        focusWorldPos.y + 1.08,
+        focusWorldPos.y + THREE.MathUtils.lerp(1.08, 1.85, zoomNorm),
         focusWorldPos.z + lookLeadZ * 1.05,
       );
       // < 0.85s crisp damped pull-in from Title Screen -> 2.5D combat framing
-      paramSpeed = 7.4;
+      paramSpeed = 6.8;
       focusSpeed = 10.5;
     }
 

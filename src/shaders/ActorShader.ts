@@ -4,11 +4,12 @@ import { PASTEL_COMMON_GLSL, type PastelEnvUniforms } from './PastelAtmosphere';
 export function createActorMaterial(
   env: PastelEnvUniforms,
   map: THREE.Texture,
-  options: { transparent?: boolean; alphaTest?: number; sheetFrames?: number } = {},
+  options: { transparent?: boolean; alphaTest?: number; sheetFrames?: number; paletteRemap?: number } = {},
 ): THREE.ShaderMaterial {
   const isTranslucent = Boolean(options.transparent);
-  const alphaCut = options.alphaTest ?? 0.36;
+  const alphaCut = options.alphaTest ?? 0.46;
   const sheetFrames = Math.max(1, options.sheetFrames ?? 1);
+  const paletteRemap = options.paletteRemap ?? 0;
 
   return new THREE.ShaderMaterial({
     uniforms: {
@@ -17,6 +18,11 @@ export function createActorMaterial(
       uTranslucent: { value: isTranslucent ? 1 : 0 },
       uAlphaCut: { value: alphaCut },
       uSheetFrames: { value: sheetFrames },
+      uPaletteRemap: { value: paletteRemap },
+      uHasAppear: { value: 0 },
+      uSkinMul: { value: new THREE.Vector3(1, 1, 1) },
+      uHairTint: { value: new THREE.Vector3(1, 1, 1) },
+      uRimTint: { value: new THREE.Vector3(1, 1, 1) },
     },
     transparent: isTranslucent,
     depthWrite: !isTranslucent,
@@ -55,6 +61,10 @@ export function createActorMaterial(
       uniform sampler2D uActorMap;
       uniform float uTranslucent;
       uniform float uAlphaCut;
+      uniform float uPaletteRemap;
+      uniform float uSheetFrames;
+      uniform float uHasAppear;
+      uniform vec3 uSkinMul, uHairTint, uRimTint;
       uniform vec4 uPointLights[4];
       uniform vec3 uPointColors[4];
       varying vec2 vUv;
@@ -70,30 +80,66 @@ export function createActorMaterial(
           discard;
         }
 
+        // Crisp 5-tap micro-sharpening so zoomed-in characters stay needle sharp (no misty haze!)
+        vec2 duv = vec2(0.0022 / max(1.0, uSheetFrames), 0.0032);
+        vec3 nSum = (
+          texture2D(uActorMap, vUv + vec2(duv.x, 0.0)).rgb +
+          texture2D(uActorMap, vUv - vec2(duv.x, 0.0)).rgb +
+          texture2D(uActorMap, vUv + vec2(0.0, duv.y)).rgb +
+          texture2D(uActorMap, vUv - vec2(0.0, duv.y)).rgb
+        ) * 0.25;
+        vec3 albedo = clamp(tex.rgb + (tex.rgb - nSum) * 0.42, 0.0, 1.0);
+
         vec3 delta = vPos - cameraPosition;
         float dist = length(delta);
         vec3 ray = delta / max(dist, 0.0001);
 
-        // Keep chibi & RO sprite art vibrant & crisp while receiving tree shadows and glowing skill lights
-        float sunLit = sampleSunShadow(vShadow, 0.85);
-        vec3 envLight = mix(vec3(0.84, 0.89, 0.98), vec3(1.04, 1.02, 0.98), sunLit);
+        // Selective outfit remap (e.g. Commander Raine: cobalt cape/armor -> royal scarlet-crimson)
+        if (uPaletteRemap > 0.5) {
+          float blueMask = smoothstep(0.04, 0.20, albedo.b - albedo.r) * smoothstep(0.01, 0.14, albedo.b - albedo.g * 0.85);
+          vec3 crimson = vec3(albedo.b * 0.96, albedo.g * 0.30, albedo.r * 0.42 + 0.04);
+          albedo = mix(albedo, crimson, blueMask * 0.96);
+        }
 
-        // Receive dynamic skill/crystal point lights on 2.5D characters & RO monsters
+        // Live character appearance tinting (skin tone + subtle hair/head accent for personal identity!)
+        if (uHasAppear > 0.5) {
+          float lumaA = dot(albedo, vec3(0.299, 0.587, 0.114));
+          // Skin tone mask: warm bright mid-high peach range
+          float skinMask = smoothstep(0.04, 0.16, albedo.r - albedo.b) * smoothstep(0.32, 0.62, lumaA) * smoothstep(0.01, 0.12, albedo.r - albedo.g * 0.92);
+          albedo = mix(albedo, clamp(albedo * uSkinMul, 0.0, 1.0), skinMask * 0.72);
+          // Hair / top-silhouette personal color blend
+          float topMask = smoothstep(0.55, 0.85, fract(vUv.y));
+          float midSat = smoothstep(0.10, 0.55, lumaA) * (1.0 - skinMask) * (1.0 - smoothstep(0.84, 0.97, lumaA));
+          albedo = mix(albedo, clamp(mix(albedo, uHairTint * (0.45 + lumaA * 1.15), 0.52), 0.0, 1.0), topMask * midSat * 0.58);
+        }
+
+        // Vivid saturation punch so sprites pop vividly off bright fantasy terrain
+        float aLuma = dot(albedo, vec3(0.299, 0.587, 0.114));
+        albedo = clamp(mix(vec3(aLuma), albedo, 1.18), 0.0, 1.0);
+
+        float sunLit = sampleSunShadow(vShadow, 0.85) * sampleCloudShadow(vPos.xz);
+        vec3 envLight = mix(vec3(0.84, 0.88, 0.98), vec3(1.08, 1.04, 0.98), sunLit);
+
         for (int i = 0; i < 4; i++) {
           vec3 l = uPointLights[i].xyz - vPos;
           float f = sat(1.0 - dot(l, l) * uPointLights[i].w);
-          envLight += uPointColors[i] * (f * f) * 0.62;
+          envLight += uPointColors[i] * (f * f) * 0.72;
         }
 
-        vec3 col = tex.rgb * vTint * envLight;
-        // Additive cyan/pastel glow boost for clones, dash afterimages, elites & skills
-        col += vTint * vData.w * 0.42;
-        // Hit-flash white punch
-        col = mix(col, vec3(1.0, 0.96, 0.94), sat(vData.y));
+        float aL = texture2D(uActorMap, vUv + vec2(-duv.x * 1.1, 0.0)).a;
+        float aR = texture2D(uActorMap, vUv + vec2(duv.x * 1.1, 0.0)).a;
+        float aU = texture2D(uActorMap, vUv + vec2(0.0, duv.y * 1.6)).a;
+        float edge = sat(1.0 - min(min(aL, aR), aU)) * step(0.24, tex.a);
 
-        col = applyPastelFog(col, vPos, ray, dist);
-        // Smooth coverage alpha for WebGL2 MSAA alphaToCoverage while writing crisp depth buffer
-        float outAlpha = uTranslucent < 0.5 ? sat((alpha - uAlphaCut) / (1.0 - uAlphaCut) * 0.65 + 0.35) : alpha;
+        vec3 col = albedo * vTint * envLight;
+        vec3 rimCol = uHasAppear > 0.5 ? mix(uSkyHorizon, uRimTint, 0.55) : mix(uSkyHorizon, uSunColor, 0.55);
+        col += rimCol * edge * 0.28 * (0.45 + 0.55 * sunLit);
+        col += vTint * vData.w * 0.52;
+        col = mix(col, vec3(1.0, 0.98, 0.95), sat(vData.y));
+
+        // Keep foreground characters crisp by reducing fog wash near camera
+        col = applyPastelFog(col, vPos, ray, max(0.0, dist - 22.0));
+        float outAlpha = uTranslucent < 0.5 ? sat((alpha - uAlphaCut) / (1.0 - uAlphaCut) * 0.85 + 0.15) : alpha;
         gl_FragColor = vec4(col, outAlpha);
         #include <colorspace_fragment>
       }

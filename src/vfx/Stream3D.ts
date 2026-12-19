@@ -104,7 +104,7 @@ export class Stream3D {
     this.v(a[0], a[1], a[2], colAB[0], colAB[1], colAB[2], alAB);
   }
 
-  /** Tapered 3D tilted crescent sword slash ribbon */
+  /** Feathered multi-layer 3D tilted crescent sword slash ribbon */
   public slashArc3D(
     cx: number,
     cy: number,
@@ -118,38 +118,49 @@ export class Stream3D {
     innerHex: number,
     outerHex: number,
     alpha: number,
-    steps = 22,
+    steps = 26,
   ): void {
-    const outerCol = lerpColor(outerHex, innerHex, 0.25);
-    const innerCol = lerpColor(innerHex, 0xffffff, 0.45);
+    const outerCol = lerpColor(outerHex, innerHex, 0.22);
+    const coreCol = lerpColor(innerHex, 0xffffff, 0.65);
+    const trailCol = lerpColor(outerHex, innerHex, 0.08);
     let prevOut: [number, number, number] = [0, 0, 0];
+    let prevMid: [number, number, number] = [0, 0, 0];
     let prevIn: [number, number, number] = [0, 0, 0];
     let prevAlpha = 0;
 
     for (let i = 0; i <= steps; i++) {
       const k = i / steps;
       const taper = Math.sin(k * Math.PI);
+      const leadBias = Math.pow(k, 0.68); // Brighter near leading blade tip
       const a = startAng + k * sweepAng;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
       const lxOut = ca * radius;
       const lzOut = sa * radius;
-      const wCur = width * (0.28 + 0.72 * taper);
-      const lxIn = ca * Math.max(0.25, radius - wCur);
-      const lzIn = sa * Math.max(0.25, radius - wCur);
+      const wCur = width * (0.20 + 0.80 * taper);
+      const lxMid = ca * Math.max(0.28, radius - wCur * 0.24);
+      const lzMid = sa * Math.max(0.28, radius - wCur * 0.24);
+      const lxIn = ca * Math.max(0.20, radius - wCur);
+      const lzIn = sa * Math.max(0.20, radius - wCur);
 
       const yOut = cy + lxOut * tiltX + lzOut * tiltZ;
+      const yMid = cy + lxMid * tiltX + lzMid * tiltZ;
       const yIn = cy + lxIn * tiltX + lzIn * tiltZ;
 
       const curOut: [number, number, number] = [cx + lxOut, yOut, cz + lzOut];
+      const curMid: [number, number, number] = [cx + lxMid, yMid, cz + lzMid];
       const curIn: [number, number, number] = [cx + lxIn, yIn, cz + lzIn];
-      const curAlpha = alpha * (0.18 + 0.82 * taper);
+      const curAlpha = alpha * taper * (0.42 + 0.58 * leadBias);
 
       if (i > 0) {
         const segA = (prevAlpha + curAlpha) * 0.5;
-        this.quad(prevOut, curOut, curIn, prevIn, outerCol, segA, innerCol, segA * 0.65);
+        // Thin luminous white-tinted blade spine
+        this.quad(prevOut, curOut, curMid, prevMid, coreCol, segA * 0.92, outerCol, segA * 0.65);
+        // Wide feathered translucent trail fading smoothly to 0
+        this.quad(prevMid, curMid, curIn, prevIn, outerCol, segA * 0.52, trailCol, 0.0);
       }
       prevOut = curOut;
+      prevMid = curMid;
       prevIn = curIn;
       prevAlpha = curAlpha;
     }
@@ -218,6 +229,82 @@ export class Stream3D {
         this.tri(center, prev, cur, col, alpha * 0.65, col, alpha);
       }
       prev = cur;
+    }
+  }
+
+  /** Multi-ring Sacred Mandala / Dharma / Arcane Floor Magic Circle (0 extra draw calls!) */
+  public magicCircle3D(
+    cx: number,
+    cz: number,
+    radius: number,
+    outerHex: number,
+    innerHex: number,
+    alpha: number,
+    spin: number,
+    yOffset = 0.09,
+    starPoints = 6,
+  ): void {
+    if (radius <= 0.25 || alpha <= 0.01) return;
+    // Outer twin runic rings
+    this.groundRing3D(cx, cz, radius, Math.max(0.14, radius * 0.065), outerHex, alpha * 0.96, yOffset, 0, Math.PI * 2, 32);
+    this.groundRing3D(cx, cz, radius * 0.84, Math.max(0.08, radius * 0.032), innerHex, alpha * 0.85, yOffset + 0.01, 0, Math.PI * 2, 28);
+    this.groundRing3D(cx, cz, radius * 0.42, Math.max(0.07, radius * 0.028), outerHex, alpha * 0.78, yOffset + 0.015, 0, Math.PI * 2, 22);
+    // Soft glowing center seal
+    this.groundDisc3D(cx, cz, radius * 0.36, innerHex, alpha * 0.26, yOffset, 18);
+
+    const colOut = lerpColor(outerHex, 0xffffff, 0.28);
+    const colIn = lerpColor(innerHex, 0xffffff, 0.42);
+    const cy = getWalkableHeight(cx, cz) + yOffset + 0.02;
+
+    const addGroundBar = (ax: number, az: number, bx: number, bz: number, halfW: number, col: [number, number, number], al: number) => {
+      const dx = bx - ax;
+      const dz = bz - az;
+      const len = Math.hypot(dx, dz) || 1;
+      const px = (-dz / len) * halfW;
+      const pz = (dx / len) * halfW;
+      this.quad(
+        [ax - px, cy, az - pz],
+        [ax + px, cy, az + pz],
+        [bx + px, cy, bz + pz],
+        [bx - px, cy, bz - pz],
+        col,
+        al,
+      );
+    };
+
+    // Inscribed twin rotated sacred star polygons (6-point hexagram or 8-point lotus mandala!)
+    const starR = radius * 0.82;
+    const barW = Math.max(0.045, radius * 0.026);
+    const halfStep = starPoints === 8 ? 3 : 2;
+    for (let i = 0; i < starPoints; i++) {
+      const a0 = spin + (i / starPoints) * Math.PI * 2;
+      const a1 = spin + ((i + halfStep) / starPoints) * Math.PI * 2;
+      addGroundBar(
+        cx + Math.cos(a0) * starR,
+        cz + Math.sin(a0) * starR,
+        cx + Math.cos(a1) * starR,
+        cz + Math.sin(a1) * starR,
+        barW,
+        colIn,
+        alpha * 0.92,
+      );
+    }
+
+    // Outer rune compass ticks (12 or 16 sacred script dashes between double rings)
+    const ticks = starPoints * 2;
+    for (let i = 0; i < ticks; i++) {
+      const a = -spin * 0.65 + (i / ticks) * Math.PI * 2;
+      const r0 = radius * 0.85;
+      const r1 = radius * 0.99;
+      addGroundBar(
+        cx + Math.cos(a) * r0,
+        cz + Math.sin(a) * r0,
+        cx + Math.cos(a) * r1,
+        cz + Math.sin(a) * r1,
+        barW * (i % 2 === 0 ? 1.35 : 0.72),
+        colOut,
+        alpha * (i % 2 === 0 ? 0.95 : 0.68),
+      );
     }
   }
 

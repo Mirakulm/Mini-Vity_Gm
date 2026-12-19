@@ -16,6 +16,23 @@ import {
 } from '../data/jobs_db';
 import { ALL_RO_MOB_LIST } from '../data/mob_db';
 import {
+  computeWeaponBonus,
+  getWeaponRefineCost,
+  getWeaponTierDef,
+  recommendWeaponForLevel,
+  type ComputedWeaponBonus,
+  type EquippedWeaponSave,
+} from '../data/weapons_db';
+import {
+  createDefaultAppearances,
+  EYE_COLOR_SWATCHES,
+  EYE_STYLE_OPTIONS,
+  HAIR_COLOR_SWATCHES,
+  HAIR_STYLE_OPTIONS,
+  SKIN_TONE_SWATCHES,
+  type HeroAppearance,
+} from '../data/appearance_db';
+import {
   CAMP_CENTER_X,
   CAMP_CENTER_Z,
   RUINS_CENTER_X,
@@ -26,6 +43,7 @@ import {
 import {
   HERO_CLASS_ORDER,
   ZONE_ORDER,
+  type DifficultyMode,
   type HeroClassId,
   type QuestSnapshot,
   type SkillPageIndex,
@@ -120,6 +138,8 @@ export interface PersistedSaveV7 {
   questIndex: number;
   questProgress: number;
   testMode: boolean;
+  difficulty: DifficultyMode;
+  godMode: boolean;
   activeSkillPage: SkillPageIndex;
   hudCollapsed: HudCollapsedState;
   potions: PotionInventory;
@@ -131,6 +151,8 @@ export interface PersistedSaveV7 {
   visitedZones: ZoneId[];
   chapter1: Chapter1StoryState;
   jobBuilds: Record<HeroClassId, ClassBuildSave>;
+  weapons: Record<HeroClassId, EquippedWeaponSave>;
+  appearances: Record<HeroClassId, HeroAppearance>;
 }
 
 const SAVE_STORAGE_KEY_V7 = 'pastel_stormblade_v3_m7_save';
@@ -159,6 +181,11 @@ function createDefaultJobBuilds(): Record<HeroClassId, ClassBuildSave> {
     priest: createDefaultBuildForClass('priest'),
     ninja: createDefaultBuildForClass('ninja'),
   };
+}
+
+function createDefaultWeapons(): Record<HeroClassId, EquippedWeaponSave> {
+  const mk = (): EquippedWeaponSave => ({ tier: 1, refine: 0, cards: [null, null] });
+  return { knight: mk(), mage: mk(), archer: mk(), assassin: mk(), priest: mk(), ninja: mk() };
 }
 
 function createDefaultHudState(): HudCollapsedState {
@@ -195,11 +222,13 @@ function createDefaultSave(): PersistedSaveV7 {
     jobExp: 0,
     jobExpToNext: 90,
     kills: 0,
-    gold: 120,
+    gold: 600,
     starCores: 2,
     questIndex: 0,
     questProgress: 0,
     testMode: false,
+    difficulty: 'challenge',
+    godMode: false,
     activeSkillPage: 0,
     hudCollapsed: createDefaultHudState(),
     potions: { hp: 15, sp: 15, awake: 6 },
@@ -207,10 +236,12 @@ function createDefaultSave(): PersistedSaveV7 {
     collectedCardIds: [],
     materials: {},
     mobKills: {},
-    partyCompanions: [],
+    partyCompanions: ['priest', 'archer', 'mage'],
     visitedZones: ['southwind'],
     chapter1: createDefaultChapter1(),
     jobBuilds: createDefaultJobBuilds(),
+    weapons: createDefaultWeapons(),
+    appearances: createDefaultAppearances(),
   };
 }
 
@@ -308,8 +339,13 @@ export class ProgressionStore {
       const partyCompanions = Array.isArray(parsed.partyCompanions)
         ? parsed.partyCompanions
             .filter((c): c is HeroClassId => HERO_CLASS_ORDER.includes(c as HeroClassId) && c !== heroClass)
-            .slice(0, 2)
+            .slice(0, 3)
         : [];
+
+      const difficulty: DifficultyMode =
+        parsed.difficulty === 'normal' || parsed.difficulty === 'challenge' || parsed.difficulty === 'extreme'
+          ? parsed.difficulty
+          : 'challenge';
 
       const visitedSet = new Set<string>(['southwind', zoneId]);
       if (Array.isArray(parsed.visitedZones)) {
@@ -363,6 +399,8 @@ export class ProgressionStore {
         questIndex: Math.max(0, Math.floor(parsed.questIndex ?? 0)),
         questProgress: Math.max(0, Math.floor(parsed.questProgress ?? 0)),
         testMode: Boolean(parsed.testMode),
+        difficulty,
+        godMode: Boolean(parsed.godMode),
         activeSkillPage: parsed.activeSkillPage === 1 ? 1 : 0,
         hudCollapsed: {
           buffBar: Boolean(hc.buffBar),
@@ -390,6 +428,45 @@ export class ProgressionStore {
         visitedZones: [...visitedSet],
         chapter1,
         jobBuilds: builds,
+        weapons: (() => {
+          const wDef = createDefaultWeapons();
+          const rawW = parsed.weapons;
+          if (rawW && typeof rawW === 'object') {
+            for (const cid of HERO_CLASS_ORDER) {
+              const e = rawW[cid];
+              if (e && typeof e === 'object') {
+                const t = Math.max(1, Math.min(6, Math.round(Number(e.tier) || 1))) as 1 | 2 | 3 | 4 | 5 | 6;
+                const ref = Math.max(0, Math.min(15, Math.round(Number(e.refine) || 0)));
+                const cards: [number | null, number | null] = [
+                  typeof e.cards?.[0] === 'number' ? e.cards[0] : null,
+                  typeof e.cards?.[1] === 'number' ? e.cards[1] : null,
+                ];
+                wDef[cid] = { tier: t, refine: ref, cards };
+              }
+            }
+          }
+          return wDef;
+        })(),
+        appearances: (() => {
+          const aDef = createDefaultAppearances();
+          const rawA = parsed.appearances;
+          if (rawA && typeof rawA === 'object') {
+            for (const cid of HERO_CLASS_ORDER) {
+              const e = rawA[cid];
+              if (e && typeof e === 'object') {
+                aDef[cid] = {
+                  gender: e.gender === 'male' || e.gender === 'female' ? e.gender : aDef[cid].gender,
+                  hairStyle: HAIR_STYLE_OPTIONS.some((o) => o.id === e.hairStyle) ? e.hairStyle : aDef[cid].hairStyle,
+                  hairColor: typeof e.hairColor === 'string' ? e.hairColor : aDef[cid].hairColor,
+                  skinTone: typeof e.skinTone === 'string' ? e.skinTone : aDef[cid].skinTone,
+                  eyeStyle: EYE_STYLE_OPTIONS.some((o) => o.id === e.eyeStyle) ? e.eyeStyle : aDef[cid].eyeStyle,
+                  eyeColor: typeof e.eyeColor === 'string' ? e.eyeColor : aDef[cid].eyeColor,
+                };
+              }
+            }
+          }
+          return aDef;
+        })(),
       };
     } catch {
       return createDefaultSave();
@@ -421,7 +498,7 @@ export class ProgressionStore {
   }
 
   public getSkillPointBudget(): number {
-    return 24 + (this.state.jobLevel - 1) * 2 + this.state.starCores * 2;
+    return 10 + (this.state.jobLevel - 1) * 2 + this.state.starCores * 2;
   }
 
   public getUsedSkillPoints(classId: HeroClassId = this.state.heroClass): number {
@@ -436,7 +513,7 @@ export class ProgressionStore {
   }
 
   public getStatPointBudget(): number {
-    return 40 + (this.state.level - 1) * 6;
+    return 10 + (this.state.level - 1) * 6;
   }
 
   public getUsedStatPoints(classId: HeroClassId = this.state.heroClass): number {
@@ -446,6 +523,14 @@ export class ProgressionStore {
 
   public getFreeStatPoints(classId: HeroClassId = this.state.heroClass): number {
     return Math.max(0, this.getStatPointBudget() - this.getUsedStatPoints(classId));
+  }
+
+  public getWeaponSave(classId: HeroClassId = this.state.heroClass): EquippedWeaponSave {
+    return this.state.weapons[classId] ?? { tier: 1, refine: 0, cards: [null, null] };
+  }
+
+  public getWeaponBonus(classId: HeroClassId = this.state.heroClass): ComputedWeaponBonus {
+    return computeWeaponBonus(classId, this.getWeaponSave(classId));
   }
 
   public getCardCollectionBonus(): { cards: number; atkBonus: number; matkBonus: number; hpBonus: number; critBonusPct: number } {
@@ -470,9 +555,14 @@ export class ProgressionStore {
       prof.atk += cardBonus.atkBonus;
       prof.matk += cardBonus.matkBonus;
       prof.maxHp += cardBonus.hpBonus;
-      prof.hpRegenPct += 0;
       prof.critPct = Math.min(0.85, prof.critPct + cardBonus.critBonusPct);
     }
+    const wb = this.getWeaponBonus(classId);
+    prof.atk += wb.atk;
+    prof.matk += wb.matk;
+    prof.maxHp += wb.maxHp;
+    prof.critPct = Math.min(0.9, prof.critPct + wb.critPct);
+    prof.aspdMult = Math.min(2.6, prof.aspdMult * (1 + wb.aspdPct));
     return prof;
   }
 
@@ -744,9 +834,323 @@ export class ProgressionStore {
   public setPartyCompanions(companions: HeroClassId[]): void {
     const clean = companions
       .filter((c, i, arr) => c !== this.state.heroClass && arr.indexOf(c) === i)
-      .slice(0, 2);
+      .slice(0, 3);
     this.state.partyCompanions = clean;
     this.save();
+  }
+
+  public setDifficulty(mode: DifficultyMode): void {
+    if (this.state.difficulty !== mode) {
+      this.state.difficulty = mode;
+      this.save();
+    }
+  }
+
+  public setGodMode(enabled: boolean): void {
+    if (this.state.godMode !== enabled) {
+      this.state.godMode = enabled;
+      this.save();
+    }
+  }
+
+  public gmSetBaseLevel(lv: number): void {
+    const clamped = Math.max(1, Math.min(180, Math.round(lv)));
+    this.state.level = clamped;
+    this.state.exp = 0;
+    this.state.expToNext = Math.max(120, Math.round(120 * Math.pow(1.16, Math.min(clamped - 1, 60))));
+    this.save();
+  }
+
+  public gmSetJobLevel(lv: number): void {
+    const clamped = Math.max(1, Math.min(99, Math.round(lv)));
+    this.state.jobLevel = clamped;
+    this.state.jobExp = 0;
+    this.state.jobExpToNext = Math.max(90, Math.round(90 * Math.pow(1.15, Math.min(clamped - 1, 55))));
+    this.save();
+  }
+
+  public gmSetSkillLevel(classId: HeroClassId, skillId: string, lv: number): boolean {
+    const sk = getSkillById(classId, skillId);
+    if (!sk) return false;
+    const b = this.getBuild(classId);
+    const clamped = Math.max(0, Math.min(sk.maxLv, Math.round(lv)));
+    if (clamped === 0) {
+      delete b.skillLevels[skillId];
+      for (let i = 0; i < b.hotbar.length; i++) {
+        if (b.hotbar[i] === skillId) b.hotbar[i] = null;
+      }
+    } else {
+      const wasZero = (b.skillLevels[skillId] ?? 0) === 0;
+      b.skillLevels[skillId] = clamped;
+      if (wasZero && sk.type !== 'passive' && !b.hotbar.includes(skillId)) {
+        const emptyIdx = b.hotbar.findIndex((x) => x === null);
+        if (emptyIdx !== -1) b.hotbar[emptyIdx] = skillId;
+      }
+    }
+    this.save();
+    return true;
+  }
+
+  public gmMaxAllSkills(classId: HeroClassId): void {
+    const job = RO_JOBS_DB[classId];
+    const b = this.getBuild(classId);
+    for (const sk of job.skillTree) {
+      b.skillLevels[sk.id] = sk.maxLv;
+      if (sk.type !== 'passive' && !b.hotbar.includes(sk.id)) {
+        const emptyIdx = b.hotbar.findIndex((x) => x === null);
+        if (emptyIdx !== -1) b.hotbar[emptyIdx] = sk.id;
+      }
+    }
+    this.save();
+  }
+
+  public gmResetSkillsToOne(classId: HeroClassId): void {
+    const job = RO_JOBS_DB[classId];
+    const b = this.getBuild(classId);
+    for (const sk of job.skillTree) {
+      if ((b.skillLevels[sk.id] ?? 0) > 1) {
+        b.skillLevels[sk.id] = 1;
+      } else if (sk.type !== 'passive' && sk.tier === 1) {
+        b.skillLevels[sk.id] = 1;
+      }
+    }
+    this.save();
+  }
+
+  public buyOrEquipWeapon(classId: HeroClassId, tier: 1 | 2 | 3 | 4 | 5 | 6): { ok: boolean; reason?: string } {
+    const cur = this.getWeaponSave(classId);
+    if (cur.tier >= tier) {
+      return { ok: false, reason: '已裝備同階或更高階武器' };
+    }
+    const def = getWeaponTierDef(classId, tier);
+    if (this.state.level < def.unlockLv && !this.state.testMode) {
+      return { ok: false, reason: `需要 Base Lv.${def.unlockLv}` };
+    }
+    if (this.state.gold < def.costGold) {
+      return { ok: false, reason: `金幣不足（需要 ${def.costGold} G）` };
+    }
+    this.state.gold -= def.costGold;
+    this.state.weapons[classId] = {
+      tier,
+      refine: Math.min(15, cur.refine),
+      cards: [...cur.cards] as [number | null, number | null],
+    };
+    this.save();
+    return { ok: true };
+  }
+
+  public refineWeapon(classId: HeroClassId): { ok: boolean; refine?: number; cost?: number; reason?: string } {
+    const cur = this.getWeaponSave(classId);
+    if (cur.refine >= 15) return { ok: false, reason: '已達最高精煉 +15' };
+    const cost = getWeaponRefineCost(cur.tier, cur.refine);
+    if (this.state.gold < cost) return { ok: false, reason: `金幣不足（需要 ${cost} G）` };
+    this.state.gold -= cost;
+    cur.refine += 1;
+    this.state.weapons[classId] = cur;
+    this.save();
+    return { ok: true, refine: cur.refine, cost };
+  }
+
+  public socketWeaponCard(classId: HeroClassId, slotIdx: 0 | 1, mobId: number): boolean {
+    if (!this.state.collectedCardIds.includes(mobId)) return false;
+    const cur = this.getWeaponSave(classId);
+    cur.cards[slotIdx] = mobId;
+    this.state.weapons[classId] = cur;
+    this.save();
+    return true;
+  }
+
+  public unsocketWeaponCard(classId: HeroClassId, slotIdx: 0 | 1): void {
+    const cur = this.getWeaponSave(classId);
+    cur.cards[slotIdx] = null;
+    this.state.weapons[classId] = cur;
+    this.save();
+  }
+
+  public getAppearance(classId: HeroClassId = this.state.heroClass): HeroAppearance {
+    return this.state.appearances[classId] ?? createDefaultAppearances()[classId];
+  }
+
+  public setAppearance(classId: HeroClassId, patch: Partial<HeroAppearance>): void {
+    const cur = this.getAppearance(classId);
+    this.state.appearances[classId] = { ...cur, ...patch };
+    this.save();
+  }
+
+  public randomizeAppearance(classId: HeroClassId): HeroAppearance {
+    const pick = <T,>(arr: T[]): T => arr[Math.floor(Math.random() * arr.length)];
+    const next: HeroAppearance = {
+      gender: Math.random() < 0.5 ? 'male' : 'female',
+      hairStyle: pick(HAIR_STYLE_OPTIONS).id,
+      hairColor: pick(HAIR_COLOR_SWATCHES).hex,
+      skinTone: pick(SKIN_TONE_SWATCHES).hex,
+      eyeStyle: pick(EYE_STYLE_OPTIONS).id,
+      eyeColor: pick(EYE_COLOR_SWATCHES).hex,
+    };
+    this.state.appearances[classId] = next;
+    this.save();
+    return next;
+  }
+
+  public spendGold(amount: number): boolean {
+    const cost = Math.max(0, Math.round(amount));
+    if (this.state.gold < cost) return false;
+    this.state.gold -= cost;
+    this.save();
+    return true;
+  }
+
+  public buyPotionBundle(kind: keyof PotionInventory, amount: number, cost: number): boolean {
+    if (this.state.gold < cost) return false;
+    this.state.gold -= cost;
+    this.state.potions[kind] = Math.min(999, this.state.potions[kind] + amount);
+    this.save();
+    return true;
+  }
+
+  /**
+   * GM One-click full build setup: sets Base/Job Lv, full level-scaled stats & school skills,
+   * gem tier, recommended weapon tier + refine, unlocks level-matched cards, and sockets top 2 cards
+   * across Hero AND active squad companions so the team immediately reflects that power bracket.
+   */
+  public gmApplyFullLevelPreset(lv: number): {
+    level: number;
+    jobLevel: number;
+    weaponName: string;
+    unlockedCards: number;
+  } {
+    const clampedLv = Math.max(1, Math.min(180, Math.round(lv)));
+    const clampedJobLv = Math.max(1, Math.min(99, Math.round(clampedLv * 0.65)));
+    this.state.level = clampedLv;
+    this.state.exp = 0;
+    this.state.expToNext = Math.max(120, Math.round(120 * Math.pow(1.16, Math.min(clampedLv - 1, 60))));
+    this.state.jobLevel = clampedJobLv;
+    this.state.jobExp = 0;
+    this.state.jobExpToNext = Math.max(90, Math.round(90 * Math.pow(1.15, Math.min(clampedJobLv - 1, 55))));
+    this.state.gold = Math.max(this.state.gold, 2500 + clampedLv * 450);
+    this.state.starCores = Math.max(this.state.starCores, Math.min(30, 2 + Math.floor(clampedLv / 8)));
+    this.state.potions = {
+      hp: Math.max(this.state.potions.hp, 30),
+      sp: Math.max(this.state.potions.sp, 30),
+      awake: Math.max(this.state.potions.awake, 15),
+    };
+
+    const gemTier: GemTier = clampedLv >= 80 ? 3 : clampedLv >= 30 ? 2 : 1;
+    const recWeapon = recommendWeaponForLevel(clampedLv);
+
+    // Unlock up to 8 level-matched cards (including at least 1 Boss card when lv >= 25)
+    const maxCardLv = Math.max(15, clampedLv + 5);
+    const eligible = ALL_RO_MOB_LIST.filter((m) => m.level <= maxCardLv)
+      .sort((a, b) => (b.isBoss ? 1 : 0) - (a.isBoss ? 1 : 0) || b.level - a.level);
+    const chosenCards = eligible.slice(0, clampedLv >= 60 ? 10 : clampedLv >= 25 ? 6 : 4);
+    for (const mob of chosenCards) {
+      const cardName = `${mob.name}卡`;
+      if (!this.state.collectedCards.includes(cardName)) this.state.collectedCards.push(cardName);
+      if (!this.state.collectedCardIds.includes(mob.id)) this.state.collectedCardIds.push(mob.id);
+    }
+    const topTwo: [number | null, number | null] = [
+      chosenCards[0]?.id ?? null,
+      chosenCards[1]?.id ?? null,
+    ];
+
+    // Apply full scaled build, gem tier, weapon & socketed cards to ALL 6 classes so party sync & switching stay consistent
+    for (const cid of HERO_CLASS_ORDER) {
+      const job = RO_JOBS_DB[cid];
+      const b = this.getBuild(cid);
+      const school = job.schools.find((s) => s.id === b.schoolId) ?? job.schools[0];
+      b.schoolId = school.id;
+
+      let skillBudget = this.getSkillPointBudget();
+      const nextLevels: Record<string, number> = {};
+      for (const tier of [1, 2, 3] as const) {
+        for (const sk of job.skillTree) {
+          if (sk.tier !== tier) continue;
+          const want = school.recommendedSkills[sk.id] ?? (sk.type !== 'passive' ? 3 : 2);
+          if (want <= 0 || skillBudget <= 0) continue;
+          if (sk.prereq && (nextLevels[sk.prereq.skillId] ?? 0) < sk.prereq.lv) continue;
+          const give = Math.min(sk.maxLv, Math.max(1, want), skillBudget);
+          nextLevels[sk.id] = give;
+          skillBudget -= give;
+        }
+      }
+      b.skillLevels = nextLevels;
+      b.hotbar = school.recommendedHotbar.map((sid) => (sid && (nextLevels[sid] ?? 0) > 0 ? sid : null));
+      // Ensure active skills occupy hotbar slots if empty
+      for (const sk of job.skillTree) {
+        if (sk.type === 'passive' || (b.skillLevels[sk.id] ?? 0) <= 0) continue;
+        if (!b.hotbar.includes(sk.id)) {
+          const empty = b.hotbar.findIndex((x) => x === null);
+          if (empty !== -1) b.hotbar[empty] = sk.id;
+        }
+      }
+      b.affixes = [...school.recommendedAffixes];
+      const setDef = RO_GEM_SETS.find((g) => g.id === school.recommendedGemSetId) ?? RO_GEM_SETS[0];
+      b.gemSlots = [
+        { gemId: setDef.requiredGems[0], tier: gemTier },
+        { gemId: setDef.requiredGems[1], tier: gemTier },
+        { gemId: setDef.requiredGems[2], tier: gemTier },
+      ];
+      b.stats = allocateStatsByWeights(this.getStatPointBudget(), school.statWeights);
+
+      this.state.weapons[cid] = {
+        tier: recWeapon.tier,
+        refine: recWeapon.refine,
+        cards: [...topTwo] as [number | null, number | null],
+      };
+    }
+
+    this.save();
+    return {
+      level: clampedLv,
+      jobLevel: clampedJobLv,
+      weaponName: this.getWeaponBonus(this.state.heroClass).name,
+      unlockedCards: chosenCards.length,
+    };
+  }
+
+  /** One-click party formation & gear sync (balanced / burst / ranged) */
+  public gmApplyPartyPreset(preset: 'balanced' | 'burst' | 'ranged'): HeroClassId[] {
+    const desiredOrder: HeroClassId[] =
+      preset === 'balanced'
+        ? ['knight', 'priest', 'archer', 'mage']
+        : preset === 'burst'
+          ? ['knight', 'assassin', 'mage', 'ninja']
+          : ['priest', 'archer', 'mage', 'ninja'];
+    const companions = desiredOrder.filter((c) => c !== this.state.heroClass).slice(0, 3);
+    if (companions.length < 3) {
+      for (const fallback of HERO_CLASS_ORDER) {
+        if (fallback !== this.state.heroClass && !companions.includes(fallback)) {
+          companions.push(fallback);
+          if (companions.length >= 3) break;
+        }
+      }
+    }
+    this.state.partyCompanions = companions;
+
+    // Sync teammate weapons & gem tiers to hero level so the whole squad scales together
+    const rec = recommendWeaponForLevel(this.state.level);
+    const heroCards = this.getWeaponSave(this.state.heroClass).cards;
+    const gemTier: GemTier = this.state.level >= 80 ? 3 : this.state.level >= 30 ? 2 : 1;
+    for (const cid of companions) {
+      const job = RO_JOBS_DB[cid];
+      const b = this.getBuild(cid);
+      const school = job.schools.find((s) => s.id === b.schoolId) ?? job.schools[0];
+      const setDef = RO_GEM_SETS.find((g) => g.id === school.recommendedGemSetId) ?? RO_GEM_SETS[0];
+      b.gemSlots = [
+        { gemId: setDef.requiredGems[0], tier: gemTier },
+        { gemId: setDef.requiredGems[1], tier: gemTier },
+        { gemId: setDef.requiredGems[2], tier: gemTier },
+      ];
+      b.stats = allocateStatsByWeights(this.getStatPointBudget(), school.statWeights);
+      this.state.weapons[cid] = {
+        tier: Math.max(this.state.weapons[cid]?.tier ?? 1, rec.tier) as 1 | 2 | 3 | 4 | 5 | 6,
+        refine: Math.max(this.state.weapons[cid]?.refine ?? 0, rec.refine),
+        cards: [...heroCards] as [number | null, number | null],
+      };
+    }
+
+    this.save();
+    return companions;
   }
 
   public setTestMode(enabled: boolean): void {

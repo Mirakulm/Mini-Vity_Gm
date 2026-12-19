@@ -1,10 +1,17 @@
 import * as THREE from 'three';
 import {
   CAMP_CENTER_X,
+  RUINS_CENTER_X,
+  RUINS_CENTER_Z,
   getWalkableHeight,
   isInSafeCampArea,
+  isPositionWalkable,
   resolveWalkableMove,
+  riverCenterZ,
+  riverHalfWidth,
+  snapToWalkable,
 } from '../world/TerrainHeightmap';
+import { AutoPathfinder } from '../world/AutoPathfinder';
 import { SouthwindHighlands } from '../world/SouthwindHighlands';
 import { ZONE_CONFIGS } from '../world/ZoneConfigs';
 import { SculptBuilder } from '../world/GeometryBuilder';
@@ -21,6 +28,7 @@ import type { PastelEnvUniforms } from '../shaders/PastelAtmosphere';
 import { Stream3D } from '../vfx/Stream3D';
 import {
   CombatOverlay2D,
+  type EdgeWaypoint,
   type OverheadBar,
   type WorldPromptTag,
 } from '../vfx/CombatOverlay2D';
@@ -47,10 +55,14 @@ import {
   type RoElementType,
   type RoMobRecord,
 } from '../data/mob_db';
+import { getBiomeMerchantMeta, type ShopBlessingDef } from '../data/weapons_db';
+import { computeAppearanceShaderParams, renderAppearancePortraitDataUrl } from '../data/appearance_db';
 import {
+  DIFFICULTY_META,
   ELEMENT_META,
   ELEMENT_ORDER,
   type ActiveBuffBadge,
+  type DifficultyMode,
   type ElementType,
   type EquippedSkillHudSlot,
   type HeroActionKey,
@@ -78,6 +90,35 @@ type HeroState =
   | 'skill4'
   | 'hurt';
 
+interface ActiveProjectile {
+  kind: 'arrow' | 'bolt' | 'holy_spear' | 'shuriken';
+  fromAlly?: boolean;
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  prevX: number;
+  prevY: number;
+  prevZ: number;
+  speed: number;
+  age: number;
+  maxAge: number;
+  dmg: number;
+  heavy: boolean;
+  elem: ElementType;
+  roElem: RoElementType;
+  isMagic: boolean;
+  hex: number;
+  coreHex: number;
+  splashRadius: number;
+  piercing: boolean;
+  homingId: number | null;
+  hitIds: Set<number>;
+  spin: number;
+}
+
 interface MonsterUnit {
   id: number;
   mobId: number;
@@ -85,6 +126,12 @@ interface MonsterUnit {
   kind: 'mob' | 'boss';
   elite: boolean;
   isRuinsElite?: boolean;
+  isTelegrapher?: boolean;
+  windupTimer: number;
+  windupDuration: number;
+  windupRadius: number;
+  windupTargetX: number;
+  windupTargetZ: number;
   name: string;
   x: number;
   y: number;
@@ -116,6 +163,7 @@ interface MonsterUnit {
   poisonTimer: number;
   chillTimer: number;
   poisonTickTimer: number;
+  provokedTimer?: number;
 }
 
 interface GoldenChestUnit {
@@ -150,13 +198,13 @@ interface PuzzleCrystalUnit {
 }
 
 interface CampNpcUnit {
-  id: 'ellie' | 'recruiter';
+  id: 'ellie' | 'recruiter' | 'merchant';
   name: string;
   roleTitle: string;
   x: number;
   y: number;
   z: number;
-  classId: 'archer' | 'knight';
+  classId: 'archer' | 'knight' | 'priest';
   facing: number;
 }
 
@@ -399,7 +447,8 @@ interface BossChargeLane {
 export interface CombatEvents {
   onCameraImpulse: (power: number, fovKick?: number) => void;
   onZoneChanged?: (zoneId: ZoneId) => void;
-  onInteractNpc?: (npcId: 'ellie' | 'recruiter') => void;
+  onInteractNpc?: (npcId: 'ellie' | 'recruiter' | 'merchant') => void;
+  onBossPhase2?: () => void;
 }
 
 interface InstancedActorBatch {
@@ -411,7 +460,7 @@ interface InstancedActorBatch {
 }
 
 const MAX_SPECIES_SLOTS = 7;
-const MAX_INSTANCES_PER_SPECIES = 10;
+const MAX_INSTANCES_PER_SPECIES = 28;
 
 function makeActorQuadGeo(): THREE.BufferGeometry {
   const geo = new THREE.PlaneGeometry(1, 1);
@@ -538,8 +587,8 @@ export class CombatWorld3D {
 
   private readonly heroBody: InstancedActorBatch;
   private readonly heroGhosts: InstancedActorBatch;
-  private readonly companionBatches: [InstancedActorBatch, InstancedActorBatch];
-  private readonly npcBatches: [InstancedActorBatch, InstancedActorBatch];
+  private readonly companionBatches: [InstancedActorBatch, InstancedActorBatch, InstancedActorBatch];
+  private readonly npcBatches: InstancedActorBatch[];
   private readonly mobSpeciesSlots: InstancedActorBatch[] = [];
   private readonly chestMesh: THREE.InstancedMesh;
   private readonly crateMesh: THREE.InstancedMesh;
@@ -557,6 +606,7 @@ export class CombatWorld3D {
   private readonly rings: ActiveGroundRing[] = [];
   private readonly pillars: ActivePillarVfx[] = [];
   private readonly orbs: Skill2Orb[] = [];
+  private readonly projectiles: ActiveProjectile[] = [];
   private readonly cloneStages: Skill3Stage[] = [];
   private readonly vortexes: Skill4Vortex[] = [];
   private readonly tornadoes: ActiveHomingTornado[] = [];
@@ -571,6 +621,27 @@ export class CombatWorld3D {
   private readonly overheadBars: OverheadBar[] = [];
   private readonly worldTags: WorldPromptTag[] = [];
   private readonly minimapMarkers: MinimapMarker[] = [];
+  private readonly edgeWaypoints: EdgeWaypoint[] = [];
+  private readonly lootBeams: Array<{
+    x: number;
+    y: number;
+    z: number;
+    hex: number;
+    age: number;
+    duration: number;
+    width: number;
+  }> = [];
+  private readonly magicCircles: Array<{
+    x: number;
+    z: number;
+    radius: number;
+    outerHex: number;
+    innerHex: number;
+    age: number;
+    duration: number;
+    spinSpeed: number;
+    starPoints: number;
+  }> = [];
 
   private readonly skillCdsById = new Map<string, { remaining: number; total: number }>();
   private readonly activeBuffs = new Map<string, ActiveBuffEffect>();
@@ -588,6 +659,9 @@ export class CombatWorld3D {
   private pendingClassRequest: HeroClassId | null = null;
   private hitstopTimer = 0;
   private slowMoTimer = 0;
+  private perfectCounterTimer = 0;
+  private lastAttackClass: HeroClassId = 'knight';
+  private lastAttackStep = 1;
   private portalArrivalCooldown = 2.0;
   private shrineCooldown = 0;
   private shrineBuffTimer = 0;
@@ -608,6 +682,18 @@ export class CombatWorld3D {
   private activeDashRoElem: RoElementType = 'wind';
   private activeDashIsMagic = false;
   private readonly skill1HitIds = new Set<number>();
+  private autoLastX = 0;
+  private autoLastZ = 0;
+  private autoCheckTimer = 0;
+  private autoStuckTimer = 0;
+  private autoBypassTimer = 0;
+  private autoSteerSign: 1 | -1 = 1;
+  private readonly autoBlacklistMobs = new Map<number, number>();
+  private readonly autoBlacklistChests = new Map<number, number>();
+  private autoActiveTargetMobId: number | null = null;
+  private autoActiveTargetChestIdx: number | null = null;
+  private autoForcePathRecompute = false;
+  private readonly autoPathfinder = new AutoPathfinder();
 
   constructor(
     private readonly world: SouthwindHighlands,
@@ -642,7 +728,7 @@ export class CombatWorld3D {
     this.heroGhosts.mesh.visible = false;
     world.scene.add(this.heroGhosts.mesh);
 
-    this.companionBatches = [0, 1].map((slot) => {
+    this.companionBatches = [0, 1, 2].map((slot) => {
       const b = createActorBatch(env, initIdleSheet.texture, 1, `AiCompanion_${slot}`, {
         transparent: false,
         renderOrder: 4,
@@ -652,9 +738,9 @@ export class CombatWorld3D {
       b.mesh.visible = false;
       world.scene.add(b.mesh);
       return b;
-    }) as [InstancedActorBatch, InstancedActorBatch];
+    }) as [InstancedActorBatch, InstancedActorBatch, InstancedActorBatch];
 
-    this.npcBatches = [0, 1].map((slot) => {
+    this.npcBatches = [0, 1, 2, 3, 4, 5].map((slot) => {
       const b = createActorBatch(env, initIdleSheet.texture, 1, `CampNpc_${slot}`, {
         transparent: false,
         renderOrder: 4,
@@ -664,7 +750,7 @@ export class CombatWorld3D {
       b.mesh.visible = false;
       world.scene.add(b.mesh);
       return b;
-    }) as [InstancedActorBatch, InstancedActorBatch];
+    });
 
     // Reusable 7-slot pool for active zone RO Monster & MVP Sprite Sheets
     const seedSheet = sprites.mobSheets.getSheet(1062);
@@ -813,23 +899,26 @@ export class CombatWorld3D {
     };
     const prevBySlot = new Map(this.companions.map((c) => [c.slot, c]));
     this.companions.length = 0;
+    const wingAngles = [-2.05, 2.05, Math.PI];
+    const wingDists = [2.85, 2.85, 3.65];
 
-    allyClasses.slice(0, 2).forEach((cid, slot) => {
+    allyClasses.slice(0, 3).forEach((cid, slot) => {
       void this.sprites.heroes.preloadClass(cid);
       const clsDef = getHeroClassDef(cid);
       const prev = prevBySlot.get(slot);
-      const maxHp = Math.max(220, Math.round(this.hero.maxHp * (cid === 'knight' ? 1.45 : 0.92)));
-      const ang = slot === 0 ? -2.3 : 2.3;
-      const sx = this.hero.x + Math.cos(ang) * 2.6;
-      const sz = this.hero.z + Math.sin(ang) * 2.6;
+      const maxHp = Math.max(240, Math.round(this.hero.maxHp * (cid === 'knight' ? 1.5 : 0.96)));
+      const ang = wingAngles[slot] ?? Math.PI;
+      const dist = wingDists[slot] ?? 3.2;
+      const sx = this.hero.x + Math.cos(ang) * dist;
+      const sz = this.hero.z + Math.sin(ang) * dist;
       this.companions.push({
         slot,
         classId: cid,
         name: clsDef.name,
         roleLabel: roleMap[cid],
-        x: prev && Math.hypot(prev.x - this.hero.x, prev.z - this.hero.z) < 22 ? prev.x : sx,
+        x: prev && Math.hypot(prev.x - this.hero.x, prev.z - this.hero.z) < 24 ? prev.x : sx,
         y: getWalkableHeight(sx, sz),
-        z: prev && Math.hypot(prev.x - this.hero.x, prev.z - this.hero.z) < 22 ? prev.z : sz,
+        z: prev && Math.hypot(prev.x - this.hero.x, prev.z - this.hero.z) < 24 ? prev.z : sz,
         jumpY: 0,
         facing: this.hero.facing,
         dirX: this.hero.dirX,
@@ -837,19 +926,88 @@ export class CombatWorld3D {
         action: 'idle',
         actionTimer: 0,
         actionDuration: 0.4,
-        attackCd: 0.4 + slot * 0.25,
-        skillCd: 2.2 + slot * 1.1,
+        attackCd: 0.35 + slot * 0.22,
+        skillCd: 2.0 + slot * 0.9,
         hp: prev && prev.classId === cid ? Math.min(maxHp, prev.hp) : maxHp,
         maxHp,
-        phase: slot * 1.7,
+        phase: slot * 1.45,
       });
     });
+  }
+
+  public isInAnySafeSanctuary(x: number, z: number): boolean {
+    if (isInSafeCampArea(x, z)) return true;
+    const cfg = ZONE_CONFIGS[this.world.zoneId];
+    if (!cfg) return false;
+    for (const pt of cfg.portals) {
+      if (Math.hypot(x - pt.x, z - pt.z) <= 7.8) return true;
+    }
+    return false;
+  }
+
+  private computeBossTargetHp(roBoss: RoMobRecord, diffMeta: (typeof DIFFICULTY_META)[DifficultyMode]): number {
+    // Calibrated so a well-paired, geared 4-player team needs ~30–45 seconds on default 挑戰 (challenge) difficulty
+    const estHeroAtkAtBossLv = 24 + roBoss.level * 6.8;
+    const estSquadDps = estHeroAtkAtBossLv * 2.5;
+    const diffScale = diffMeta.hpMult / DIFFICULTY_META.challenge.hpMult;
+    const target36sHp = estSquadDps * 36 * diffScale;
+    const baseFloor = roBoss.hp * 4.2 * diffScale;
+    return Math.max(4800, Math.round(Math.max(baseFloor, target36sHp)));
+  }
+
+  public applyShopBlessing(def: ShopBlessingDef): void {
+    const isMight = def.id === 'bless_might';
+    const isGuard = def.id === 'bless_guard';
+    const isHaste = def.id === 'bless_haste';
+    this.activeBuffs.set(def.id, {
+      id: def.id,
+      icon: def.icon,
+      label: def.name,
+      remaining: def.durationSec,
+      duration: def.durationSec,
+      color: def.color,
+      atkPct: isMight ? 0.25 : 0,
+      matkPct: isMight ? 0.25 : 0,
+      aspdPct: isHaste ? 0.28 : 0,
+      movePct: isHaste ? 0.14 : 0,
+      critBonus: isHaste ? 12 : 0,
+      dmgRedPct: isGuard ? 0.22 : 0,
+      kyrieShield: isGuard ? Math.round(this.hero.maxHp * 0.25) : 0,
+      cdRateBonus: isHaste ? 0.15 : 0,
+    });
+    this.spawnMagicCircle(this.hero.x, this.hero.z, 4.6, 0xffdf00, 0x00e5ff, 1.35, 2.2, 8);
+    this.sound.playLevelUp();
+    this.overlay.spawnDamage(this.hero.x, this.hero.y + 3.0, this.hero.z, 0, {
+      label: `${def.icon} 全隊祝福・${def.name}!`,
+      color: def.color,
+    });
+  }
+
+  private spawnMagicCircle(
+    x: number,
+    z: number,
+    radius: number,
+    outerHex: number,
+    innerHex: number,
+    duration = 1.15,
+    spinSpeed = 1.6,
+    starPoints = 8,
+  ): void {
+    if (this.magicCircles.length > 24) this.magicCircles.shift();
+    this.magicCircles.push({ x, z, radius, outerHex, innerHex, age: 0, duration, spinSpeed, starPoints });
   }
 
   public getActiveInteractPrompt(): WorldInteractPrompt | null {
     const h = this.hero;
     for (const npc of this.npcs) {
-      if (Math.hypot(npc.x - h.x, npc.z - h.z) <= 4.4) {
+      if (Math.hypot(npc.x - h.x, npc.z - h.z) <= 4.8) {
+        if (npc.id === 'merchant') {
+          return {
+            kind: 'npc_merchant',
+            label: `🏪 與${npc.name}交易 [F]`,
+            subHint: `${npc.roleTitle} · 藥水／祝福／武器鍛造`,
+          };
+        }
         return {
           kind: npc.id === 'ellie' ? 'npc_ellie' : 'npc_recruiter',
           label: npc.id === 'ellie' ? '💬 與巡林官艾莉對話 [F]' : '🤝 招募 AI 冒險夥伴 [F]',
@@ -890,6 +1048,10 @@ export class CombatWorld3D {
     }
     if (prompt.kind === 'npc_recruiter') {
       this.events.onInteractNpc?.('recruiter');
+      return true;
+    }
+    if (prompt.kind === 'npc_merchant') {
+      this.events.onInteractNpc?.('merchant');
       return true;
     }
     if (prompt.kind === 'crystal' && prompt.crystalIdx !== undefined) {
@@ -1075,6 +1237,32 @@ export class CombatWorld3D {
     this.warpToZone('thunder_altar');
   }
 
+  public gmSyncLevelsAndStats(): void {
+    const s = this.progression.state;
+    const h = this.hero;
+    h.level = s.level;
+    h.exp = s.exp;
+    h.expToNext = s.expToNext;
+    this.syncStatsFromStore(true);
+    this.syncPartyFromStore();
+    this.sound.playSkill1Ding();
+  }
+
+  public gmApplyDifficulty(mode: DifficultyMode): void {
+    const meta = DIFFICULTY_META[mode];
+    for (const m of this.monsters) {
+      const ratio = m.maxHp > 0 ? Math.min(1, m.hp / m.maxHp) : 1;
+      const nextMax =
+        m.kind === 'boss'
+          ? this.computeBossTargetHp(m.roDef, meta)
+          : Math.max(55, Math.round((m.isRuinsElite ? m.roDef.hp * 2.8 : m.roDef.hp * 2.1) * meta.hpMult));
+      m.maxHp = nextMax;
+      m.hp = m.alive ? Math.max(1, Math.round(nextMax * ratio)) : nextMax;
+      m.contactDmg = Math.max(4, Math.round(m.roDef.atk * meta.atkMult));
+    }
+    this.sound.playSkill1Ding();
+  }
+
   public warpToZone(targetZone: ZoneId, forceRebuild = false): void {
     if (!forceRebuild && this.world.zoneId === targetZone && this.monsters.length > 0) return;
 
@@ -1082,6 +1270,15 @@ export class CombatWorld3D {
     void this.sprites.mobSheets.preloadZone(targetZone);
 
     this.world.loadZone(targetZone);
+    this.autoCheckTimer = 0;
+    this.autoStuckTimer = 0;
+    this.autoBypassTimer = 0;
+    this.autoForcePathRecompute = false;
+    this.autoPathfinder.invalidate();
+    this.autoBlacklistMobs.clear();
+    this.autoBlacklistChests.clear();
+    this.autoActiveTargetMobId = null;
+    this.autoActiveTargetChestIdx = null;
     this.progression.setZone(targetZone);
     this.populateZoneEntities(targetZone);
     this.events.onZoneChanged?.(targetZone);
@@ -1089,16 +1286,7 @@ export class CombatWorld3D {
     const cfg = ZONE_CONFIGS[targetZone];
     const meta = ELEMENT_META[cfg.themeElement];
     this.sound.playSkill1Ding();
-    this.rings.push({
-      x: this.hero.x,
-      z: this.hero.z,
-      r0: 0.5,
-      r1: 4.8,
-      width: 0.65,
-      hex: meta.hex,
-      age: 0,
-      duration: 0.52,
-    });
+    this.spawnMagicCircle(this.hero.x, this.hero.z, 5.0, meta.hex, 0xffdf00, 1.4, 2.0, 8);
     this.emitSparkBurst(this.hero.x, this.hero.y + 1.3, this.hero.z, 32, meta.hex, 0xffffff);
     this.overlay.spawnDamage(this.hero.x, this.hero.y + 3.1, this.hero.z, 0, {
       label: `抵達 · ${cfg.name}`,
@@ -1120,6 +1308,7 @@ export class CombatWorld3D {
     this.rings.length = 0;
     this.pillars.length = 0;
     this.orbs.length = 0;
+    this.projectiles.length = 0;
     this.cloneStages.length = 0;
     this.vortexes.length = 0;
     this.tornadoes.length = 0;
@@ -1131,6 +1320,7 @@ export class CombatWorld3D {
     this.sanctuaries.length = 0;
     this.lightningZones.length = 0;
     this.chargeLanes.length = 0;
+    this.magicCircles.length = 0;
 
     this.portalArrivalCooldown = 2.4;
     this.shrineCooldown = 0;
@@ -1172,6 +1362,26 @@ export class CombatWorld3D {
       });
     }
 
+    // Biome-themed Safe Sanctuary Merchants at every warp portal
+    const merchantMeta = getBiomeMerchantMeta(cfg.biome);
+    void this.sprites.heroes.preloadClass('priest');
+    for (const portal of cfg.portals) {
+      if (this.npcs.length >= 6) break;
+      const mx0 = portal.x + (portal.x > 0 ? -2.4 : 2.4);
+      const mz0 = portal.z + (portal.z < 0 ? 1.8 : -1.8);
+      const safeM = snapToWalkable(mx0, mz0, 0.55);
+      this.npcs.push({
+        id: 'merchant',
+        name: merchantMeta.name,
+        roleTitle: merchantMeta.roleTitle,
+        x: safeM.x,
+        y: getWalkableHeight(safeM.x, safeM.z),
+        z: safeM.z,
+        classId: 'priest',
+        facing: safeM.x <= portal.x ? 1 : -1,
+      });
+    }
+
     // Chapter 1 Northwest Unbalanced Elemental Crystals (Southwind)
     const ch1 = this.progression.state.chapter1;
     for (const cr of cfg.crystals) {
@@ -1185,32 +1395,41 @@ export class CombatWorld3D {
       });
     }
 
+    const diffMeta = DIFFICULTY_META[this.progression.state.difficulty];
+
     cfg.monsters.forEach((sp, idx) => {
       const roDef = getRoMobById(sp.mobId);
       const isElite = Boolean(sp.elite);
-      const hp = roDef.hp;
-      const sy = getWalkableHeight(sp.x, sp.z);
+      const hp = Math.max(55, Math.round(roDef.hp * (isElite ? 2.55 : 2.1) * diffMeta.hpMult));
+      const safe = snapToWalkable(sp.x, sp.z, 0.55);
+      const sy = getWalkableHeight(safe.x, safe.z);
       this.monsters.push({
         id: this.nextEntityId++,
         mobId: roDef.id,
         roDef,
         kind: 'mob',
         elite: isElite,
+        isTelegrapher: isElite || idx % 3 === 0,
+        windupTimer: 0,
+        windupDuration: 0,
+        windupRadius: isElite ? 2.85 : 2.35,
+        windupTargetX: safe.x,
+        windupTargetZ: safe.z,
         name: sp.eliteTitle ?? roDef.name,
-        x: sp.x,
+        x: safe.x,
         y: sy,
-        z: sp.z,
-        spawnX: sp.x,
-        spawnZ: sp.z,
+        z: safe.z,
+        spawnX: safe.x,
+        spawnZ: safe.z,
         vx: 0,
         vz: 0,
         vy: 0,
         jumpY: 0,
-        facing: sp.x > 0 ? -1 : 1,
+        facing: safe.x > 0 ? -1 : 1,
         hp,
         maxHp: hp,
         speed: roDef.moveSpeed,
-        contactDmg: roDef.atk,
+        contactDmg: Math.max(4, Math.round(roDef.atk * diffMeta.atkMult)),
         alive: true,
         chasing: false,
         animSeed: idx * 1.37,
@@ -1227,29 +1446,18 @@ export class CombatWorld3D {
         poisonTimer: 0,
         chillTimer: 0,
         poisonTickTimer: 0,
+        provokedTimer: 0,
       });
     });
 
-    // If Southwind 3/3 crystals were activated earlier, restore pending Ruins Secret Chest / Elite Guardian
+    // If Southwind 3/3 crystals were activated earlier, restore pending Elite Guardian (no ground chests)
     if (cfg.id === 'southwind' && ch1.crystals.every(Boolean)) {
-      if (!ch1.ruinsChestOpened && cfg.ruinsHiddenChestSpot) {
-        const [rx, rz] = cfg.ruinsHiddenChestSpot;
-        this.chests.push({
-          id: this.nextEntityId++,
-          x: rx,
-          y: getWalkableHeight(rx, rz),
-          z: rz,
-          opened: false,
-          respawnTimer: 0,
-          isRoyal: true,
-          isRuinsSecret: true,
-          phase: 0.6,
-        });
-      }
       if (!ch1.eliteKilled && cfg.ruinsEliteSpawn) {
         const sp = cfg.ruinsEliteSpawn;
         const roDef = getRoMobById(sp.mobId);
-        const sy = getWalkableHeight(sp.x, sp.z);
+        const safe = snapToWalkable(sp.x, sp.z, 0.55);
+        const sy = getWalkableHeight(safe.x, safe.z);
+        const eHp = Math.max(120, Math.round(roDef.hp * 2.8 * diffMeta.hpMult));
         this.monsters.push({
           id: this.nextEntityId++,
           mobId: roDef.id,
@@ -1257,21 +1465,27 @@ export class CombatWorld3D {
           kind: 'mob',
           elite: true,
           isRuinsElite: true,
+          isTelegrapher: true,
+          windupTimer: 0,
+          windupDuration: 0,
+          windupRadius: 3.1,
+          windupTargetX: safe.x,
+          windupTargetZ: safe.z,
           name: sp.eliteTitle ?? `遺跡守衛·${roDef.name}`,
-          x: sp.x,
+          x: safe.x,
           y: sy,
-          z: sp.z,
-          spawnX: sp.x,
-          spawnZ: sp.z,
+          z: safe.z,
+          spawnX: safe.x,
+          spawnZ: safe.z,
           vx: 0,
           vz: 0,
           vy: 0,
           jumpY: 0,
           facing: 1,
-          hp: Math.round(roDef.hp * 1.45),
-          maxHp: Math.round(roDef.hp * 1.45),
+          hp: eHp,
+          maxHp: eHp,
           speed: roDef.moveSpeed,
-          contactDmg: roDef.atk,
+          contactDmg: Math.max(6, Math.round(roDef.atk * diffMeta.atkMult)),
           alive: true,
           chasing: false,
           animSeed: 2.1,
@@ -1288,20 +1502,29 @@ export class CombatWorld3D {
           poisonTimer: 0,
           chillTimer: 0,
           poisonTickTimer: 0,
+          provokedTimer: 0,
         });
       }
     }
 
     if (cfg.hasBoss && cfg.bossSpawn) {
       const roBoss = getRoMobById(cfg.bossSpawn.mobId);
-      const bx = cfg.bossSpawn.x;
-      const bz = cfg.bossSpawn.z;
+      const safeB = snapToWalkable(cfg.bossSpawn.x, cfg.bossSpawn.z, 1.15);
+      const bx = safeB.x;
+      const bz = safeB.z;
+      const bHp = this.computeBossTargetHp(roBoss, diffMeta);
       this.monsters.push({
         id: this.nextEntityId++,
         mobId: roBoss.id,
         roDef: roBoss,
         kind: 'boss',
         elite: false,
+        isTelegrapher: true,
+        windupTimer: 0,
+        windupDuration: 0,
+        windupRadius: 3.8,
+        windupTargetX: bx,
+        windupTargetZ: bz,
         name: `【MVP】${roBoss.name}`,
         x: bx,
         y: getWalkableHeight(bx, bz),
@@ -1313,10 +1536,10 @@ export class CombatWorld3D {
         vy: 0,
         jumpY: 0,
         facing: 1,
-        hp: roBoss.hp,
-        maxHp: roBoss.hp,
+        hp: bHp,
+        maxHp: bHp,
         speed: roBoss.moveSpeed,
-        contactDmg: roBoss.atk,
+        contactDmg: Math.max(12, Math.round(roBoss.atk * diffMeta.atkMult * 1.15)),
         alive: true,
         chasing: false,
         animSeed: 0,
@@ -1333,33 +1556,10 @@ export class CombatWorld3D {
         poisonTimer: 0,
         chillTimer: 0,
         poisonTickTimer: 0,
+        provokedTimer: 0,
       });
     }
-
-    cfg.chestSpots.forEach(([cx, cz], idx) => {
-      this.chests.push({
-        id: this.nextEntityId++,
-        x: cx,
-        y: getWalkableHeight(cx, cz),
-        z: cz,
-        opened: false,
-        respawnTimer: 0,
-        isRoyal: false,
-        phase: idx * 1.7,
-      });
-    });
-
-    cfg.crateSpots.forEach(([kx, kz], idx) => {
-      this.crates.push({
-        id: this.nextEntityId++,
-        x: kx,
-        y: getWalkableHeight(kx, kz),
-        z: kz,
-        alive: true,
-        respawnTimer: 0,
-        rotY: idx * 0.85,
-      });
-    });
+    // Note: All ground treasure chests & breakable supply crates removed; use Portal Safe Sanctuary merchants instead.
   }
 
   private activatePuzzleCrystal(idx: number): boolean {
@@ -1375,17 +1575,25 @@ export class CombatWorld3D {
     this.world.addTransientLight(cr.x, cr.y + 1.8, cr.z, 13, [0.3, 0.9, 1.0], 1.4);
 
     // Spawn 2 ambush guards around the awakened crystal
+    const diffMeta = DIFFICULTY_META[this.progression.state.difficulty];
     const ambushPool = [1004, 1010, 1060];
     for (let k = 0; k < 2; k++) {
       const ang = (k === 0 ? 0.6 : -0.6) + idx;
       const pos = resolveWalkableMove(cr.x, cr.z, cr.x + Math.cos(ang) * 3.8, cr.z + Math.sin(ang) * 3.8, 0.45);
       const roDef = getRoMobById(ambushPool[(idx + k) % ambushPool.length]);
+      const aHp = Math.max(50, Math.round(roDef.hp * diffMeta.hpMult));
       this.monsters.push({
         id: this.nextEntityId++,
         mobId: roDef.id,
         roDef,
         kind: 'mob',
         elite: false,
+        isTelegrapher: k === 0,
+        windupTimer: 0,
+        windupDuration: 0,
+        windupRadius: 2.35,
+        windupTargetX: pos.x,
+        windupTargetZ: pos.z,
         name: `遺跡伏兵·${roDef.name}`,
         x: pos.x,
         y: pos.y,
@@ -1397,10 +1605,10 @@ export class CombatWorld3D {
         vy: 0,
         jumpY: 0,
         facing: pos.x > this.hero.x ? -1 : 1,
-        hp: roDef.hp,
-        maxHp: roDef.hp,
+        hp: aHp,
+        maxHp: aHp,
         speed: roDef.moveSpeed,
-        contactDmg: roDef.atk,
+        contactDmg: Math.max(4, Math.round(roDef.atk * diffMeta.atkMult)),
         alive: true,
         chasing: true,
         animSeed: k * 1.4,
@@ -1438,27 +1646,12 @@ export class CombatWorld3D {
 
   private spawnRuinsSecretReward(): void {
     const cfg = ZONE_CONFIGS[this.world.zoneId];
-    if (cfg.ruinsHiddenChestSpot && !this.chests.some((c) => c.isRuinsSecret)) {
-      const [rx, rz] = cfg.ruinsHiddenChestSpot;
-      const ry = getWalkableHeight(rx, rz);
-      this.chests.push({
-        id: this.nextEntityId++,
-        x: rx,
-        y: ry,
-        z: rz,
-        opened: false,
-        respawnTimer: 0,
-        isRoyal: true,
-        isRuinsSecret: true,
-        phase: 0.2,
-      });
-      this.pillars.push({ x: rx, y: ry, z: rz, height: 15, radius: 1.4, hex: 0xfacc15, age: 0, duration: 0.9 });
-      this.emitSparkBurst(rx, ry + 1.4, rz, 48, 0xfde047, 0xffffff);
-    }
+    const diffMeta = DIFFICULTY_META[this.progression.state.difficulty];
     if (cfg.ruinsEliteSpawn && !this.monsters.some((m) => m.isRuinsElite && m.alive)) {
       const sp = cfg.ruinsEliteSpawn;
       const roDef = getRoMobById(sp.mobId);
       const ry = getWalkableHeight(sp.x, sp.z);
+      const eHp = Math.max(120, Math.round(roDef.hp * 2.8 * diffMeta.hpMult));
       this.monsters.push({
         id: this.nextEntityId++,
         mobId: roDef.id,
@@ -1466,6 +1659,12 @@ export class CombatWorld3D {
         kind: 'mob',
         elite: true,
         isRuinsElite: true,
+        isTelegrapher: true,
+        windupTimer: 0,
+        windupDuration: 0,
+        windupRadius: 3.1,
+        windupTargetX: sp.x,
+        windupTargetZ: sp.z,
         name: sp.eliteTitle ?? `遺跡守衛·${roDef.name}`,
         x: sp.x,
         y: ry,
@@ -1477,10 +1676,10 @@ export class CombatWorld3D {
         vy: 0,
         jumpY: 0,
         facing: 1,
-        hp: Math.round(roDef.hp * 1.45),
-        maxHp: Math.round(roDef.hp * 1.45),
+        hp: eHp,
+        maxHp: eHp,
         speed: roDef.moveSpeed,
-        contactDmg: roDef.atk,
+        contactDmg: Math.max(6, Math.round(roDef.atk * diffMeta.atkMult)),
         alive: true,
         chasing: true,
         animSeed: 0.4,
@@ -1664,6 +1863,7 @@ export class CombatWorld3D {
     input: InputSnapshot | null,
     camYaw: number,
     camPitch: number,
+    camPos?: THREE.Vector3,
   ): void {
     this.elapsed += dt;
     const h = this.hero;
@@ -1719,6 +1919,7 @@ export class CombatWorld3D {
     }
 
     h.invulnTimer = Math.max(0, h.invulnTimer - dt);
+    this.perfectCounterTimer = Math.max(0, this.perfectCounterTimer - dt);
     h.hitFlash = Math.max(0, h.hitFlash - dt * 5.0);
     h.comboResetTimer = Math.max(0, h.comboResetTimer - dt);
     if (h.comboResetTimer === 0 && h.state !== 'attack') h.comboStep = 1;
@@ -1776,35 +1977,36 @@ export class CombatWorld3D {
       h.squashY = 1 - Math.sin(this.elapsed * 2.4) * 0.02;
       this.updateMonstersIdle(dt);
       this.syncTransforms(camYaw, camPitch, dt);
-      this.renderVfxStreams(dt, camYaw);
+      this.renderVfxStreams(dt, camYaw, camPos);
       this.overlay.updateAndRender(dt, this.titleDummyCam, []);
       return;
     }
 
     if (!freezeActors) {
       const manualMove = Boolean(input && Math.hypot(input.moveX, input.moveY) > 0.14);
-      const effectiveInput = this.autoEnabled ? this.computeAutoAiInput(input, camYaw) : input;
+      const effectiveInput = this.autoEnabled ? this.computeAutoAiInput(input, camYaw, worldDt) : input;
       if (effectiveInput) {
         this.updateHero(worldDt, effectiveInput, camYaw);
       }
       this.updateWorldInteractions(worldDt, manualMove);
       this.updateMonsters(worldDt);
       this.updateCompanions(worldDt, camYaw);
+      this.updateProjectiles(worldDt);
     } else {
       h.hitFlash = Math.max(0, h.hitFlash - dt * 2);
     }
 
     this.updateSkillTimelines(dt);
     this.syncTransforms(camYaw, camPitch, dt);
-    this.renderVfxStreams(dt, camYaw);
+    this.renderVfxStreams(dt, camYaw, camPos);
   }
 
   private updateWorldInteractions(dt: number, manualMove: boolean): void {
     const h = this.hero;
     const cfg = ZONE_CONFIGS[this.world.zoneId] ?? ZONE_CONFIGS.southwind;
 
-    // 0. Safe Camp Campfire Passive HP/SP Recovery
-    if (isInSafeCampArea(h.x, h.z)) {
+    // 0. Safe Camp & Portal Safe Sanctuary Passive HP/SP Recovery (+ shop sanctuary blessing)
+    if (this.isInAnySafeSanctuary(h.x, h.z)) {
       h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.12 * dt);
       h.sp = Math.min(h.maxSp, h.sp + h.maxSp * 0.14 * dt);
       for (const ally of this.companions) {
@@ -1816,6 +2018,13 @@ export class CombatWorld3D {
         if (h.hp < h.maxHp - 5) {
           this.overlay.spawnDamage(h.x, h.y + 2.5, h.z, Math.round(h.maxHp * 0.08), { heal: true });
         }
+      }
+    }
+    if (this.activeBuffs.has('bless_sanctuary')) {
+      h.hp = Math.min(h.maxHp, h.hp + h.maxHp * 0.025 * dt);
+      h.sp = Math.min(h.maxSp, h.sp + h.maxSp * 0.03 * dt);
+      for (const ally of this.companions) {
+        ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * 0.03 * dt);
       }
     }
 
@@ -1852,8 +2061,8 @@ export class CombatWorld3D {
 
     // 2. Blessing Buff Shrine touch activation (20s 2x Attack Speed + 2x Cooldown Recovery!)
     if (this.shrineCooldown <= 0) {
-      const sx = cfg.shrinePos.x;
-      const sz = cfg.shrinePos.z;
+      const sx = this.world.shrinePos.x;
+      const sz = this.world.shrinePos.z;
       if (Math.hypot(h.x - sx, h.z - sz) <= 2.25) {
         this.shrineCooldown = 32.0;
         this.shrineBuffTimer = 20.0;
@@ -1885,11 +2094,203 @@ export class CombatWorld3D {
     }
   }
 
+  private spawnProjectile(opts: {
+    kind: ActiveProjectile['kind'];
+    fromAlly?: boolean;
+    x: number;
+    y: number;
+    z: number;
+    dirX: number;
+    dirZ: number;
+    vy?: number;
+    speed: number;
+    maxAge: number;
+    dmg: number;
+    heavy?: boolean;
+    elem: ElementType;
+    roElem: RoElementType;
+    isMagic?: boolean;
+    hex: number;
+    coreHex?: number;
+    splashRadius?: number;
+    piercing?: boolean;
+    homingId?: number | null;
+  }): void {
+    const len = Math.hypot(opts.dirX, opts.dirZ) || 1;
+    const dx = opts.dirX / len;
+    const dz = opts.dirZ / len;
+    this.projectiles.push({
+      kind: opts.kind,
+      fromAlly: opts.fromAlly,
+      x: opts.x,
+      y: opts.y,
+      z: opts.z,
+      vx: dx * opts.speed,
+      vy: opts.vy ?? 0,
+      vz: dz * opts.speed,
+      prevX: opts.x,
+      prevY: opts.y,
+      prevZ: opts.z,
+      speed: opts.speed,
+      age: 0,
+      maxAge: opts.maxAge,
+      dmg: opts.dmg,
+      heavy: Boolean(opts.heavy),
+      elem: opts.elem,
+      roElem: opts.roElem,
+      isMagic: Boolean(opts.isMagic),
+      hex: opts.hex,
+      coreHex: opts.coreHex ?? 0xffffff,
+      splashRadius: opts.splashRadius ?? 0,
+      piercing: Boolean(opts.piercing),
+      homingId: opts.homingId ?? null,
+      hitIds: new Set<number>(),
+      spin: Math.random() * Math.PI * 2,
+    });
+  }
+
+  private updateProjectiles(dt: number): void {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.age += dt;
+      if (pr.age >= pr.maxAge) {
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+      pr.prevX = pr.x;
+      pr.prevY = pr.y;
+      pr.prevZ = pr.z;
+      pr.spin += dt * 18.0;
+
+      // Gentle homing steering for Mage bolts / Holy spears
+      if (pr.homingId !== null) {
+        const tgt = this.monsters.find((m) => m.alive && m.id === pr.homingId);
+        if (tgt) {
+          const tx = tgt.x - pr.x;
+          const tz = tgt.z - pr.z;
+          const td = Math.hypot(tx, tz) || 1;
+          const steer = Math.min(1, dt * (pr.kind === 'holy_spear' ? 9.0 : 6.2));
+          const nx = pr.vx / pr.speed;
+          const nz = pr.vz / pr.speed;
+          const rx = nx + (tx / td - nx) * steer;
+          const rz = nz + (tz / td - nz) * steer;
+          const rl = Math.hypot(rx, rz) || 1;
+          pr.vx = (rx / rl) * pr.speed;
+          pr.vz = (rz / rl) * pr.speed;
+        }
+      }
+
+      pr.x += pr.vx * dt;
+      pr.z += pr.vz * dt;
+      const gY = getWalkableHeight(pr.x, pr.z);
+      if (pr.kind === 'holy_spear') {
+        pr.y += pr.vy * dt;
+        pr.vy -= 14.0 * dt;
+        if (pr.y < gY + 0.55) pr.y = gY + 0.55;
+      } else {
+        pr.y = Math.max(gY + 0.95, pr.y + pr.vy * dt);
+      }
+
+      // Break nearby wooden crates & resonate crystals with ranged attacks
+      if (!pr.fromAlly) {
+        for (const cr of this.crates) {
+          if (cr.alive && Math.hypot(cr.x - pr.x, cr.z - pr.z) <= 1.25) {
+            this.smashCrate(cr);
+          }
+        }
+        for (const ch of this.chests) {
+          if (!ch.opened && Math.hypot(ch.x - pr.x, ch.z - pr.z) <= 1.5) {
+            this.openGoldenChest(ch);
+          }
+        }
+      }
+
+      // Monster collision check
+      let consumed = false;
+      for (const m of this.monsters) {
+        if (!m.alive || pr.hitIds.has(m.id)) continue;
+        const hitR = m.kind === 'boss' ? 2.15 : m.elite ? 1.55 : 1.18;
+        if (Math.hypot(m.x - pr.x, m.z - pr.z) <= hitR) {
+          pr.hitIds.add(m.id);
+          const dirLen = Math.hypot(pr.vx, pr.vz) || 1;
+          const kx = pr.vx / dirLen;
+          const kz = pr.vz / dirLen;
+          this.damageMonster(
+            m,
+            pr.dmg,
+            pr.heavy,
+            kx,
+            kz,
+            pr.heavy ? 3.8 : 1.8,
+            pr.heavy && pr.kind === 'bolt' ? 2.2 : 0,
+            pr.heavy && !pr.fromAlly ? 0.032 : 0,
+            pr.elem,
+            Boolean(pr.fromAlly),
+            pr.isMagic,
+            pr.roElem,
+          );
+          this.emitSparkBurst(
+            pr.x,
+            pr.y,
+            pr.z,
+            pr.kind === 'bolt' ? 14 : pr.kind === 'holy_spear' ? 16 : 8,
+            pr.hex,
+            pr.coreHex,
+          );
+
+          if (pr.splashRadius > 0.2) {
+            this.rings.push({
+              x: pr.x,
+              z: pr.z,
+              r0: 0.25,
+              r1: pr.splashRadius,
+              width: 0.42,
+              hex: pr.hex,
+              age: 0,
+              duration: 0.3,
+            });
+            for (const o of this.monsters) {
+              if (!o.alive || o.id === m.id) continue;
+              const od = Math.hypot(o.x - pr.x, o.z - pr.z);
+              if (od <= pr.splashRadius) {
+                this.damageMonster(
+                  o,
+                  pr.dmg * 0.62,
+                  false,
+                  (o.x - pr.x) / (od || 1),
+                  (o.z - pr.z) / (od || 1),
+                  2.2,
+                  0,
+                  0,
+                  pr.elem,
+                  true,
+                  pr.isMagic,
+                  pr.roElem,
+                );
+              }
+            }
+          }
+
+          if (!pr.piercing) {
+            consumed = true;
+            break;
+          }
+        }
+      }
+
+      if (consumed) {
+        this.projectiles.splice(i, 1);
+      }
+    }
+  }
+
   private updateCompanions(dt: number, camYaw: number): void {
     const h = this.hero;
     if (this.companions.length === 0) return;
 
     const heroInSafeCamp = isInSafeCampArea(h.x, h.z);
+    const wingOffsets = [-2.05, 2.05, Math.PI];
+    const wingDists = [2.85, 2.85, 3.65];
 
     for (const ally of this.companions) {
       ally.attackCd = Math.max(0, ally.attackCd - dt);
@@ -1900,16 +2301,16 @@ export class CombatWorld3D {
 
       // Teleport catch-up if far behind Hero
       const distToHero = Math.hypot(ally.x - h.x, ally.z - h.z);
-      if (distToHero > 24.0) {
-        const ang = ally.slot === 0 ? -2.2 : 2.2;
-        const tp = resolveWalkableMove(h.x, h.z, h.x + Math.cos(ang) * 2.5, h.z + Math.sin(ang) * 2.5, 0.4);
+      if (distToHero > 26.0) {
+        const ang = wingOffsets[ally.slot] ?? Math.PI;
+        const tp = resolveWalkableMove(h.x, h.z, h.x + Math.cos(ang) * 2.8, h.z + Math.sin(ang) * 2.8, 0.4);
         ally.x = tp.x;
         ally.z = tp.z;
         ally.y = tp.y;
         this.emitSparkBurst(ally.x, ally.y + 1.1, ally.z, 10, 0x5eead4, 0xffffff);
       }
 
-      // 1. Dodge out of Boss lightning red circles or charge lanes
+      // 1. Dodge out of Boss lightning red circles, charge lanes, and enemy windups
       let evadeX = 0;
       let evadeZ = 0;
       for (const lz of this.lightningZones) {
@@ -1934,16 +2335,27 @@ export class CombatWorld3D {
           evadeZ += cl.dx * sign;
         }
       }
+      for (const m of this.monsters) {
+        if (!m.alive || m.windupTimer <= 0) continue;
+        const dx = ally.x - m.windupTargetX;
+        const dz = ally.z - m.windupTargetZ;
+        const d = Math.hypot(dx, dz);
+        if (d < m.windupRadius + 0.65) {
+          evadeX += d > 0.05 ? dx / d : 0.7;
+          evadeZ += d > 0.05 ? dz / d : 0.7;
+        }
+      }
 
-      // Calculate V-formation anchor point behind Hero
+      // Calculate 3-wing crescent formation behind Hero (4-player squad!)
       const baseAngle = Math.atan2(h.dirZ, h.dirX);
-      const wingAng = baseAngle + (ally.slot === 0 ? -2.25 : 2.25);
-      const formX = h.x + Math.cos(wingAng) * 2.75;
-      const formZ = h.z + Math.sin(wingAng) * 2.75;
+      const wingAng = baseAngle + (wingOffsets[ally.slot] ?? Math.PI);
+      const wingDist = wingDists[ally.slot] ?? 3.2;
+      const formX = h.x + Math.cos(wingAng) * wingDist;
+      const formZ = h.z + Math.sin(wingAng) * wingDist;
 
       if (Math.hypot(evadeX, evadeZ) > 0.1) {
         const len = Math.hypot(evadeX, evadeZ) || 1;
-        const res = resolveWalkableMove(ally.x, ally.z, ally.x + (evadeX / len) * 7.2 * dt, ally.z + (evadeZ / len) * 7.2 * dt, 0.4);
+        const res = resolveWalkableMove(ally.x, ally.z, ally.x + (evadeX / len) * 7.6 * dt, ally.z + (evadeZ / len) * 7.6 * dt, 0.4);
         ally.x = res.x;
         ally.z = res.z;
         ally.y = res.y;
@@ -1979,20 +2391,22 @@ export class CombatWorld3D {
       }
 
       // 3. Acquire nearest enemy near Hero outside Safe Camp
-      const target = heroInSafeCamp ? null : this.findNearestEnemy(h.x, h.z, 17.5);
+      const target = heroInSafeCamp ? null : this.findNearestEnemy(h.x, h.z, 20.5);
       if (target) {
         const dx = target.x - ally.x;
         const dz = target.z - ally.z;
         const dist = Math.hypot(dx, dz) || 1;
-        const isRanged = ally.classId === 'mage' || ally.classId === 'archer' || ally.classId === 'priest';
-        const desiredDist = ally.classId === 'knight' ? 2.1 : isRanged ? 6.2 : 2.25;
+        const isRanged =
+          ally.classId === 'mage' || ally.classId === 'archer' || ally.classId === 'priest' || ally.classId === 'ninja';
+        const desiredDist =
+          ally.classId === 'knight' ? 2.2 : ally.classId === 'assassin' ? 2.1 : ally.classId === 'ninja' ? 7.2 : 9.5;
         ally.dirX = dx / dist;
         ally.dirZ = dz / dist;
         const scrX = ally.dirX * Math.cos(camYaw) - ally.dirZ * Math.sin(camYaw);
         if (Math.abs(scrX) > 0.08) ally.facing = scrX >= 0 ? 1 : -1;
 
-        if (dist > desiredDist + 0.5 && ally.actionTimer <= 0) {
-          const moveSpd = ally.classId === 'assassin' || ally.classId === 'ninja' ? 5.9 : 5.1;
+        if (dist > desiredDist + 0.65 && ally.actionTimer <= 0) {
+          const moveSpd = ally.classId === 'assassin' || ally.classId === 'ninja' ? 6.2 : 5.3;
           const nx = ally.x + ally.dirX * moveSpd * dt;
           const nz = ally.z + ally.dirZ * moveSpd * dt;
           if (!isInSafeCampArea(nx, nz)) {
@@ -2003,38 +2417,107 @@ export class CombatWorld3D {
           }
           ally.action = 'move';
           ally.jumpY = Math.abs(Math.sin(this.elapsed * 9.5 + ally.phase)) * 0.07;
-        } else if (dist <= desiredDist + 1.1) {
+        } else if (dist <= desiredDist + 1.8) {
           ally.jumpY = 0;
-          const allyPower = (ally.classId === 'mage' || ally.classId === 'priest' ? h.matk : h.atk) * 0.52;
+          const allyPower = (ally.classId === 'mage' || ally.classId === 'priest' ? h.matk : h.atk) * 0.5;
           if (ally.skillCd <= 0) {
-            ally.skillCd = 4.2 + ally.slot * 0.5;
+            ally.skillCd = 4.0 + ally.slot * 0.55;
             ally.action = 'skill';
-            ally.actionDuration = 0.5;
-            ally.actionTimer = 0.5;
+            ally.actionDuration = 0.48;
+            ally.actionTimer = 0.48;
             const elemHex = ELEMENT_META[getHeroClassDef(ally.classId).defaultElement].hex;
             if (ally.classId === 'knight') {
-              this.rings.push({ x: ally.x, z: ally.z, r0: 0.4, r1: 4.2, width: 0.6, hex: 0xfb923c, age: 0, duration: 0.38 });
+              this.rings.push({ x: ally.x, z: ally.z, r0: 0.4, r1: 4.4, width: 0.6, hex: 0xfb923c, age: 0, duration: 0.38 });
               for (const m of this.monsters) {
-                if (m.alive && Math.hypot(m.x - ally.x, m.z - ally.z) <= 4.4) {
-                  this.damageMonster(m, allyPower * 1.45, true, (m.x - ally.x) / 3, (m.z - ally.z) / 3, 4.2, 2.5, 0, 'fire', true, false, 'fire');
+                if (m.alive && Math.hypot(m.x - ally.x, m.z - ally.z) <= 4.6) {
+                  this.damageMonster(m, allyPower * 1.4, true, (m.x - ally.x) / 3, (m.z - ally.z) / 3, 4.2, 2.2, 0, 'fire', true, false, 'fire');
                 }
               }
-            } else if (ally.classId === 'mage' || ally.classId === 'archer') {
-              this.orbs.push({
-                x: ally.x + ally.dirX * 0.8,
+            } else if (ally.classId === 'archer') {
+              const baseAng = Math.atan2(ally.dirZ, ally.dirX);
+              for (const off of [-0.16, 0, 0.16]) {
+                this.spawnProjectile({
+                  kind: 'arrow',
+                  fromAlly: true,
+                  x: ally.x + Math.cos(baseAng + off) * 0.7,
+                  y: ally.y + 1.15,
+                  z: ally.z + Math.sin(baseAng + off) * 0.7,
+                  dirX: Math.cos(baseAng + off),
+                  dirZ: Math.sin(baseAng + off),
+                  speed: 28,
+                  maxAge: 0.75,
+                  dmg: allyPower * 0.85,
+                  heavy: off === 0,
+                  elem: 'wind',
+                  roElem: 'wind',
+                  hex: 0x34d399,
+                  coreHex: 0xfef08a,
+                });
+              }
+            } else if (ally.classId === 'mage') {
+              this.spawnProjectile({
+                kind: 'bolt',
+                fromAlly: true,
+                x: ally.x + ally.dirX * 0.7,
                 y: ally.y + 1.25,
-                z: ally.z + ally.dirZ * 0.8,
-                vx: ally.dirX * 14.5,
-                vy: 0,
-                vz: ally.dirZ * 14.5,
-                age: 0,
-                isMini: true,
-                detonated: false,
-                stormTimer: 0,
-                tickTimer: 0,
-                dmg: allyPower * 1.55,
-                roElem: ally.classId === 'mage' ? 'fire' : 'wind',
+                z: ally.z + ally.dirZ * 0.7,
+                dirX: ally.dirX,
+                dirZ: ally.dirZ,
+                speed: 19,
+                maxAge: 1.0,
+                dmg: allyPower * 1.5,
+                heavy: true,
+                elem: 'fire',
+                roElem: 'fire',
+                isMagic: true,
+                hex: 0xfb923c,
+                coreHex: 0xfef08a,
+                splashRadius: 2.9,
+                homingId: target.id,
               });
+            } else if (ally.classId === 'priest') {
+              this.spawnProjectile({
+                kind: 'holy_spear',
+                fromAlly: true,
+                x: ally.x + ally.dirX * 0.5,
+                y: ally.y + 2.6,
+                z: ally.z + ally.dirZ * 0.5,
+                dirX: ally.dirX,
+                dirZ: ally.dirZ,
+                vy: -2.2,
+                speed: 21,
+                maxAge: 0.9,
+                dmg: allyPower * 1.3,
+                heavy: true,
+                elem: 'thunder',
+                roElem: 'holy',
+                isMagic: true,
+                hex: 0xfef08a,
+                coreHex: 0xffffff,
+                splashRadius: 2.2,
+                homingId: target.id,
+              });
+            } else if (ally.classId === 'ninja') {
+              const baseAng = Math.atan2(ally.dirZ, ally.dirX);
+              for (const off of [-0.18, 0.18]) {
+                this.spawnProjectile({
+                  kind: 'shuriken',
+                  fromAlly: true,
+                  x: ally.x + Math.cos(baseAng + off) * 0.65,
+                  y: ally.y + 1.08,
+                  z: ally.z + Math.sin(baseAng + off) * 0.65,
+                  dirX: Math.cos(baseAng + off),
+                  dirZ: Math.sin(baseAng + off),
+                  speed: 24,
+                  maxAge: 0.72,
+                  dmg: allyPower * 0.95,
+                  elem: 'water',
+                  roElem: 'water',
+                  hex: 0x38bdf8,
+                  coreHex: 0xe0f2fe,
+                  piercing: true,
+                });
+              }
             } else {
               const aimAng = Math.atan2(ally.dirZ, ally.dirX);
               this.slashes.push({
@@ -2045,14 +2528,14 @@ export class CombatWorld3D {
                 width: 0.95,
                 startAng: aimAng - 1.4,
                 sweepAng: 2.8,
-                tiltX: 0.25,
-                tiltZ: -0.2,
+                tiltX: 0.35,
+                tiltZ: -0.35,
                 innerHex: 0xffffff,
                 outerHex: elemHex,
                 age: 0,
                 duration: 0.26,
               });
-              this.damageMonster(target, allyPower * 1.65, true, ally.dirX, ally.dirZ, 3.2, 1.8, 0, getHeroClassDef(ally.classId).defaultElement, true, ally.classId === 'priest');
+              this.damageMonster(target, allyPower * 1.55, true, ally.dirX, ally.dirZ, 3.0, 1.5, 0, getHeroClassDef(ally.classId).defaultElement, true, false);
             }
           } else if (ally.attackCd <= 0) {
             ally.attackCd = ally.classId === 'assassin' || ally.classId === 'ninja' ? 0.85 : 1.15;
@@ -2060,34 +2543,64 @@ export class CombatWorld3D {
             ally.actionDuration = 0.34;
             ally.actionTimer = 0.34;
             const elem = getHeroClassDef(ally.classId).defaultElement;
-            const aimAng = Math.atan2(ally.dirZ, ally.dirX);
-            this.slashes.push({
-              cx: ally.x + ally.dirX * 0.75,
-              cy: ally.y + 1.0,
-              cz: ally.z + ally.dirZ * 0.75,
-              radius: isRanged ? 1.8 : 2.3,
-              width: 0.65,
-              startAng: aimAng - 1.1,
-              sweepAng: 2.2,
-              tiltX: 0.22,
-              tiltZ: 0.14,
-              innerHex: 0x76f6ff,
-              outerHex: ELEMENT_META[elem].hex,
-              age: 0,
-              duration: 0.22,
-            });
-            this.damageMonster(target, allyPower, false, ally.dirX, ally.dirZ, 2.0, 0, 0, elem, true, isRanged);
+            if (isRanged) {
+              const pKind: ActiveProjectile['kind'] =
+                ally.classId === 'archer'
+                  ? 'arrow'
+                  : ally.classId === 'mage'
+                    ? 'bolt'
+                    : ally.classId === 'priest'
+                      ? 'holy_spear'
+                      : 'shuriken';
+              this.spawnProjectile({
+                kind: pKind,
+                fromAlly: true,
+                x: ally.x + ally.dirX * 0.7,
+                y: ally.y + (pKind === 'holy_spear' ? 2.1 : 1.15),
+                z: ally.z + ally.dirZ * 0.7,
+                dirX: ally.dirX,
+                dirZ: ally.dirZ,
+                vy: pKind === 'holy_spear' ? -1.4 : 0,
+                speed: pKind === 'arrow' ? 27 : pKind === 'shuriken' ? 23 : 19,
+                maxAge: 0.85,
+                dmg: allyPower,
+                elem,
+                roElem: ally.classId === 'priest' ? 'holy' : ally.classId === 'mage' ? 'fire' : elem === 'water' ? 'water' : 'wind',
+                isMagic: ally.classId === 'mage' || ally.classId === 'priest',
+                hex: ELEMENT_META[elem].hex,
+                coreHex: 0xffffff,
+                homingId: pKind === 'bolt' || pKind === 'holy_spear' ? target.id : null,
+              });
+            } else {
+              const aimAng = Math.atan2(ally.dirZ, ally.dirX);
+              this.slashes.push({
+                cx: ally.x + ally.dirX * 0.75,
+                cy: ally.y + 1.0,
+                cz: ally.z + ally.dirZ * 0.75,
+                radius: 2.35,
+                width: 0.65,
+                startAng: aimAng - 1.1,
+                sweepAng: 2.2,
+                tiltX: 0.22,
+                tiltZ: 0.14,
+                innerHex: 0x76f6ff,
+                outerHex: ELEMENT_META[elem].hex,
+                age: 0,
+                duration: 0.22,
+              });
+              this.damageMonster(target, allyPower, false, ally.dirX, ally.dirZ, 2.0, 0, 0, elem, true, false);
+            }
           }
         }
         continue;
       }
 
-      // 4. Follow Hero back to V-formation anchor
+      // 4. Follow Hero back to 3-wing crescent formation
       const fdx = formX - ally.x;
       const fdz = formZ - ally.z;
       const fdist = Math.hypot(fdx, fdz);
       if (fdist > 0.65 && ally.actionTimer <= 0) {
-        const res = resolveWalkableMove(ally.x, ally.z, ally.x + (fdx / fdist) * 5.2 * dt, ally.z + (fdz / fdist) * 5.2 * dt, 0.4);
+        const res = resolveWalkableMove(ally.x, ally.z, ally.x + (fdx / fdist) * 5.4 * dt, ally.z + (fdz / fdist) * 5.4 * dt, 0.4);
         ally.x = res.x;
         ally.z = res.z;
         ally.y = res.y;
@@ -2168,10 +2681,11 @@ export class CombatWorld3D {
         wy: ally.y + ally.jumpY + sheet.worldHeight + 0.16,
         wz: ally.z,
         ratio: ally.hp / Math.max(1, ally.maxHp),
-        widthPx: 40,
+        widthPx: 44,
         fillColor: '#4ade80',
         roHeaderTag: `🤝 ${ally.name}`,
         isElite: false,
+        isAlly: true,
       });
     }
 
@@ -2182,32 +2696,40 @@ export class CombatWorld3D {
       const sheet = this.sprites.mobSheets.getSheet(m.mobId);
       const eliteScale = m.elite ? 1.18 : 1.0;
       const spH = sheet.worldHeight * eliteScale;
-      const attrSizeTag = formatRoAttrSizeTag(m.roDef);
+      const masked = m.roDef.level >= h.level + 10;
+      const isPassiveLow = m.roDef.level <= h.level - 10 && (m.provokedTimer ?? 0) <= 0;
+      const attrSizeTag = masked ? 'Lv.???' : formatRoAttrSizeTag(m.roDef);
       this.overheadBars.push({
         wx: m.x,
         wy: m.y + m.jumpY + spH + 0.18,
         wz: m.z,
         ratio: m.hp / m.maxHp,
-        widthPx: m.elite ? 58 : 42,
-        fillColor: m.elite ? '#facc15' : roMeta.color,
-        badgeLabel: `${roMeta.label}${m.roDef.element.level}`,
-        badgeColor: roMeta.color,
-        badgeStroke: roMeta.stroke,
-        roHeaderTag: m.elite ? `👑 ${attrSizeTag} ${m.name}` : `${attrSizeTag} ${m.name}`,
-        isElite: m.elite,
+        widthPx: m.elite || masked ? 58 : 42,
+        fillColor: masked ? '#ef4444' : m.elite ? '#facc15' : isPassiveLow ? '#94a3b8' : roMeta.color,
+        badgeLabel: masked ? '??' : `${roMeta.label}${m.roDef.element.level}`,
+        badgeColor: masked ? '#ef4444' : roMeta.color,
+        badgeStroke: masked ? '#450a0a' : roMeta.stroke,
+        roHeaderTag: masked
+          ? `☠ [??] 未知強敵 ${m.name}`
+          : m.elite
+            ? `👑 ${attrSizeTag} ${m.name}`
+            : `${attrSizeTag} ${m.name}`,
+        isElite: m.elite || masked,
       });
     }
 
-    // Camp NPC Tags
+    // Camp & Portal Sanctuary NPC Tags
     for (const npc of this.npcs) {
       if (Math.hypot(npc.x - h.x, npc.z - h.z) <= 24) {
+        const icon = npc.id === 'ellie' ? '💬' : npc.id === 'merchant' ? '🏪' : '🤝';
+        const border = npc.id === 'ellie' ? '#fde047' : npc.id === 'merchant' ? '#38bdf8' : '#5eead4';
         this.worldTags.push({
           wx: npc.x,
           wy: npc.y + 2.65,
           wz: npc.z,
-          text: npc.id === 'ellie' ? `💬 ${npc.name}` : `🤝 ${npc.name}`,
-          bgColor: 'rgba(15, 23, 42, 0.84)',
-          borderColor: npc.id === 'ellie' ? '#fde047' : '#5eead4',
+          text: `${icon} ${npc.name}`,
+          bgColor: 'rgba(15, 23, 42, 0.88)',
+          borderColor: border,
           textColor: '#fef9c3',
         });
       }
@@ -2259,8 +2781,8 @@ export class CombatWorld3D {
     }
 
     if (this.shrineCooldown <= 0) {
-      const sx = cfg.shrinePos.x;
-      const sz = cfg.shrinePos.z;
+      const sx = this.world.shrinePos.x;
+      const sz = this.world.shrinePos.z;
       if (Math.hypot(sx - h.x, sz - h.z) <= 19) {
         this.worldTags.push({
           wx: sx,
@@ -2274,7 +2796,41 @@ export class CombatWorld3D {
       }
     }
 
-    this.overlay.updateAndRender(dt, camera, this.overheadBars, this.worldTags);
+    this.edgeWaypoints.length = 0;
+    const bossLive = this.monsters.find((m) => m.alive && m.kind === 'boss');
+    if (bossLive && Math.hypot(bossLive.x - h.x, bossLive.z - h.z) > 12) {
+      this.edgeWaypoints.push({
+        wx: bossLive.x,
+        wy: bossLive.y + 2.8,
+        wz: bossLive.z,
+        label: '👑 MVP',
+        color: '#f43f5e',
+      });
+    }
+    if (cfg.safeCampCenter) {
+      const distCamp = Math.hypot(cfg.safeCampCenter.x - h.x, cfg.safeCampCenter.z - h.z);
+      if (distCamp > 16) {
+        this.edgeWaypoints.push({
+          wx: cfg.safeCampCenter.x,
+          wy: getWalkableHeight(cfg.safeCampCenter.x, cfg.safeCampCenter.z) + 2.2,
+          wz: cfg.safeCampCenter.z,
+          label: '🏕️ 營地',
+          color: '#6ee7b7',
+        });
+      }
+    }
+    const nextCrystal = this.puzzleCrystals.find((cr) => !cr.activated);
+    if (nextCrystal && Math.hypot(nextCrystal.x - h.x, nextCrystal.z - h.z) > 18) {
+      this.edgeWaypoints.push({
+        wx: nextCrystal.x,
+        wy: nextCrystal.y + 2.0,
+        wz: nextCrystal.z,
+        label: '🔮 遺跡',
+        color: '#d8b4fe',
+      });
+    }
+
+    this.overlay.updateAndRender(dt, camera, this.overheadBars, this.worldTags, this.edgeWaypoints);
   }
 
   private updateMonstersIdle(dt: number): void {
@@ -2289,7 +2845,7 @@ export class CombatWorld3D {
     }
   }
 
-  private computeAutoAiInput(manual: InputSnapshot | null, camYaw: number): InputSnapshot {
+  private computeAutoAiInput(manual: InputSnapshot | null, camYaw: number, dt = 0.016): InputSnapshot {
     if (
       manual &&
       (manual.isManualMoving ||
@@ -2299,6 +2855,9 @@ export class CombatWorld3D {
         manual.potionPressed !== null ||
         manual.pageTogglePressed)
     ) {
+      this.autoCheckTimer = 0;
+      this.autoStuckTimer = 0;
+      this.autoBypassTimer = 0;
       return manual;
     }
 
@@ -2310,6 +2869,14 @@ export class CombatWorld3D {
     let attackHeld = false;
     let skillPressed: SkillId | null = null;
     let potionPressed: PotionSlotIndex | null = null;
+
+    this.autoBypassTimer = Math.max(0, this.autoBypassTimer - dt);
+    for (const [id, until] of this.autoBlacklistMobs.entries()) {
+      if (this.elapsed >= until) this.autoBlacklistMobs.delete(id);
+    }
+    for (const [idx, until] of this.autoBlacklistChests.entries()) {
+      if (this.elapsed >= until) this.autoBlacklistChests.delete(idx);
+    }
 
     if (h.hp < h.maxHp * 0.45 && this.potionCds[0] <= 0 && this.progression.state.potions.hp > 0) {
       potionPressed = 0;
@@ -2355,59 +2922,222 @@ export class CombatWorld3D {
       }
     }
 
+    const classifyBank = (px: number, pz: number): -1 | 0 | 1 => {
+      const cz = riverCenterZ(px);
+      const hw = riverHalfWidth(px) + 0.85;
+      if (pz > cz + hw) return 1; // south bank
+      if (pz < cz - hw) return -1; // north bank
+      return 0; // inside river corridor (bridge/stepping stones/bank edge)
+    };
+
+    const isBlockedByTerrain = (tx: number, tz: number): boolean => {
+      const hB = classifyBank(h.x, h.z);
+      const tB = classifyBank(tx, tz);
+      if (hB !== 0 && tB !== 0 && hB !== tB) return true;
+      const inRuinsH = Math.hypot(h.x - RUINS_CENTER_X, h.z - RUINS_CENTER_Z) < 16.5;
+      const inRuinsT = Math.hypot(tx - RUINS_CENTER_X, tz - RUINS_CENTER_Z) < 16.5;
+      if (!inRuinsH && !inRuinsT) {
+        const hUpper = h.z < -24.5;
+        const tUpper = tz < -24.5;
+        const hMid = h.z > -19.5;
+        const tMid = tz > -19.5;
+        if ((hUpper && tMid) || (hMid && tUpper)) return true;
+      }
+      return false;
+    };
+
+    // A* grid pathfinding across rivers, bridges, stepping stones, boardwalk piers, lagoons, lava trenches, oases, cliffs, and solid props
+    const findNextMoveTarget = (tx: number, tz: number) => {
+      const force = this.autoForcePathRecompute;
+      this.autoForcePathRecompute = false;
+      return this.autoPathfinder.nextWaypoint(h.x, h.z, tx, tz, this.elapsed, force);
+    };
+
+    const steerTowardWithAvoidance = (wxGoal: number, wzGoal: number): { x: number; y: number } => {
+      const dx = wxGoal - h.x;
+      const dz = wzGoal - h.z;
+      const dist = Math.hypot(dx, dz);
+      if (dist < 0.05) return { x: 0, y: 0 };
+      const baseAng = Math.atan2(dz, dx);
+      const isClear = (ang: number, dProbe: number): boolean =>
+        isPositionWalkable(h.x + Math.cos(ang) * dProbe, h.z + Math.sin(ang) * dProbe, 0.46);
+
+      const probeShort = Math.min(1.15, dist);
+      const probeFar = Math.min(2.3, dist);
+      let chosenAng = baseAng;
+      const forwardClear =
+        this.autoBypassTimer <= 0 && isClear(baseAng, probeShort) && isClear(baseAng, probeFar);
+
+      if (!forwardClear) {
+        const offsets = [0.42, 0.85, 1.32, 1.78, 2.28];
+        let found = false;
+        for (const sign of [this.autoSteerSign, -this.autoSteerSign] as const) {
+          for (const off of offsets) {
+            const ang = baseAng + off * sign;
+            if (isClear(ang, 1.15) && isClear(ang, 2.15)) {
+              chosenAng = ang;
+              found = true;
+              break;
+            }
+          }
+          if (found) break;
+        }
+        if (!found) {
+          for (const sign of [this.autoSteerSign, -this.autoSteerSign] as const) {
+            for (const off of offsets) {
+              const ang = baseAng + off * sign;
+              if (isClear(ang, 0.9)) {
+                chosenAng = ang;
+                found = true;
+                break;
+              }
+            }
+            if (found) break;
+          }
+        }
+      }
+
+      return this.worldToScreenDir(Math.cos(chosenAng), Math.sin(chosenAng), camYaw);
+    };
+
+    const tickStuckWatchdog = (moving: boolean): boolean => {
+      if (!moving || h.state === 'attack' || h.state === 'dodge') {
+        this.autoCheckTimer = 0;
+        this.autoStuckTimer = 0;
+        this.autoLastX = h.x;
+        this.autoLastZ = h.z;
+        return false;
+      }
+      this.autoCheckTimer += dt;
+      if (this.autoCheckTimer < 0.35) return false;
+      const moved = Math.hypot(h.x - this.autoLastX, h.z - this.autoLastZ);
+      this.autoLastX = h.x;
+      this.autoLastZ = h.z;
+      this.autoCheckTimer = 0;
+
+      if (moved < 0.14) {
+        this.autoStuckTimer += 0.35;
+        this.autoSteerSign = this.autoSteerSign === 1 ? -1 : 1;
+        this.autoBypassTimer = 0.45;
+        this.autoForcePathRecompute = true;
+        if (this.autoStuckTimer >= 1.75) {
+          this.autoStuckTimer = 0;
+          return true;
+        }
+      } else {
+        this.autoStuckTimer = Math.max(0, this.autoStuckTimer - 0.35);
+      }
+      return false;
+    };
+
     // Smart Auto: prioritize looting nearby unopened Golden Chests or ready Buff Shrine
     if (!dodgePressed && smartAutoLoot) {
       let lootTarget: { x: number; z: number } | null = null;
+      let lootChestIdx: number | null = null;
       let bestLootD = 16.5;
-      for (const ch of this.chests) {
-        if (ch.opened) continue;
+      for (let i = 0; i < this.chests.length; i++) {
+        const ch = this.chests[i];
+        if (ch.opened || this.autoBlacklistChests.has(i)) continue;
         const d = Math.hypot(ch.x - h.x, ch.z - h.z);
         if (d < bestLootD) {
           bestLootD = d;
           lootTarget = ch;
+          lootChestIdx = i;
         }
       }
       if (!lootTarget && this.shrineCooldown <= 0 && this.shrineBuffTimer <= 2) {
-        const sp = ZONE_CONFIGS[this.world.zoneId].shrinePos;
+        const sp = this.world.shrinePos;
         const sd = Math.hypot(sp.x - h.x, sp.z - h.z);
-        if (sd < 14.0) lootTarget = sp;
+        if (sd < 14.0 && !this.autoBlacklistChests.has(-99)) {
+          lootTarget = sp;
+          lootChestIdx = -99;
+        }
       }
       if (lootTarget) {
-        const dx = lootTarget.x - h.x;
-        const dz = lootTarget.z - h.z;
-        const dist = Math.hypot(dx, dz) || 1;
-        const scr = this.worldToScreenDir(dx / dist, dz / dist, camYaw);
-        return {
-          moveX: scr.x,
-          moveY: scr.y,
-          attackPressed: false,
-          attackHeld: false,
-          dodgePressed: false,
-          skillPressed: null,
-          potionPressed,
-          pageTogglePressed: false,
-          aimDirX: 1,
-          aimDirY: 0,
-          hasAimOverride: false,
-          isManualMoving: true,
-        };
+        if (this.autoActiveTargetChestIdx !== lootChestIdx) {
+          this.autoActiveTargetChestIdx = lootChestIdx;
+          this.autoStuckTimer = 0;
+        }
+        const wp = findNextMoveTarget(lootTarget.x, lootTarget.z);
+        if (!wp.reachable && lootChestIdx !== null) {
+          this.autoBlacklistChests.set(lootChestIdx, this.elapsed + 10.0);
+          this.autoActiveTargetChestIdx = null;
+        } else {
+          const scr = steerTowardWithAvoidance(wp.x, wp.z);
+          const stuckTooLong = tickStuckWatchdog(Math.hypot(scr.x, scr.y) > 0.15);
+          if (stuckTooLong && lootChestIdx !== null) {
+            this.autoBlacklistChests.set(lootChestIdx, this.elapsed + 10.0);
+            this.autoActiveTargetChestIdx = null;
+          } else {
+            return {
+              moveX: scr.x,
+              moveY: scr.y,
+              attackPressed: false,
+              attackHeld: false,
+              dodgePressed: false,
+              skillPressed: null,
+              potionPressed,
+              pageTogglePressed: false,
+              aimDirX: 1,
+              aimDirY: 0,
+              hasAimOverride: false,
+              isManualMoving: true,
+            };
+          }
+        }
       }
     }
 
-    // 2. Acquire nearest living enemy & fire equipped active hotbar skills
-    const target = this.findNearestEnemy(h.x, h.z, 28);
+    // 2. Acquire nearest living non-blacklisted enemy (28m first, widen to 85m across the map!)
+    const findAutoEnemy = (maxRange: number): MonsterUnit | null => {
+      let best: MonsterUnit | null = null;
+      let bestScore = maxRange * 1.5;
+      for (const m of this.monsters) {
+        if (!m.alive || this.autoBlacklistMobs.has(m.id)) continue;
+        const d = Math.hypot(m.x - h.x, m.z - h.z);
+        if (d > maxRange) continue;
+        // Prefer reachable same-bank/same-terrace enemies over targets across a river/cliff
+        const penalty = isBlockedByTerrain(m.x, m.z) ? 14.0 : 0;
+        const score = d + penalty;
+        if (score < bestScore) {
+          bestScore = score;
+          best = m;
+        }
+      }
+      return best;
+    };
+
+    const target = findAutoEnemy(32) ?? findAutoEnemy(165);
     if (target && !dodgePressed) {
+      if (this.autoActiveTargetMobId !== target.id) {
+        this.autoActiveTargetMobId = target.id;
+        this.autoStuckTimer = 0;
+      }
       const dx = target.x - h.x;
       const dz = target.z - h.z;
       const dist = Math.hypot(dx, dz);
-      const scr = this.worldToScreenDir(dx / (dist || 1), dz / (dist || 1), camYaw);
+      const terrainBlocked = isBlockedByTerrain(target.x, target.z);
+      const isRangedAuto =
+        h.classId === 'archer' || h.classId === 'mage' || h.classId === 'priest' || h.classId === 'ninja';
+      const moveStopDist = isRangedAuto ? 9.2 : 2.35;
+      const autoFireDist = isRangedAuto ? 12.2 : 3.45;
+      const autoSkillDist = isRangedAuto ? 12.5 : 7.2;
+      let reachable = true;
 
-      if (dist > 2.35) {
-        moveX = scr.x;
-        moveY = scr.y;
+      if (dist > moveStopDist || terrainBlocked) {
+        const wp = findNextMoveTarget(target.x, target.z);
+        reachable = wp.reachable;
+        if (reachable) {
+          const scr = steerTowardWithAvoidance(wp.x, wp.z);
+          moveX = scr.x;
+          moveY = scr.y;
+        } else {
+          this.autoBlacklistMobs.set(target.id, this.elapsed + 9.0);
+          this.autoActiveTargetMobId = null;
+        }
       }
 
-      if (dist <= 7.2) {
+      if (reachable && !terrainBlocked && dist <= autoSkillDist) {
         const preferred = getBestSkillAgainstRoMob(target.roDef);
         const order: SkillId[] = [preferred, 5, 4, 3, 2, 1];
         const spMult = p.activeGemSet?.setDef.id === 'elemental_sage' ? 0.8 : 1.0;
@@ -2421,9 +3151,19 @@ export class CombatWorld3D {
           break;
         }
       }
-      if (dist <= 3.45 && !skillPressed) {
+      if (reachable && !terrainBlocked && dist <= autoFireDist && !skillPressed) {
         attackHeld = true;
       }
+
+      if (reachable) {
+        const stuckTooLong = tickStuckWatchdog(Math.hypot(moveX, moveY) > 0.15 && !attackHeld && !skillPressed);
+        if (stuckTooLong) {
+          this.autoBlacklistMobs.set(target.id, this.elapsed + 9.0);
+          this.autoActiveTargetMobId = null;
+        }
+      }
+    } else {
+      tickStuckWatchdog(false);
     }
 
     return {
@@ -2556,22 +3296,51 @@ export class CombatWorld3D {
     const prog = h.stateDuration > 0 ? Math.min(1, h.stateTimer / h.stateDuration) : 1;
 
     if (h.state === 'attack') {
-      const stepSpeed = h.comboStep === 1 ? 4.8 : 3.2;
-      const moveAmt = stepSpeed * (1 - prog) * dt;
-      const res = resolveWalkableMove(h.x, h.z, h.x + h.dirX * moveAmt, h.z + h.dirZ * moveAmt, 0.45);
-      h.x = res.x;
-      h.z = res.z;
-      h.y = res.y;
-      const isFinisher = h.comboStep === 1;
-      if (isFinisher) {
-        h.jumpY = Math.sin(prog * Math.PI) * 0.42;
-        h.rollZ = h.facing * (0.15 * Math.sin(prog * Math.PI));
-      } else {
-        h.jumpY = Math.sin(prog * Math.PI) * 0.06;
-        h.rollZ = h.facing * (h.comboStep === 2 ? -0.14 : 0.12) * Math.sin(prog * Math.PI);
+      const clsId = this.lastAttackClass;
+      const step = this.lastAttackStep;
+      const isFinisher = step === 3;
+      let moveSpd = 0;
+      if (clsId === 'knight') {
+        moveSpd = isFinisher ? 6.2 : 4.2;
+      } else if (clsId === 'assassin') {
+        moveSpd = isFinisher ? 9.4 : 6.4;
+      } else if (clsId === 'ninja') {
+        moveSpd = isFinisher ? 9.6 : -1.5;
+      } else if (clsId === 'mage') {
+        moveSpd = isFinisher ? -2.4 : -1.2;
+      } else if (clsId === 'archer') {
+        moveSpd = isFinisher ? -2.8 : -1.6;
+      } else if (clsId === 'priest') {
+        moveSpd = isFinisher ? -0.9 : 0;
       }
-      h.squashX = 1 + Math.sin(prog * Math.PI) * 0.07;
-      h.squashY = 1 - Math.sin(prog * Math.PI) * 0.05;
+      if (Math.abs(moveSpd) > 0.05) {
+        const moveAmt = moveSpd * (1 - prog) * dt;
+        const res = resolveWalkableMove(h.x, h.z, h.x + h.dirX * moveAmt, h.z + h.dirZ * moveAmt, 0.45);
+        h.x = res.x;
+        h.z = res.z;
+        h.y = res.y;
+      }
+      if (clsId === 'priest') {
+        h.jumpY = Math.sin(prog * Math.PI) * (isFinisher ? 0.42 : 0.22);
+        h.rollZ = -h.facing * 0.06 * Math.sin(prog * Math.PI);
+        h.squashX = 0.96;
+        h.squashY = 1.06 + Math.sin(prog * Math.PI) * 0.05;
+      } else if (clsId === 'mage' || clsId === 'archer') {
+        h.jumpY = Math.sin(prog * Math.PI) * (clsId === 'mage' && isFinisher ? 0.24 : 0.05);
+        h.rollZ = -h.facing * (clsId === 'archer' ? 0.14 : 0.08) * Math.sin(prog * Math.PI);
+        h.squashX = 1 - Math.sin(prog * Math.PI) * 0.05;
+        h.squashY = 1 + Math.sin(prog * Math.PI) * 0.06;
+      } else if (clsId === 'assassin' || (clsId === 'ninja' && isFinisher)) {
+        h.jumpY = Math.sin(prog * Math.PI) * (isFinisher ? 0.28 : 0.08);
+        h.rollZ = h.facing * (step === 2 ? -0.18 : 0.22) * Math.sin(prog * Math.PI);
+        h.squashX = 1 + Math.sin(prog * Math.PI) * 0.12;
+        h.squashY = 1 - Math.sin(prog * Math.PI) * 0.08;
+      } else {
+        h.jumpY = Math.sin(prog * Math.PI) * (isFinisher ? 0.46 : 0.06);
+        h.rollZ = h.facing * (step === 2 ? -0.15 : 0.18) * Math.sin(prog * Math.PI);
+        h.squashX = 1 + Math.sin(prog * Math.PI) * 0.08;
+        h.squashY = 1 - Math.sin(prog * Math.PI) * 0.06;
+      }
 
       if (h.stateTimer >= h.stateDuration) {
         h.state = 'idle';
@@ -2778,10 +3547,13 @@ export class CombatWorld3D {
     const h = this.hero;
     const p = this.combatProfile;
     const buffTotals = this.getActiveBuffTotals();
-    this.aimAtNearestEnemy(camYaw, 7.8);
+    const isRangedAim = h.classId === 'archer' || h.classId === 'mage' || h.classId === 'priest' || (h.classId === 'ninja' && h.comboStep < 3);
+    this.aimAtNearestEnemy(camYaw, isRangedAim ? 14.5 : 8.2);
     const step = h.comboStep;
     const elem = h.element;
     const elemMeta = ELEMENT_META[elem];
+    this.lastAttackClass = h.classId;
+    this.lastAttackStep = step;
 
     const speedMult = p.aspdMult * (1 + buffTotals.aspdPct) * (this.shrineBuffTimer > 0 ? 1.65 : 1.0);
     const slashMult = p.slashScaleMult * (this.activeBuffs.has('pr_seraph_grace_buff') ? 1.75 : 1.0);
@@ -2789,42 +3561,231 @@ export class CombatWorld3D {
     h.state = 'attack';
     h.actionKey = 'attack';
     h.stateTimer = 0;
-    h.stateDuration = (step === 3 ? 0.46 : 0.33) / Math.max(0.65, speedMult);
-    h.comboResetTimer = 1.08;
+    h.stateDuration = (step === 3 ? 0.44 : h.classId === 'assassin' || h.classId === 'archer' ? 0.28 : 0.32) / Math.max(0.65, speedMult);
+    h.comboResetTimer = 1.12;
     h.comboStep = (step % 3) + 1;
 
     this.sound.playSlash(step);
 
     const aimAng = Math.atan2(h.dirZ, h.dirX);
-    const rad = (step === 3 ? 3.55 : step === 2 ? 2.85 : 2.55) * slashMult;
-    const sweep = step === 3 ? Math.PI * 1.92 : Math.PI * 1.08;
-    const startAng = step === 3 ? aimAng : aimAng - sweep * 0.5;
-    const tiltX = step === 1 ? 0.32 : step === 2 ? -0.34 : 0.12;
-    const tiltZ = step === 1 ? -0.22 : step === 2 ? 0.24 : -0.14;
+    const atkPower = h.atk * (1 + buffTotals.atkPct);
+    const matkPower = h.matk * (1 + buffTotals.matkPct);
+    const effectivePower = h.classId === 'mage' || h.classId === 'priest' ? atkPower * 0.4 + matkPower * 0.78 : atkPower;
+    const mult = step === 1 ? 1.0 : step === 2 ? 1.24 : 1.76;
 
-    this.slashes.push({
-      cx: h.x + h.dirX * (step === 3 ? 0.3 : 0.85),
-      cy: h.y + 1.08,
-      cz: h.z + h.dirZ * (step === 3 ? 0.3 : 0.85),
-      radius: rad,
-      width: (step === 3 ? 1.15 : 0.82) * slashMult,
-      startAng,
-      sweepAng: sweep,
-      tiltX,
-      tiltZ,
-      innerHex: step === 3 ? 0xfff3a6 : 0x76f6ff,
-      outerHex: elemMeta.hex,
-      age: 0,
-      duration: step === 3 ? 0.32 : 0.22,
-    });
+    // 1. Ranged & Hybrid Class Projectiles (Distinct physical feel vs Melee!)
+    if (h.classId === 'archer') {
+      this.rings.push({ x: h.x, z: h.z, r0: 0.35, r1: step === 3 ? 2.6 : 1.8, width: 0.26, hex: 0x34d399, age: 0, duration: 0.26 });
+      const offsets = step === 1 ? [0] : step === 2 ? [-0.11, 0.11] : [-0.21, 0, 0.21];
+      const perArrowMult = step === 1 ? 1.05 : step === 2 ? 0.78 : 0.72;
+      for (const off of offsets) {
+        const a = aimAng + off;
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        this.spawnProjectile({
+          kind: 'arrow',
+          x: h.x + dx * 0.75,
+          y: h.y + 1.18,
+          z: h.z + dz * 0.75,
+          dirX: dx,
+          dirZ: dz,
+          speed: step === 3 ? 34 : 30,
+          maxAge: 0.75,
+          dmg: atkPower * perArrowMult,
+          heavy: step === 3 && off === 0,
+          elem,
+          roElem: elem === 'fire' ? 'fire' : elem === 'water' ? 'water' : 'wind',
+          hex: step === 3 ? 0xfde047 : 0x34d399,
+          coreHex: 0xffffff,
+          piercing: step === 3 && off === 0,
+        });
+      }
+      if (step === 3) {
+        this.emitSparkBurst(h.x + h.dirX * 0.8, h.y + 1.15, h.z + h.dirZ * 0.8, 12, 0x34d399, 0xfef08a);
+      }
+      return;
+    }
+
+    if (h.classId === 'mage') {
+      const target = this.findNearestEnemy(h.x, h.z, 14.5);
+      this.rings.push({ x: h.x, z: h.z, r0: 0.65, r1: step === 3 ? 3.2 : 2.1, width: 0.34, hex: elemMeta.hex, age: 0, duration: 0.32 });
+      const offsets = step === 1 ? [0] : step === 2 ? [-0.24, 0.24] : [0];
+      const dmgMult = step === 1 ? 1.08 : step === 2 ? 0.8 : 1.72;
+      for (const off of offsets) {
+        const a = aimAng + off;
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        this.spawnProjectile({
+          kind: 'bolt',
+          x: h.x + dx * 0.8,
+          y: h.y + 1.32,
+          z: h.z + dz * 0.8,
+          dirX: dx,
+          dirZ: dz,
+          speed: step === 3 ? 19.5 : 22.0,
+          maxAge: 0.95,
+          dmg: effectivePower * dmgMult,
+          heavy: step === 3,
+          elem,
+          roElem: elem === 'fire' ? 'fire' : elem === 'water' ? 'water' : 'wind',
+          isMagic: true,
+          hex: elemMeta.hex,
+          coreHex: 0xfff7b2,
+          splashRadius: step === 3 ? 3.8 : 1.9,
+          homingId: target?.id ?? null,
+        });
+      }
+      this.world.addTransientLight(h.x + h.dirX * 0.8, h.y + 1.4, h.z + h.dirZ * 0.8, 9.0, elemMeta.lightRgb, 0.9);
+      return;
+    }
+
+    if (h.classId === 'priest') {
+      const target = this.findNearestEnemy(h.x, h.z, 13.0);
+      this.rings.push({ x: h.x, z: h.z, r0: 0.5, r1: step === 3 ? 4.2 : 2.2, width: 0.36, hex: 0xfef08a, age: 0, duration: 0.36 });
+      this.spawnProjectile({
+        kind: 'holy_spear',
+        x: h.x + h.dirX * 0.55,
+        y: h.y + (step === 3 ? 3.2 : 2.3),
+        z: h.z + h.dirZ * 0.55,
+        dirX: h.dirX,
+        dirZ: h.dirZ,
+        vy: step === 3 ? -3.0 : -1.5,
+        speed: 23,
+        maxAge: 0.85,
+        dmg: effectivePower * mult,
+        heavy: step === 3,
+        elem: 'thunder',
+        roElem: 'holy',
+        isMagic: true,
+        hex: 0xfef08a,
+        coreHex: 0xffffff,
+        splashRadius: step === 3 ? 3.2 : 1.6,
+        homingId: target?.id ?? null,
+      });
+      if (step === 3) {
+        const healAmt = Math.max(18, Math.round(h.maxHp * 0.045));
+        h.hp = Math.min(h.maxHp, h.hp + healAmt);
+        for (const c of this.companions) {
+          c.hp = Math.min(c.maxHp, c.hp + Math.round(c.maxHp * 0.06));
+        }
+        this.emitSparkBurst(h.x, h.y + 1.1, h.z, 14, 0x4ade80, 0xfef08a);
+        this.overlay.spawnDamage(h.x, h.y + 2.5, h.z, healAmt, { heal: true });
+      }
+      return;
+    }
+
+    if (h.classId === 'ninja' && step < 3) {
+      const offsets = step === 1 ? [0] : [-0.16, 0.16];
+      for (const off of offsets) {
+        const a = aimAng + off;
+        const dx = Math.cos(a);
+        const dz = Math.sin(a);
+        this.spawnProjectile({
+          kind: 'shuriken',
+          x: h.x + dx * 0.65,
+          y: h.y + 1.08,
+          z: h.z + dz * 0.65,
+          dirX: dx,
+          dirZ: dz,
+          speed: 26,
+          maxAge: 0.68,
+          dmg: atkPower * (step === 1 ? 1.02 : 0.78),
+          elem,
+          roElem: elem === 'fire' ? 'fire' : elem === 'water' ? 'water' : 'wind',
+          hex: step === 2 ? 0x38bdf8 : elemMeta.hex,
+          coreHex: 0xffffff,
+          piercing: true,
+        });
+      }
+      return;
+    }
+
+    // 2. Melee & Hybrid Finisher Slashes (Knight, Assassin, Ninja Step 3)
+    const isDualCross = h.classId === 'assassin' || h.classId === 'ninja';
+    const rad = (step === 3 ? 3.65 : step === 2 ? 2.95 : 2.65) * slashMult;
+    const sweep = step === 3 && h.classId === 'knight' ? Math.PI * 1.98 : Math.PI * 1.12;
+    const startAng = step === 3 && h.classId === 'knight' ? aimAng : aimAng - sweep * 0.5;
+
+    if (isDualCross) {
+      // Twin-dagger / Kunai X-cross diagonal slashes!
+      this.slashes.push({
+        cx: h.x + h.dirX * 0.95,
+        cy: h.y + 1.08,
+        cz: h.z + h.dirZ * 0.95,
+        radius: rad * (step === 3 ? 1.08 : 0.92),
+        width: (step === 3 ? 0.98 : 0.72) * slashMult,
+        startAng: aimAng - 1.15,
+        sweepAng: 2.3,
+        tiltX: 0.62,
+        tiltZ: -0.52,
+        innerHex: step === 3 ? 0xf5d0fe : 0x67e8f9,
+        outerHex: h.classId === 'assassin' ? 0xa855f7 : elemMeta.hex,
+        age: 0,
+        duration: step === 3 ? 0.28 : 0.2,
+      });
+      this.slashes.push({
+        cx: h.x + h.dirX * 0.95,
+        cy: h.y + 1.12,
+        cz: h.z + h.dirZ * 0.95,
+        radius: rad * (step === 3 ? 1.08 : 0.92),
+        width: (step === 3 ? 0.98 : 0.72) * slashMult,
+        startAng: aimAng - 1.15,
+        sweepAng: 2.3,
+        tiltX: -0.62,
+        tiltZ: 0.52,
+        innerHex: 0xffffff,
+        outerHex: elemMeta.hex,
+        age: 0,
+        duration: step === 3 ? 0.3 : 0.22,
+      });
+      if (step === 3) {
+        this.spawnAfterimage(h.classId === 'assassin' ? [0.76, 0.45, 1.0] : [0.35, 0.92, 1.0], 0.34, 'attack');
+      }
+    } else {
+      // Heavy Knight Sweeping Crescent Blade!
+      const tiltX = step === 1 ? 0.34 : step === 2 ? -0.34 : 0.1;
+      const tiltZ = step === 1 ? -0.24 : step === 2 ? 0.24 : -0.1;
+      this.slashes.push({
+        cx: h.x + h.dirX * (step === 3 ? 0.3 : 0.92),
+        cy: h.y + 1.12,
+        cz: h.z + h.dirZ * (step === 3 ? 0.3 : 0.92),
+        radius: rad,
+        width: (step === 3 ? 1.25 : 0.9) * slashMult,
+        startAng,
+        sweepAng: sweep,
+        tiltX,
+        tiltZ,
+        innerHex: step === 3 ? 0xfff3a6 : 0x76f6ff,
+        outerHex: elemMeta.hex,
+        age: 0,
+        duration: step === 3 ? 0.34 : 0.24,
+      });
+      if (step >= 2) {
+        this.slashes.push({
+          cx: h.x + h.dirX * 0.45,
+          cy: h.y + 0.98,
+          cz: h.z + h.dirZ * 0.45,
+          radius: rad * 0.85,
+          width: 0.55 * slashMult,
+          startAng: startAng + 0.35,
+          sweepAng: sweep * 0.86,
+          tiltX: -tiltX * 0.6,
+          tiltZ: -tiltZ * 0.6,
+          innerHex: 0xffffff,
+          outerHex: 0xfde047,
+          age: 0,
+          duration: 0.22,
+        });
+      }
+    }
 
     if (step === 3) {
       this.rings.push({
         x: h.x,
         z: h.z,
         r0: 0.7,
-        r1: 4.1 * slashMult,
-        width: 0.58,
+        r1: 4.3 * slashMult,
+        width: 0.62,
         hex: elemMeta.hex,
         age: 0,
         duration: 0.34,
@@ -2850,11 +3811,7 @@ export class CombatWorld3D {
       }
     }
 
-    const atkPower = h.atk * (1 + buffTotals.atkPct);
-    const matkPower = h.matk * (1 + buffTotals.matkPct);
-    const effectivePower = h.classId === 'mage' || h.classId === 'priest' ? atkPower * 0.45 + matkPower * 0.7 : atkPower;
-
-    const reach = (step === 3 ? 3.85 : 3.05) * slashMult;
+    const reach = (step === 3 ? 3.95 : 3.15) * slashMult;
     let hitAny = false;
     let firstTarget: MonsterUnit | null = null;
     for (const m of this.monsters) {
@@ -2870,7 +3827,6 @@ export class CombatWorld3D {
       }
       hitAny = true;
       if (!firstTarget) firstTarget = m;
-      const mult = step === 1 ? 1.0 : step === 2 ? 1.22 : 1.72;
       const kx = dist > 0.05 ? dx / dist : h.dirX;
       const kz = dist > 0.05 ? dz / dist : h.dirZ;
       this.damageMonster(
@@ -2879,12 +3835,12 @@ export class CombatWorld3D {
         step === 3,
         kx,
         kz,
-        step === 3 ? 5.6 : 2.6,
+        step === 3 ? 5.8 : 2.6,
         step === 3 ? 3.6 : 0,
         step === 3 ? 0.072 : 0.042,
         elem,
         false,
-        h.classId === 'mage',
+        false,
       );
       this.emitSparkBurst(m.x, m.y + 0.9, m.z, step === 3 ? 18 : 9, 0x76f6ff, elemMeta.hex);
     }
@@ -2978,7 +3934,7 @@ export class CombatWorld3D {
     }
 
     if (hitAny && step === 3) {
-      this.events.onCameraImpulse(0.18, 1.2);
+      this.events.onCameraImpulse(0.14, 0);
     }
   }
 
@@ -2993,14 +3949,55 @@ export class CombatWorld3D {
     const originY = h.y;
     const originZ = h.z;
 
+    // Detect Perfect Dodge (極限閃避): dodging inside un-struck lightning, charge lane, or enemy windup telegraph!
+    let isPerfectDodge = false;
+    for (const lz of this.lightningZones) {
+      if (!lz.struck && Math.hypot(originX - lz.x, originZ - lz.z) <= lz.radius + 0.95) {
+        isPerfectDodge = true;
+        break;
+      }
+    }
+    if (!isPerfectDodge) {
+      for (const cl of this.chargeLanes) {
+        if (cl.charging) continue;
+        const rx = originX - cl.x0;
+        const rz = originZ - cl.z0;
+        const along = rx * cl.dx + rz * cl.dz;
+        const perp = Math.abs(rx * -cl.dz + rz * cl.dx);
+        if (along > -1.0 && along < cl.length + 1.0 && perp < 2.2) {
+          isPerfectDodge = true;
+          break;
+        }
+      }
+    }
+    if (!isPerfectDodge) {
+      for (const m of this.monsters) {
+        if (m.alive && m.windupTimer > 0 && Math.hypot(originX - m.windupTargetX, originZ - m.windupTargetZ) <= m.windupRadius + 1.1) {
+          isPerfectDodge = true;
+          break;
+        }
+      }
+    }
+
     h.state = 'dodge';
     h.actionKey = 'move';
     h.stateTimer = 0;
     h.stateDuration = 0.31;
-    h.dodgeCharges = Math.max(0, h.dodgeCharges - 1);
-    h.invulnTimer = 0.42;
+    h.dodgeCharges = isPerfectDodge ? h.dodgeCharges : Math.max(0, h.dodgeCharges - 1);
+    h.invulnTimer = isPerfectDodge ? 0.8 : 0.42;
     this.dashTrailAccum = 0.05;
     this.sound.playDodge();
+
+    if (isPerfectDodge) {
+      this.slowMoTimer = Math.max(this.slowMoTimer, 0.28);
+      this.perfectCounterTimer = 3.5;
+      h.sp = Math.min(h.maxSp, h.sp + Math.round(h.maxSp * 0.18));
+      this.sound.playSkill1Ding();
+      this.overlay.flashScreen('#67e8f9', 0.36, 0.38);
+      this.spawnAfterimage([0.45, 0.98, 1.0], 0.48, 'move');
+      this.emitSparkBurst(originX, originY + 1.1, originZ, 26, 0x67e8f9, 0xfde047);
+      this.overlay.note('極限', '極限閃避！慢動作反擊窗口開啟（下次攻擊必暴擊 +60% · 退還閃避次數）');
+    }
 
     const hasDecoyBlast =
       p.affixSet.has('ar_elem_trap') || p.affixSet.has('as_phantom_step') || p.affixSet.has('nj_cicada_blink');
@@ -3009,11 +4006,11 @@ export class CombatWorld3D {
       x: originX,
       z: originZ,
       r0: 0.4,
-      r1: hasDecoyBlast ? 3.8 : 2.3,
-      width: hasDecoyBlast ? 0.62 : 0.35,
-      hex: hasDecoyBlast ? 0x5eead4 : 0xbae6fd,
+      r1: isPerfectDodge ? 4.4 : hasDecoyBlast ? 3.8 : 2.3,
+      width: isPerfectDodge ? 0.72 : hasDecoyBlast ? 0.62 : 0.35,
+      hex: isPerfectDodge ? 0xfde047 : hasDecoyBlast ? 0x5eead4 : 0xbae6fd,
       age: 0,
-      duration: 0.32,
+      duration: 0.34,
     });
 
     if (hasDecoyBlast) {
@@ -3101,6 +4098,11 @@ export class CombatWorld3D {
     const elemMeta = ELEMENT_META[visElem];
     h.element = visElem;
     h.imbueTimer = 6.0;
+    if (id === 5) {
+      this.overlay.flashScreen(elemMeta.color, 0.30, 0.42);
+      this.events.onCameraImpulse(0.36, 1.2);
+      this.lootBeams.push({ x: h.x, y: h.y, z: h.z, hex: elemMeta.hex, age: 0, duration: 0.72, width: 0.65 });
+    }
 
     const atkBase = h.atk * (1 + buffTotals.atkPct);
     const matkBase = h.matk * (1 + buffTotals.matkPct);
@@ -3150,6 +4152,9 @@ export class CombatWorld3D {
     }
 
     this.world.addTransientLight(h.x, h.y + 1.5, h.z, 13.5, elemMeta.lightRgb, 1.3);
+    const mcOuter = id === 5 ? 0xffdf00 : elemMeta.hex;
+    const mcInner = id === 5 ? elemMeta.hex : 0x00e5ff;
+    this.spawnMagicCircle(h.x, h.z, id === 5 ? 6.4 : 4.2, mcOuter, mcInner, id === 5 ? 2.1 : 1.15, id === 5 ? 2.4 : 1.6, id === 5 ? 12 : 8);
 
     if (sk.type === 'buff') {
       h.actionKey = 'skill';
@@ -3585,7 +4590,7 @@ export class CombatWorld3D {
           o.stormTimer = o.isMini ? 0.35 : 1.05;
           o.tickTimer = 0.28;
           this.sound.playSkill2Detonate();
-          this.events.onCameraImpulse(o.isMini ? 0.12 : 0.24, o.isMini ? 0.8 : 1.8);
+          this.events.onCameraImpulse(o.isMini ? 0.1 : 0.2, 0);
           const rMult = o.radiusMult ?? 1.0;
           const blastRad = (o.isMini ? 3.2 : 5.2) * rMult;
           this.rings.push({ x: o.x, z: o.z, r0: 0.4, r1: blastRad, width: o.isMini ? 0.55 : 0.82, hex: elemMeta.hex, age: 0, duration: 0.42 });
@@ -3739,7 +4744,7 @@ export class CombatWorld3D {
         h.z = finRes.z;
         h.y = finRes.y;
         this.sound.playSkill1Ding();
-        this.events.onCameraImpulse(0.22, 1.5);
+        this.events.onCameraImpulse(0.18, 0);
         this.rings.push({ x: s.cx, z: s.cz, r0: 0.6, r1: s.cloneCount >= 5 ? 5.4 : 4.5, width: 0.72, hex: 0xc084fc, age: 0, duration: 0.38 });
         this.emitSparkBurst(s.cx, h.y + 1.0, s.cz, 34, 0xe879f9, 0x76f6ff);
         const baseStat = s.isMagic ? matkPower : atkPower;
@@ -3796,7 +4801,7 @@ export class CombatWorld3D {
         h.y = slamRes.y;
 
         this.sound.playSkill4PillarBoom();
-        this.events.onCameraImpulse(0.42, 3.4);
+        this.events.onCameraImpulse(0.32, 1.0);
         this.pillars.push({
           x: v.cx,
           y: slamRes.y,
@@ -3919,6 +4924,7 @@ export class CombatWorld3D {
           m.alive = true;
           m.hp = m.maxHp;
           m.phase2 = false;
+          m.windupTimer = 0;
           m.ashTimer = 0;
           m.poisonTimer = 0;
           m.chillTimer = 0;
@@ -3941,6 +4947,7 @@ export class CombatWorld3D {
       m.dashCd = Math.max(0, m.dashCd - dt);
       m.ashTimer = Math.max(0, m.ashTimer - dt);
       m.chillTimer = Math.max(0, m.chillTimer - dt);
+      m.provokedTimer = Math.max(0, (m.provokedTimer ?? 0) - dt);
       if (m.poisonTimer > 0) {
         m.poisonTimer = Math.max(0, m.poisonTimer - dt);
         m.poisonTickTimer -= dt;
@@ -3987,8 +4994,9 @@ export class CombatWorld3D {
         m.y = pushed.y;
       }
 
-      const heroSafe = isInSafeCampArea(h.x, h.z);
-      const knightAlly = !heroSafe
+      const heroSafe = this.isInAnySafeSanctuary(h.x, h.z);
+      const isPassiveLowLv = m.kind === 'mob' && m.roDef.level <= h.level - 10 && (m.provokedTimer ?? 0) <= 0;
+      const knightAlly = !heroSafe && !isPassiveLowLv
         ? this.companions.find(
             (c) => c.classId === 'knight' && c.hp > c.maxHp * 0.16 && Math.hypot(c.x - m.x, c.z - m.z) < 12.0,
           )
@@ -4004,7 +5012,7 @@ export class CombatWorld3D {
 
       if (m.kind === 'mob') {
         const aggroRad = m.elite ? 15.0 : 11.5;
-        const chasing = !heroSafe && dist < aggroRad && dist > 1.45;
+        const chasing = !heroSafe && !isPassiveLowLv && dist < aggroRad && dist > 1.45;
         m.chasing = chasing;
         if (chasing) {
           const nx = dx / dist;
@@ -4022,38 +5030,71 @@ export class CombatWorld3D {
               sepZ += (sdz / sd) * (minSep - sd);
             }
           }
-          const mobPace = m.speed * 0.72 * (m.chillTimer > 0 ? 0.52 : 1.0);
-          const rx = m.x + (nx * mobPace + sepX * 3.0) * dt;
-          const rz = m.z + (nz * mobPace + sepZ * 3.0) * dt;
-          const res = resolveWalkableMove(m.x, m.z, rx, rz, 0.44);
-          if (!isInSafeCampArea(res.x, res.z)) {
-            m.x = res.x;
-            m.z = res.z;
-            m.y = res.y;
+          const diffSpd = DIFFICULTY_META[this.progression.state.difficulty].speedMult;
+          const mobPace = m.speed * 0.72 * diffSpd * (m.chillTimer > 0 ? 0.52 : 1.0);
+          if (m.windupTimer <= 0) {
+            const rx = m.x + (nx * mobPace + sepX * 3.0) * dt;
+            const rz = m.z + (nz * mobPace + sepZ * 3.0) * dt;
+            const res = resolveWalkableMove(m.x, m.z, rx, rz, 0.44);
+            if (!this.isInAnySafeSanctuary(res.x, res.z)) {
+              m.x = res.x;
+              m.z = res.z;
+              m.y = res.y;
+            }
+            m.facing = nx >= 0 ? 1 : -1;
           }
-          m.facing = nx >= 0 ? 1 : -1;
         }
-        if (!heroSafe && m.elite && dist < 8.5 && m.specialCd <= 0) {
+        if (m.windupTimer > 0) {
+          m.windupTimer = Math.max(0, m.windupTimer - dt);
+          m.squashX = 1.14;
+          m.squashY = 0.86;
+          if (m.windupTimer === 0) {
+            const wx = m.windupTargetX;
+            const wz = m.windupTargetZ;
+            const wy = getWalkableHeight(wx, wz);
+            this.rings.push({ x: wx, z: wz, r0: 0.35, r1: m.windupRadius, width: 0.55, hex: 0xf43f5e, age: 0, duration: 0.32 });
+            this.emitSparkBurst(wx, wy + 0.6, wz, m.elite ? 22 : 12, 0xf43f5e, 0xfde047);
+            if (!heroSafe && h.invulnTimer <= 0 && Math.hypot(h.x - wx, h.z - wz) <= m.windupRadius) {
+              this.damageHero(Math.round(m.contactDmg * (m.elite ? 1.45 : 1.25)));
+            }
+            if (aggroKnight && knightAlly && Math.hypot(knightAlly.x - wx, knightAlly.z - wz) <= m.windupRadius) {
+              const tankDmg = Math.max(3, Math.round(m.contactDmg * 0.55));
+              knightAlly.hp = Math.max(Math.round(knightAlly.maxHp * 0.12), knightAlly.hp - tankDmg);
+              knightAlly.action = 'hurt';
+              knightAlly.actionDuration = 0.24;
+              knightAlly.actionTimer = 0.24;
+            }
+          }
+        }
+        if (!heroSafe && !isPassiveLowLv && m.elite && dist < 8.5 && m.specialCd <= 0) {
           m.specialCd = 6.2;
           this.lightningZones.push({
-            x: Math.max(-59.5, Math.min(59.5, tx)),
-            z: Math.max(-59.5, Math.min(59.5, tz)),
+            x: Math.max(-94, Math.min(94, tx)),
+            z: Math.max(-94, Math.min(94, tz)),
             radius: 2.1,
             elapsed: 0,
             delay: 1.55,
             struck: false,
           });
         }
-        if (!heroSafe && dist <= (m.elite ? 1.95 : 1.65) && m.attackCd <= 0) {
-          m.attackCd = 1.95;
-          if (aggroKnight && knightAlly) {
-            const tankDmg = Math.max(2, Math.round(m.contactDmg * 0.45));
-            knightAlly.hp = Math.max(Math.round(knightAlly.maxHp * 0.12), knightAlly.hp - tankDmg);
-            knightAlly.action = 'hurt';
-            knightAlly.actionDuration = 0.24;
-            knightAlly.actionTimer = 0.24;
-          } else if (h.invulnTimer <= 0) {
-            this.damageHero(m.contactDmg);
+        if (!heroSafe && !isPassiveLowLv && m.windupTimer <= 0 && dist <= (m.elite ? 3.2 : m.isTelegrapher ? 2.75 : 1.65) && m.attackCd <= 0) {
+          if (m.elite || m.isTelegrapher) {
+            m.windupDuration = m.elite ? 0.92 : 0.85;
+            m.windupTimer = m.windupDuration;
+            m.windupTargetX = tx;
+            m.windupTargetZ = tz;
+            m.attackCd = m.elite ? 2.85 : 3.2;
+          } else {
+            m.attackCd = 1.95;
+            if (aggroKnight && knightAlly) {
+              const tankDmg = Math.max(2, Math.round(m.contactDmg * 0.45));
+              knightAlly.hp = Math.max(Math.round(knightAlly.maxHp * 0.12), knightAlly.hp - tankDmg);
+              knightAlly.action = 'hurt';
+              knightAlly.actionDuration = 0.24;
+              knightAlly.actionTimer = 0.24;
+            } else if (h.invulnTimer <= 0) {
+              this.damageHero(m.contactDmg);
+            }
           }
         }
         m.hopPhase += dt * (chasing ? 3.8 : 1.65);
@@ -4067,9 +5108,14 @@ export class CombatWorld3D {
         const bossElemMeta = RO_ELEMENT_META[m.roDef.element.type];
         if (!m.phase2 && m.hp <= m.maxHp * 0.5) {
           m.phase2 = true;
-          this.sound.playBossWarn();
-          this.rings.push({ x: m.x, z: m.z, r0: 0.8, r1: 7.2, width: 0.9, hex: bossElemMeta.hex, age: 0, duration: 0.55 });
-          this.emitSparkBurst(m.x, m.y + 2.2, m.z, 54, bossElemMeta.hex, 0x67f2ff);
+          this.sound.playBossRoar();
+          this.events.onCameraImpulse(0.75, 1.6);
+          this.events.onBossPhase2?.();
+          this.overlay.flashScreen(bossElemMeta.color, 0.44, 0.58);
+          this.spawnMagicCircle(m.x, m.z, 9.2, 0xff1744, 0xffdf00, 2.8, -1.8, 12);
+          this.rings.push({ x: m.x, z: m.z, r0: 0.8, r1: 8.8, width: 1.05, hex: bossElemMeta.hex, age: 0, duration: 0.65 });
+          this.emitSparkBurst(m.x, m.y + 2.2, m.z, 64, bossElemMeta.hex, 0x67f2ff);
+          this.lootBeams.push({ x: m.x, y: m.y, z: m.z, hex: bossElemMeta.hex, age: 0, duration: 1.4, width: 0.72 });
           this.overlay.spawnDamage(m.x, m.y + 4.4, m.z, 0, { label: `${m.name} · 狂暴覺醒!!`, color: bossElemMeta.color });
         }
 
@@ -4168,7 +5214,7 @@ export class CombatWorld3D {
 
   private damageHero(amount: number): void {
     const h = this.hero;
-    if (h.invulnTimer > 0) return;
+    if (h.invulnTimer > 0 || this.progression.state.godMode) return;
 
     const p = this.combatProfile;
     const buffTotals = this.getActiveBuffTotals();
@@ -4250,7 +5296,7 @@ export class CombatWorld3D {
       h.stateTimer = 0;
       h.stateDuration = 0.3;
     }
-    this.events.onCameraImpulse(0.16, 0.8);
+    this.events.onCameraImpulse(0.12, 0);
     this.overlay.spawnDamage(h.x, h.y + 2.3, h.z, reduced, { color: '#fb7185' });
   }
 
@@ -4282,13 +5328,36 @@ export class CombatWorld3D {
     const defFactor = computeRoDefenseFactor(effDef, isMagical);
     const sizeMod = p.sizeMod[m.roDef.size] ?? 1.0;
 
+    const partyAtkMult = 1 + this.companions.length * 0.05;
+    const isPerfectCounter = !fromChain && this.perfectCounterTimer > 0;
+    if (isPerfectCounter) {
+      this.perfectCounterTimer = 0;
+    }
+    const weaponBonus = this.progression.getWeaponBonus(h.classId);
     const critRate = Math.min(0.88, (h.crit + buffTotals.critBonus) / 100);
-    const isCrit = !fromChain && (heavy || Math.random() < critRate);
+    const isCrit = isPerfectCounter || (!fromChain && (heavy || Math.random() < critRate));
     const bossSizeBonus = p.affixSet.has('kn_bleed_wound') && m.roDef.size === 'large' ? 1.18 : 1.0;
+    const weaponBossMult = m.kind === 'boss' ? 1 + weaponBonus.bossDmgPct : 1.0;
+    // Boss Solo Penalty Aura: < 2 teammates reduces damage dealt by 38%; Tank(knight)+Healer(priest) grants +15% break bonus!
+    const hasTank = h.classId === 'knight' || this.companions.some((c) => c.classId === 'knight');
+    const hasHealer = h.classId === 'priest' || this.companions.some((c) => c.classId === 'priest');
+    const bossTeamMult =
+      m.kind === 'boss'
+        ? this.companions.length < 2
+          ? 0.62
+          : hasTank && hasHealer
+            ? 1.15
+            : 1.0
+        : 1.0;
+    const counterBonus = isPerfectCounter ? 1.6 : 1.0;
     const critMult = isCrit ? p.critDmgMult + (p.affixSet.has('ar_pierce_gale') ? 0.25 : 0) : 0.94 + Math.random() * 0.14;
-    const finalDmg = Math.max(1, Math.round(rawDmg * sizeMod * bossSizeBonus * critMult * multiplier * defFactor));
+    const finalDmg = Math.max(
+      1,
+      Math.round(rawDmg * partyAtkMult * sizeMod * bossSizeBonus * weaponBossMult * bossTeamMult * critMult * counterBonus * multiplier * defFactor),
+    );
     m.hp -= finalDmg;
     m.hitFlash = 1.0;
+    m.provokedTimer = 12.0;
 
     const kbResist = m.kind === 'boss' ? 0.25 : m.elite ? 0.55 : 1.0;
     m.vx += kx * kbStrength * kbResist;
@@ -4304,6 +5373,9 @@ export class CombatWorld3D {
       this.hitstopTimer = Math.max(this.hitstopTimer, hitstopSec);
     }
     this.sound.playHit(heavy || isCounter, isCrit || isCounter);
+    if (heavy || isCounter || isCrit) {
+      this.sound.playElementHit(attackElement);
+    }
 
     const sheet = this.sprites.mobSheets.getSheet(m.mobId);
     const textY = m.y + m.jumpY + sheet.worldHeight * (m.elite ? 1.18 : 1.0) + 0.15;
@@ -4426,7 +5498,7 @@ export class CombatWorld3D {
       m.alive = false;
       m.hp = 0;
       m.chasing = false;
-      m.respawnTimer = m.kind === 'boss' ? 14.0 : m.elite ? 9.0 : 4.8;
+      m.respawnTimer = m.kind === 'boss' ? 12.0 : m.elite ? 6.5 : 3.4;
 
       const killHealRatio =
         (p.affixSet.has('as_blood_dance') ? 0.06 : 0) + (p.activeGemSet?.setDef.id === 'unyielding' ? 0.05 : 0);
@@ -4466,10 +5538,9 @@ export class CombatWorld3D {
       }
 
       const rewardMult = 1.0;
-      const dropBoost = this.progression.state.testMode ? 2.2 : 1.0;
       const rawBaseExp = m.roDef.baseExp;
       const rawJobExp = m.roDef.jobExp;
-      const rawGold = m.kind === 'boss' ? 180 : m.elite ? 52 : 12 + Math.round(m.roDef.level * 0.7);
+      const rawGold = m.kind === 'boss' ? 320 : m.elite ? 68 : 16 + Math.round(m.roDef.level * 0.9);
       this.progression.addGold(Math.round(rawGold * rewardMult));
       const { firstCodexKill } = this.progression.recordMonsterKill(
         this.world.zoneId,
@@ -4494,32 +5565,57 @@ export class CombatWorld3D {
           color: '#fde047',
         });
       }
-      if (this.world.zoneId === 'southwind' && m.kind === 'boss') {
-        this.progression.recordChapter1BossKill();
-        this.overlay.spawnDamage(m.x, m.y + 3.85, m.z, 0, {
-          label: '✦ 聖殿 Boss 淨化! 回營地找艾莉領獎',
-          color: '#5eead4',
-        });
+      if (m.kind === 'boss') {
+        this.slowMoTimer = Math.max(this.slowMoTimer, 0.65);
+        this.events.onCameraImpulse(0.85, 1.8);
+        this.sound.playBossKillFanfare();
+        this.overlay.flashScreen('#fde047', 0.42, 0.65);
+        this.lootBeams.push({ x: m.x, y: m.y, z: m.z, hex: 0xfacc15, age: 0, duration: 5.5, width: 0.92 });
+        if (this.world.zoneId === 'southwind') {
+          this.progression.recordChapter1BossKill();
+          this.overlay.spawnDamage(m.x, m.y + 3.85, m.z, 0, {
+            label: '✦ 聖殿 Boss 淨化! 回營地找艾莉領獎',
+            color: '#5eead4',
+          });
+        } else {
+          this.overlay.spawnDamage(m.x, m.y + 3.85, m.z, 0, {
+            label: `👑 MVP 擊破 · ${m.name}!`,
+            color: '#fde047',
+          });
+        }
       }
 
       this.grantExp(Math.round(rawBaseExp * rewardMult), Math.round(rawJobExp * rewardMult));
 
-      // Roll every item in classic RO Drops independently (Unique material + consumables/cores + Card)
+      // Significantly nerfed rare drop rates (no testMode inflation; players purchase consumables at portal sanctuaries)
       let droppedCard = false;
       let matPopShown = false;
       for (const drop of m.roDef.drops) {
-        const effRate = Math.min(1, drop.rate * dropBoost);
+        const isCardDrop = drop.isCard || drop.kind === 'card';
+        const effRate = isCardDrop
+          ? m.kind === 'boss'
+            ? 0.045
+            : m.elite
+              ? 0.008
+              : 0.0012
+          : drop.kind === 'core'
+            ? m.kind === 'boss'
+              ? 0.22
+              : 0.015
+            : Math.min(0.28, drop.rate * 0.45);
         if (Math.random() < effRate) {
-          if (drop.isCard || drop.kind === 'card') {
+          if (isCardDrop) {
             droppedCard = true;
             this.progression.addStarCores(1);
             const isNewCard = this.progression.recordCardDrop(drop.name, m.mobId);
+            this.lootBeams.push({ x: m.x, y: m.y, z: m.z, hex: 0xc084fc, age: 0, duration: 5.0, width: 0.56 });
             this.overlay.spawnDamage(m.x, m.y + 2.95, m.z, 0, {
               label: isNewCard ? `🃏 新卡片! ${drop.name} (+1★)` : `🃏 ${drop.name}! (+1★)`,
               color: '#fde047',
             });
           } else if (drop.kind === 'core') {
             this.progression.addStarCores(1);
+            this.lootBeams.push({ x: m.x, y: m.y, z: m.z, hex: 0xfde047, age: 0, duration: 4.0, width: 0.44 });
             this.overlay.spawnDamage(m.x, m.y + 2.75, m.z, 0, {
               label: `💎 掉落 · ${drop.name}`,
               color: '#fde047',
@@ -4555,9 +5651,9 @@ export class CombatWorld3D {
         }
       }
 
-      if (!droppedCard && m.elite && Math.random() < 0.4) {
+      if (!droppedCard && m.elite && Math.random() < 0.08) {
         this.progression.addStarCores(1);
-        this.overlay.spawnDamage(m.x, m.y + 2.8, m.z, 0, { label: '菁英掉落 +1★星核!', color: '#fde047' });
+        this.overlay.spawnDamage(m.x, m.y + 2.8, m.z, 0, { label: '菁英稀有掉落 +1★星核!', color: '#fde047' });
       }
 
       this.emitSparkBurst(
@@ -4571,22 +5667,12 @@ export class CombatWorld3D {
 
       if (m.kind === 'boss') {
         this.sound.playLevelUp();
-        this.progression.addStarCores(3);
+        this.progression.addStarCores(2);
         this.pillars.push({ x: m.x, y: m.y, z: m.z, height: 14, radius: 1.9, hex: 0xffdf78, age: 0, duration: 0.95 });
+        this.spawnMagicCircle(m.x, m.z, 8.6, 0xffdf00, 0x00e5ff, 2.5, 1.8, 12);
         this.overlay.spawnDamage(m.x, m.y + 4.5, m.z, 0, {
-          label: `MVP 討伐! ${m.roDef.name} (+3★)`,
+          label: `MVP 討伐! ${m.roDef.name} (+2★ / +320G)`,
           color: '#fde047',
-        });
-        const chestRes = resolveWalkableMove(m.x, m.z, m.x + 2.4, m.z + 1.4, 0.5);
-        this.chests.push({
-          id: this.nextEntityId++,
-          x: chestRes.x,
-          y: chestRes.y,
-          z: chestRes.z,
-          opened: false,
-          respawnTimer: 0,
-          isRoyal: true,
-          phase: 0,
         });
       }
     }
@@ -4595,9 +5681,14 @@ export class CombatWorld3D {
   private grantExp(baseExp: number, jobExp = 0): void {
     const h = this.hero;
     const s = this.progression.state;
-    const expScale = s.testMode ? 10 : 1;
-    h.exp += baseExp * expScale;
-    s.jobExp += jobExp * expScale;
+    const diffExp = DIFFICULTY_META[s.difficulty].expMult;
+    const partyExp = 1 + this.companions.length * 0.05;
+    const expScale = (s.testMode ? 10 : 1) * diffExp * partyExp;
+    const gainedBase = Math.max(1, Math.round(baseExp * expScale));
+    const gainedJob = Math.max(0, Math.round(jobExp * expScale));
+    h.exp += gainedBase;
+    s.jobExp += gainedJob;
+    this.overlay.note('經驗', `Base +${gainedBase}${gainedJob > 0 ? ` / Job +${gainedJob}` : ''}`);
 
     let levelsGained = 0;
     while (h.exp >= h.expToNext) {
@@ -4716,6 +5807,11 @@ export class CombatWorld3D {
       this.heroBody.mat.uniforms.uActorMap.value = heroSheet.texture;
     }
     this.heroBody.mat.uniforms.uSheetFrames.value = heroSheet.frames;
+    const heroAppear = computeAppearanceShaderParams(this.progression.getAppearance(h.classId));
+    this.heroBody.mat.uniforms.uHasAppear.value = 1;
+    this.heroBody.mat.uniforms.uSkinMul.value.set(heroAppear.skinMul[0], heroAppear.skinMul[1], heroAppear.skinMul[2]);
+    this.heroBody.mat.uniforms.uHairTint.value.set(heroAppear.hairTint[0], heroAppear.hairTint[1], heroAppear.hairTint[2]);
+    this.heroBody.mat.uniforms.uRimTint.value.set(heroAppear.rimTint[0], heroAppear.rimTint[1], heroAppear.rimTint[2]);
 
     let heroFrame = 0;
     if (heroSheet.frames > 1) {
@@ -4791,8 +5887,8 @@ export class CombatWorld3D {
       this.heroGhosts.frameAttr.needsUpdate = true;
     }
 
-    // 2B. AI Party Companions (0..2)
-    for (let i = 0; i < 2; i++) {
+    // 2B. AI Party Companions (0..3)
+    for (let i = 0; i < 3; i++) {
       const batch = this.companionBatches[i];
       const ally = this.companions[i];
       if (!ally || Math.hypot(ally.x - h.x, ally.z - h.z) > 68) {
@@ -4805,6 +5901,11 @@ export class CombatWorld3D {
         batch.mat.uniforms.uActorMap.value = allySheet.texture;
       }
       batch.mat.uniforms.uSheetFrames.value = allySheet.frames;
+      const allyAppear = computeAppearanceShaderParams(this.progression.getAppearance(ally.classId));
+      batch.mat.uniforms.uHasAppear.value = 1;
+      batch.mat.uniforms.uSkinMul.value.set(allyAppear.skinMul[0], allyAppear.skinMul[1], allyAppear.skinMul[2]);
+      batch.mat.uniforms.uHairTint.value.set(allyAppear.hairTint[0], allyAppear.hairTint[1], allyAppear.hairTint[2]);
+      batch.mat.uniforms.uRimTint.value.set(allyAppear.rimTint[0], allyAppear.rimTint[1], allyAppear.rimTint[2]);
       let aFrame = 0;
       if (allySheet.frames > 1) {
         if (allySheet.loop) {
@@ -4832,8 +5933,8 @@ export class CombatWorld3D {
       putShadow(ally.x, ally.y, ally.z, ally.jumpY, 1.72);
     }
 
-    // 2C. Camp NPCs (0..2, distance-culled > 48m)
-    for (let i = 0; i < 2; i++) {
+    // 2C. Camp & Portal Sanctuary NPCs (0..6, distance-culled > 48m)
+    for (let i = 0; i < this.npcBatches.length; i++) {
       const batch = this.npcBatches[i];
       const npc = this.npcs[i];
       if (!npc || Math.hypot(npc.x - h.x, npc.z - h.z) > 48) {
@@ -4856,8 +5957,15 @@ export class CombatWorld3D {
       d.scale.set(npcSheet.worldWidth * (1 + breathe), npcSheet.worldHeight * (1 - breathe), 1);
       d.updateMatrix();
       batch.mesh.setMatrixAt(0, d.matrix);
-      batch.dataAttr.setXYZW(0, npcSheet.naturalFacing * faceHero, 0, 1.0, 0.14);
-      batch.tintAttr.setXYZ(0, 1, 1, 1);
+      batch.dataAttr.setXYZW(0, npcSheet.naturalFacing * faceHero, 0, 1.0, npc.id === 'merchant' ? 0.24 : npc.id === 'recruiter' ? 0.14 : 0.16);
+      batch.mat.uniforms.uPaletteRemap.value = npc.id === 'recruiter' ? 1 : 0;
+      if (npc.id === 'merchant') {
+        batch.tintAttr.setXYZ(0, 1.08, 1.04, 0.88);
+      } else if (npc.id === 'recruiter') {
+        batch.tintAttr.setXYZ(0, 1.06, 0.98, 0.92);
+      } else {
+        batch.tintAttr.setXYZ(0, 1.02, 1.06, 0.98);
+      }
       batch.frameAttr.setX(0, nFrame);
       batch.mesh.count = 1;
       batch.mesh.visible = true;
@@ -5011,22 +6119,71 @@ export class CombatWorld3D {
     this.shadowMesh.instanceMatrix.needsUpdate = true;
   }
 
-  private renderVfxStreams(_dt: number, camYaw: number): void {
-    const camPos = this.world.scene.getObjectByName('PastelSkyDome')?.position ?? this.posVec.set(0, 12, 22);
+  private renderVfxStreams(dt: number, camYaw: number, realCamPos?: THREE.Vector3): void {
+    const camPos = realCamPos ?? this.posVec.set(0, 12, 22);
     void camYaw;
     const cfg = ZONE_CONFIGS[this.world.zoneId];
 
-    // 0A. 3D Glowing Warp Portals (Swirling twin rings + beacon helix -> 0 extra draw calls!)
+    // 0-LOOT. Rising 3D Loot Beam Pillars (Boss kills, Cards, Star Cores, Phase-2 Awakening)
+    for (let i = this.lootBeams.length - 1; i >= 0; i--) {
+      const lb = this.lootBeams[i];
+      lb.age += dt;
+      if (lb.age >= lb.duration) {
+        this.lootBeams.splice(i, 1);
+        continue;
+      }
+      const k = lb.age / lb.duration;
+      const envA = k < 0.08 ? k / 0.08 : Math.max(0, 1 - Math.pow((k - 0.08) / 0.92, 1.4));
+      const beamH = 12.5 + Math.sin(this.elapsed * 4 + i) * 0.8;
+      this.addStream.beam3D(
+        [lb.x, lb.y + 0.1, lb.z],
+        [lb.x, lb.y + beamH, lb.z],
+        lb.width * (0.85 + envA * 0.35),
+        lb.width * 0.22,
+        camPos,
+        lb.hex,
+        envA * 0.9,
+        0xffffff,
+        envA * 0.12,
+      );
+      this.addStream.groundRing3D(
+        lb.x,
+        lb.z,
+        1.15 + Math.sin(this.elapsed * 5 + i) * 0.18,
+        0.2,
+        lb.hex,
+        envA * 0.82,
+        0.11,
+        0,
+        Math.PI * 2,
+        24,
+      );
+      this.world.glows.put(lb.x, lb.y + 0.9, lb.z, 2.2 * envA, lb.hex, envA * 0.55, 1, 1);
+    }
+
+    // 0A. 3D Glowing Warp Portals + Biome Safe Sanctuary Sacred Seals (0 extra draw calls!)
+    const sanctMeta = getBiomeMerchantMeta(cfg.biome);
     for (const portal of cfg.portals) {
       const py = getWalkableHeight(portal.x, portal.z);
-      this.addStream.groundRing3D(portal.x, portal.z, 1.62, 0.24, portal.colorHex, 0.85, 0.16, 0, Math.PI * 2, 28);
+      this.addStream.magicCircle3D(
+        portal.x,
+        portal.z,
+        5.8,
+        sanctMeta.ringHex,
+        0xffdf00,
+        0.58,
+        this.elapsed * 0.36,
+        0.075,
+        8,
+      );
+      this.addStream.groundRing3D(portal.x, portal.z, 1.66, 0.22, portal.colorHex, 0.92, 0.16, 0, Math.PI * 2, 28);
       this.addStream.groundRing3D(
         portal.x,
         portal.z,
         1.15 + Math.sin(this.elapsed * 3.2) * 0.12,
-        0.18,
+        0.16,
         0xffffff,
-        0.72,
+        0.82,
         0.22,
         this.elapsed * 1.8,
         Math.PI * 1.5,
@@ -5034,18 +6191,42 @@ export class CombatWorld3D {
       );
       this.addStream.helix3D(
         [portal.x, py + 0.2, portal.z],
-        [portal.x, py + 2.5, portal.z],
-        1.35,
-        0.65,
-        1.5,
-        0.14,
+        [portal.x, py + 2.8, portal.z],
+        1.32,
+        0.58,
+        1.6,
+        0.13,
         camPos,
         portal.colorHex,
-        0.68,
+        0.78,
         this.elapsed * 3.5,
         18,
       );
-      this.world.glows.put(portal.x, py + 1.1, portal.z, 2.2, portal.colorHex, 0.32, 1, 0);
+      this.world.glows.put(portal.x, py + 1.2, portal.z, 2.5, portal.colorHex, 0.42, 1, 0);
+    }
+
+    // 0A-2. Active Dharma / Arcane Geometric Floor Circles (Skills, Blessings, Warps, Boss Phase 2)
+    for (let i = this.magicCircles.length - 1; i >= 0; i--) {
+      const mc = this.magicCircles[i];
+      mc.age += dt;
+      if (mc.age >= mc.duration) {
+        this.magicCircles.splice(i, 1);
+        continue;
+      }
+      const k = mc.age / mc.duration;
+      const expand = k < 0.14 ? 0.55 + (k / 0.14) * 0.45 : 1.0 + (k - 0.14) * 0.12;
+      const alpha = k < 0.12 ? (k / 0.12) * 0.96 : Math.max(0, 1 - Math.pow((k - 0.12) / 0.88, 1.5)) * 0.96;
+      this.addStream.magicCircle3D(
+        mc.x,
+        mc.z,
+        mc.radius * expand,
+        mc.outerHex,
+        mc.innerHex,
+        alpha,
+        mc.age * mc.spinSpeed,
+        0.095,
+        mc.starPoints,
+      );
     }
 
     // 0B. 3D Golden Chest Sparkle Rings & Blessing Buff Shrine Aura
@@ -5077,23 +6258,27 @@ export class CombatWorld3D {
       }
     }
 
-    // 0B-2. Safe Camp Boundary, Unbalanced Elemental Crystals, Camp NPCs & Crates
+    // 0B-2. Subtle Runic Safe Camp Boundary Arcs, Unbalanced Elemental Crystals & Camp NPCs
     if (
       cfg.safeCampCenter &&
       Math.hypot(this.hero.x - cfg.safeCampCenter.x, this.hero.z - cfg.safeCampCenter.z) <= 34
     ) {
-      this.addStream.groundRing3D(
-        cfg.safeCampCenter.x,
-        cfg.safeCampCenter.z,
-        cfg.safeCampCenter.radius,
-        0.22,
-        0x4ade80,
-        0.34 + 0.08 * Math.sin(this.elapsed * 2.2),
-        0.08,
-        0,
-        Math.PI * 2,
-        40,
-      );
+      const segs = 12;
+      const arcSpan = (Math.PI * 2) / segs * 0.62;
+      for (let i = 0; i < segs; i++) {
+        this.addStream.groundRing3D(
+          cfg.safeCampCenter.x,
+          cfg.safeCampCenter.z,
+          cfg.safeCampCenter.radius,
+          0.14,
+          0x6ee7b7,
+          0.20 + 0.05 * Math.sin(this.elapsed * 1.8 + i * 0.5),
+          0.07,
+          (i / segs) * Math.PI * 2 + this.elapsed * 0.03,
+          arcSpan,
+          6,
+        );
+      }
     }
     for (const cr of this.puzzleCrystals) {
       if (Math.hypot(cr.x - this.hero.x, cr.z - this.hero.z) > 48) continue;
@@ -5136,8 +6321,8 @@ export class CombatWorld3D {
     }
 
     if (this.shrineCooldown <= 0) {
-      const sx = cfg.shrinePos.x;
-      const sz = cfg.shrinePos.z;
+      const sx = this.world.shrinePos.x;
+      const sz = this.world.shrinePos.z;
       const sy = getWalkableHeight(sx, sz);
       this.addStream.groundRing3D(sx, sz, 1.45, 0.2, 0x4ade80, 0.82, 0.12, 0, Math.PI * 2, 24);
       this.world.glows.put(sx, sy + 2.0 + Math.sin(this.elapsed * 3) * 0.12, sz, 1.5, 0x4ade80, 0.48, 1, 1);
@@ -5318,9 +6503,10 @@ export class CombatWorld3D {
       }
     }
 
-    // 5. Boss Phase 2 Crackling 3D Electric Arcs
+    // 5. Boss Phase 2 Crackling 3D Electric Arcs + Dharma Seal
     for (const m of this.monsters) {
       if (!m.alive || m.kind !== 'boss' || !m.phase2) continue;
+      this.addStream.magicCircle3D(m.x, m.z, 4.8, 0xff1744, 0xffdf00, 0.72, -this.elapsed * 0.9, 0.085, 8);
       for (let arc = 0; arc < 3; arc++) {
         const baseA = this.elapsed * (3.2 + arc) + arc * 2.1;
         const r = 2.05;
@@ -5384,10 +6570,124 @@ export class CombatWorld3D {
       );
     }
 
+    // 7B. Gema 2 Clean Ground Role Rings (Hero, 3 AI Companions, Camp NPCs)
+    const heroRingHex = this.perfectCounterTimer > 0 ? 0x67e8f9 : 0xfde047;
+    this.addStream.groundRing3D(
+      this.hero.x,
+      this.hero.z,
+      this.perfectCounterTimer > 0 ? 1.15 : 0.92,
+      this.perfectCounterTimer > 0 ? 0.22 : 0.14,
+      heroRingHex,
+      this.perfectCounterTimer > 0 ? 0.92 : 0.62,
+      0.06,
+      0,
+      Math.PI * 2,
+      24,
+    );
+    for (const ally of this.companions) {
+      const aHex = ally.classId === 'priest' ? 0x4ade80 : ally.classId === 'knight' ? 0xfbbf24 : 0x38bdf8;
+      this.addStream.groundRing3D(ally.x, ally.z, 0.84, 0.13, aHex, 0.56, 0.055, 0, Math.PI * 2, 22);
+    }
+    for (const npc of this.npcs) {
+      if (Math.hypot(npc.x - this.hero.x, npc.z - this.hero.z) <= 44) {
+        this.addStream.groundRing3D(npc.x, npc.z, 0.92, 0.12, npc.id === 'ellie' ? 0xfde047 : 0x5eead4, 0.45, 0.055, 0, Math.PI * 2, 22);
+      }
+    }
+
+    // 7C. Active 3D Projectiles (Arrows, Arcane Bolts, Holy Spears, Spinning Shurikens)
+    for (const pr of this.projectiles) {
+      const dirLen = Math.hypot(pr.vx, pr.vz) || 1;
+      const nx = pr.vx / dirLen;
+      const nz = pr.vz / dirLen;
+      if (pr.kind === 'arrow') {
+        const tailLen = 2.05;
+        this.addStream.beam3D(
+          [pr.x - nx * tailLen, pr.y, pr.z - nz * tailLen],
+          [pr.x + nx * 0.28, pr.y, pr.z + nz * 0.28],
+          0.08,
+          0.19,
+          camPos,
+          pr.hex,
+          0.78,
+          pr.coreHex,
+          0.98,
+        );
+        this.world.glows.put(pr.x, pr.y, pr.z, 0.42, pr.coreHex, 0.95, 1, 1);
+      } else if (pr.kind === 'bolt') {
+        const tailLen = 1.65;
+        this.addStream.beam3D(
+          [pr.x - nx * tailLen, pr.y, pr.z - nz * tailLen],
+          [pr.x, pr.y, pr.z],
+          0.1,
+          0.34,
+          camPos,
+          pr.hex,
+          0.74,
+          pr.coreHex,
+          0.95,
+        );
+        this.world.glows.put(pr.x, pr.y, pr.z, pr.heavy ? 1.15 : 0.78, pr.hex, 0.92, 1, 1);
+        this.world.glows.put(pr.x, pr.y, pr.z, pr.heavy ? 0.65 : 0.44, pr.coreHex, 0.98, 1, 1);
+      } else if (pr.kind === 'holy_spear') {
+        const tailLen = 2.4;
+        this.addStream.beam3D(
+          [pr.x - nx * tailLen, pr.y + 0.85, pr.z - nz * tailLen],
+          [pr.x + nx * 0.35, pr.y - 0.15, pr.z + nz * 0.35],
+          0.12,
+          0.32,
+          camPos,
+          pr.hex,
+          0.86,
+          0xffffff,
+          1.0,
+        );
+        this.world.glows.put(pr.x, pr.y, pr.z, 0.85, 0xfef08a, 0.95, 1, 1);
+      } else {
+        // Spinning 4-point Shuriken Star
+        const r = 0.56;
+        const c1 = Math.cos(pr.spin);
+        const s1 = Math.sin(pr.spin);
+        const c2 = Math.cos(pr.spin + Math.PI * 0.5);
+        const s2 = Math.sin(pr.spin + Math.PI * 0.5);
+        this.addStream.beam3D(
+          [pr.x - c1 * r, pr.y, pr.z - s1 * r],
+          [pr.x + c1 * r, pr.y, pr.z + s1 * r],
+          0.12,
+          0.12,
+          camPos,
+          pr.hex,
+          0.92,
+          pr.coreHex,
+          0.92,
+        );
+        this.addStream.beam3D(
+          [pr.x - c2 * r, pr.y, pr.z - s2 * r],
+          [pr.x + c2 * r, pr.y, pr.z + s2 * r],
+          0.12,
+          0.12,
+          camPos,
+          pr.coreHex,
+          0.92,
+          pr.hex,
+          0.92,
+        );
+        this.world.glows.put(pr.x, pr.y, pr.z, 0.48, pr.hex, 0.85, 1, 1);
+      }
+    }
+
     // 8. AUTO Combat Soft Range Ring
     if (this.autoEnabled) {
       const elemHex = ELEMENT_META[this.hero.element].hex;
       this.addStream.groundRing3D(this.hero.x, this.hero.z, 8.2, 0.18, elemHex, 0.38, 0.06, 0, Math.PI * 2, 36);
+    }
+
+    // 8B. Enemy Windup Telegraph Danger Circles (Elites & Pack Leaders)
+    for (const m of this.monsters) {
+      if (!m.alive || m.windupTimer <= 0 || m.windupDuration <= 0) continue;
+      const prog = Math.min(1, 1 - m.windupTimer / m.windupDuration);
+      const colHex = m.elite ? 0xf97316 : 0xf43f5e;
+      this.normStream.groundRing3D(m.windupTargetX, m.windupTargetZ, m.windupRadius, 0.2, colHex, 0.9, 0.065, 0, Math.PI * 2, 24);
+      this.normStream.groundDisc3D(m.windupTargetX, m.windupTargetZ, m.windupRadius * prog, colHex, 0.32, 0.052, 20);
     }
 
     // 9. Boss Crimson Lightning Warning Circles & Charge Lanes
@@ -5431,14 +6731,16 @@ export class CombatWorld3D {
     const cfg = ZONE_CONFIGS[this.world.zoneId];
 
     const boss = this.monsters.find((m) => m.kind === 'boss' && m.alive);
+    const bossMasked = Boolean(boss && boss.roDef.level >= h.level + 10);
     const showBoss =
       boss && Math.hypot(boss.x - h.x, boss.z - h.z) <= 26
         ? {
             name: boss.name,
-            roTag: formatRoBossSubTag(boss.roDef),
+            roTag: bossMasked ? '[Lv.???]' : formatRoBossSubTag(boss.roDef),
             hp: boss.hp,
             maxHp: boss.maxHp,
             phase2: boss.phase2,
+            masked: bossMasked,
           }
         : null;
 
@@ -5462,13 +6764,8 @@ export class CombatWorld3D {
         this.minimapMarkers.push({ kind: 'crystal', x: cr.x, z: cr.z, label: cr.label });
       }
     }
-    for (const ch of this.chests) {
-      if (!ch.opened) {
-        this.minimapMarkers.push({ kind: 'chest', x: ch.x, z: ch.z });
-      }
-    }
     if (this.shrineCooldown <= 0) {
-      this.minimapMarkers.push({ kind: 'shrine', x: cfg.shrinePos.x, z: cfg.shrinePos.z });
+      this.minimapMarkers.push({ kind: 'shrine', x: this.world.shrinePos.x, z: this.world.shrinePos.z });
     }
     for (const ally of this.companions) {
       this.minimapMarkers.push({ kind: 'ally', x: ally.x, z: ally.z, label: ally.name });
@@ -5497,6 +6794,7 @@ export class CombatWorld3D {
 
     const clsDef = getHeroClassDef(h.classId);
     const jobCfg = RO_JOBS_DB[h.classId];
+    const wb = this.progression.getWeaponBonus(h.classId);
 
     const sageDiscount = p.activeGemSet?.setDef.id === 'elemental_sage' ? 0.8 : 1.0;
     const makeSlot = (slot: SkillId): EquippedSkillHudSlot => {
@@ -5574,6 +6872,24 @@ export class CombatWorld3D {
     ];
 
     const buffs: ActiveBuffBadge[] = [];
+    if (this.perfectCounterTimer > 0.05) {
+      buffs.push({
+        id: 'perfect_counter',
+        icon: '💥',
+        label: '極限反擊',
+        remaining: this.perfectCounterTimer,
+        color: '#67e8f9',
+      });
+    }
+    if (s.godMode) {
+      buffs.push({
+        id: 'gm_god',
+        icon: '👑',
+        label: 'GM無敵',
+        remaining: 0,
+        color: '#fde047',
+      });
+    }
     if (this.shrineBuffTimer > 0.1) {
       buffs.push({
         id: 'shrine_frenzy',
@@ -5617,11 +6933,21 @@ export class CombatWorld3D {
         classId: c.classId,
         name: cDef.name,
         roleLabel: roleMap[c.classId] ?? '冒險夥伴',
-        avatarUrl: this.sprites.heroes.getAvatarUrl(c.classId),
+        avatarUrl: renderAppearancePortraitDataUrl(c.classId, this.progression.getAppearance(c.classId)),
         hp: Math.max(0, Math.round(c.hp)),
         maxHp: Math.max(1, c.maxHp),
       };
     });
+
+    const allyCount = this.companions.length;
+    const hasTank = h.classId === 'knight' || this.companions.some((c) => c.classId === 'knight');
+    const hasHealer = h.classId === 'priest' || this.companions.some((c) => c.classId === 'priest');
+    const partySynergyLabel =
+      allyCount < 2
+        ? `⚠ 人數不足：挑戰首領傷害 -38%（建議組滿3名隊友）`
+        : hasTank && hasHealer
+          ? `✦ 坦補共鳴（${allyCount + 1}人）：攻+${allyCount * 5}% · 對王+15%破防`
+          : `✦ ${allyCount + 1}人同心：攻+${allyCount * 5}% · 經+${allyCount * 5}%`;
 
     const quest = this.progression.getQuestSnapshot();
 
@@ -5629,10 +6955,10 @@ export class CombatWorld3D {
       zoneId: this.world.zoneId,
       zoneName: cfg.name,
       zoneLvText: cfg.badgeText || `Lv.${cfg.minLv}~${cfg.maxLv}`,
-      isSafeZone: cfg.safeCampCenter ? isInSafeCampArea(h.x, h.z) : false,
+      isSafeZone: this.isInAnySafeSanctuary(h.x, h.z),
       heroClass: h.classId,
       heroClassName: clsDef.name,
-      heroAvatarUrl: this.sprites.heroes.getAvatarUrl(h.classId),
+      heroAvatarUrl: renderAppearancePortraitDataUrl(h.classId, this.progression.getAppearance(h.classId)),
       heroClassLoading: this.classLoading ? this.pendingClassRequest : null,
       level: h.level,
       exp: h.exp,
@@ -5648,9 +6974,13 @@ export class CombatWorld3D {
       matk: Math.round(h.matk * (1 + buffTotals.matkPct)),
       aspd: Math.min(193, Math.round(h.aspd + buffTotals.aspdPct * 40)),
       crit: Math.min(100, Math.round(h.crit + buffTotals.critBonus)),
+      weaponName: wb.name,
+      weaponBossDmgPct: Math.round(wb.bossDmgPct * 100),
       freeSkillPoints: this.progression.getFreeSkillPoints(h.classId),
       freeStatPoints: this.progression.getFreeStatPoints(h.classId),
       testMode: s.testMode,
+      difficulty: s.difficulty,
+      godMode: s.godMode,
       kills: s.kills,
       gold: s.gold,
       starCores: s.starCores,
@@ -5666,6 +6996,7 @@ export class CombatWorld3D {
       buffs,
       companionLabel: jobCfg.companionName || null,
       partyMembers,
+      partySynergyLabel,
       interactPrompt: this.getActiveInteractPrompt(),
       dodgeCooldown: {
         remaining: dodgeRemaining,

@@ -26,6 +26,7 @@ export interface PastelEnvUniforms {
   uPointLights: { value: THREE.Vector4[] };
   uPointColors: { value: THREE.Vector3[] };
   uHeroFocus: { value: THREE.Vector3 };
+  uHeroWorldPos: { value: THREE.Vector3 };
   uCutaway: { value: number };
   [uniform: string]: { value: unknown };
 }
@@ -56,6 +57,7 @@ export function createPastelEnvUniforms(noiseTex: THREE.DataTexture): PastelEnvU
     uPointLights: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -1000, 0, 1)) },
     uPointColors: { value: Array.from({ length: 4 }, () => new THREE.Vector3()) },
     uHeroFocus: { value: new THREE.Vector3(0, 2, -2) },
+    uHeroWorldPos: { value: new THREE.Vector3(-32, 0.6, 38) },
     uCutaway: { value: 0 },
   };
 }
@@ -65,6 +67,7 @@ export function updateAtmosphere(
   elapsed: number,
   mood: number,
   zoneId: ZoneId = 'southwind',
+  fogScale = 1.0,
 ): void {
   const cfg = ZONE_CONFIGS[zoneId];
   const pA = cfg.primaryPalette;
@@ -84,7 +87,7 @@ export function updateAtmosphere(
   env.uBounceWarm.value.lerpColors(pA.bounceWarm, pB.bounceWarm, m);
   env.uSunDir.value.lerpVectors(pA.sunDir, pB.sunDir, m).normalize();
   env.uKeyDir.value.lerpVectors(pA.keyDir, pB.keyDir, m).normalize();
-  env.uFogDist.value = pA.fogDist + (pB.fogDist - pA.fogDist) * m;
+  env.uFogDist.value = (pA.fogDist + (pB.fogDist - pA.fogDist) * m) * Math.max(0.85, fogScale);
 }
 
 export const PASTEL_COMMON_GLSL = /* glsl */ `
@@ -113,28 +116,51 @@ float fbm2(vec2 p) {
        + noise2(r * r * r * p) * 0.08;
 }
 
+float sampleCloudShadow(vec2 xz) {
+  vec2 drift = vec2(uTime * 1.15, uTime * 0.48);
+  float c = noise2((xz + drift) * 0.95) * 0.65 + noise2((xz - drift * 0.35) * 2.15 + 17.3) * 0.35;
+  return mix(0.84, 1.03, smoothstep(0.32, 0.72, c));
+}
+
 float sampleSunShadow(vec3 shadowCoord, float ndl) {
   if (uShadowEnabled < 0.5) return 1.0;
   if (any(lessThan(shadowCoord, vec3(0.002))) || any(greaterThan(shadowCoord, vec3(0.998)))) return 1.0;
-  float bias = 0.0012 + 0.0014 * (1.0 - max(0.0, ndl));
+  float bias = 0.00105 + 0.00155 * (1.0 - max(0.0, ndl));
   float depth = shadowCoord.z - bias;
-  vec2 s = vec2(uShadowStep * 1.15);
+  float rad = uShadowStep * 1.85;
+  float ang = hash2(gl_FragCoord.xy) * 6.28318;
+  float ca = cos(ang);
+  float sa = sin(ang);
+  mat2 rot = mat2(ca, -sa, sa, ca);
   float lit = 0.0;
-  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + s).r);
-  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy - s).r);
-  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + vec2(-s.x, s.y)).r);
-  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + vec2(s.x, -s.y)).r);
-  return lit * 0.25;
+  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + rot * vec2(0.0, 0.0) * rad).r);
+  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + rot * vec2(0.92, 0.38) * rad).r);
+  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + rot * vec2(-0.92, 0.38) * rad).r);
+  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + rot * vec2(0.38, -0.92) * rad).r);
+  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + rot * vec2(-0.38, -0.92) * rad).r);
+  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + rot * vec2(0.45, 0.45) * rad * 0.65).r);
+  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + rot * vec2(-0.45, 0.45) * rad * 0.65).r);
+  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + rot * vec2(0.45, -0.45) * rad * 0.65).r);
+  lit += step(depth, texture2D(uShadowTex, shadowCoord.xy + rot * vec2(-0.45, -0.45) * rad * 0.65).r);
+  return lit * 0.111111;
+}
+
+vec3 applyPastelGrade(vec3 c) {
+  // Subtle filmic highlight roll-off + rich color separation
+  vec3 graded = (c * (2.25 * c + 0.08)) / (c * (2.15 * c + 0.56) + 0.14);
+  float luma = dot(graded, vec3(0.299, 0.587, 0.114));
+  return max(vec3(0.0), mix(vec3(luma), graded, 1.11));
 }
 
 vec3 applyPastelFog(vec3 col, vec3 worldPos, vec3 ray, float dist) {
-  float sunScatter = pow(max(0.0, dot(ray, uSunDir)), 7.0);
-  vec3 air = mix(uFogColor, uSkyHorizon, 0.26 + 0.36 * sunScatter);
+  float sunScatter = pow(max(0.0, dot(ray, uSunDir)), 6.0);
+  vec3 air = mix(uFogColor, uSkyHorizon, 0.28 + 0.40 * sunScatter);
   float altFactor = exp(-max(0.0, worldPos.y + 1.0) * 0.022);
-  float t = max(0.0, dist - 22.0) / uFogDist;
-  float f = 1.0 - exp(-t * (0.56 + 0.44 * t) * (0.60 + 0.50 * altFactor));
-  vec3 result = mix(col, air, clamp(f, 0.0, 0.74));
-  return result + uSunColor * sunScatter * 0.10 * smoothstep(14.0, 72.0, dist);
+  float t = max(0.0, dist - 34.0) / (uFogDist * 1.18);
+  float f = 1.0 - exp(-t * (0.50 + 0.50 * t) * (0.58 + 0.50 * altFactor));
+  vec3 result = mix(col, air, clamp(f, 0.0, 0.72));
+  result += uSunColor * sunScatter * 0.14 * smoothstep(20.0, 110.0, dist);
+  return result;
 }
 `;
 

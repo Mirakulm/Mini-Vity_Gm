@@ -11,14 +11,9 @@ import {
   CAMP_CENTER_X,
   CAMP_CENTER_Z,
   CAMP_SAFE_RADIUS,
-  LANDMARK_X,
-  LANDMARK_Z,
   PLAZA_CENTER_X,
   PLAZA_CENTER_Z,
   PLAZA_RADIUS,
-  RUINS_CENTER_X,
-  RUINS_CENTER_Z,
-  RUINS_RADIUS,
   STAIR_CENTER_X,
   STAIR_Z_BOTTOM,
   STAIR_Z_TOP,
@@ -108,7 +103,7 @@ export function createRiverDepthTexture(size = 256): THREE.DataTexture {
 
 export function createZoneGroundTexture(
   zoneCfg: ZoneConfig = ZONE_CONFIGS.southwind,
-  size = 1024,
+  size = 1536,
 ): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -147,30 +142,30 @@ export function createZoneGroundTexture(
     ctx.restore();
   };
 
-  // 2. Watercolor terrain washes across 140m x 140m
-  for (let i = 0; i < 480; i++) {
+  // 2. Watercolor terrain washes across 220m x 220m
+  for (let i = 0; i < 820; i++) {
     wash(
-      rand(-66, 66),
-      rand(-66, 66),
-      rand(3.0, 12.5),
-      rand(2.6, 10.5),
+      rand(-106, 106),
+      rand(-106, 106),
+      rand(4.0, 16.5),
+      rand(3.4, 14.0),
       gPal.washes[i % gPal.washes.length],
-      rand(0.2, 0.44),
+      rand(0.18, 0.42),
     );
   }
 
   // 3. Cliff strata shading where slope is steep
-  for (let gz = -66; gz <= 66; gz += 1.6) {
-    for (let gx = -66; gx <= 66; gx += 1.6) {
+  for (let gz = -106; gz <= 106; gz += 2.2) {
+    for (let gx = -106; gx <= 106; gx += 2.2) {
       const [, ny] = getTerrainNormal(gx, gz);
       const h = getTerrainHeight(gx, gz);
       if (ny < 0.87 && h > 0.5) {
         const rockTint = ny < 0.72 ? gPal.cliffDark : gPal.cliffLight;
         wash(
-          gx + rand(-0.35, 0.35),
-          gz + rand(-0.35, 0.35),
-          2.2,
-          2.1,
+          gx + rand(-0.45, 0.45),
+          gz + rand(-0.45, 0.45),
+          2.9,
+          2.7,
           rockTint,
           clamp((0.89 - ny) * 3.1, 0.25, 0.9),
         );
@@ -178,35 +173,35 @@ export function createZoneGroundTexture(
     }
   }
 
-  // 4. Shoreline sand / oasis / molten lava bank glow
-  for (let gx = -66; gx <= 66; gx += 1.15) {
-    for (let gz = -22; gz <= 42; gz += 1.15) {
+  // 4. Shoreline sand / SE Lotus Pond / Waterfall plunge pools / oasis / lava bank glow
+  for (let gx = -104; gx <= 104; gx += 1.6) {
+    for (let gz = -26; gz <= 74; gz += 1.6) {
       const rDist = getRiverSignedDist(gx, gz);
-      if (rDist < 2.5) {
-        const sandAlpha = clamp(1 - (rDist + 0.3) / 2.8, 0, 0.92);
-        wash(gx, gz, 1.8, 1.6, rDist < -0.7 ? gPal.bankDeep : gPal.bankSand, sandAlpha * 0.82);
+      if (rDist < 2.6) {
+        const sandAlpha = clamp(1 - (rDist + 0.3) / 2.9, 0, 0.92);
+        wash(gx, gz, 2.2, 2.0, rDist < -0.7 ? gPal.bankDeep : gPal.bankSand, sandAlpha * 0.82);
       }
     }
   }
 
-  for (let i = 0; i < 420; i++) {
-    const px = rand(-62, 62);
-    const pz = rand(-18, 40);
+  for (let i = 0; i < 780; i++) {
+    const px = rand(-100, 100);
+    const pz = rand(-24, 72);
     const rDist = getRiverSignedDist(px, pz);
-    if (rDist > -2.3 && rDist < 2.1) {
+    if (rDist > -2.3 && rDist < 2.2) {
       ctx.save();
       ctx.translate(px, pz);
       ctx.rotate(rand(0, Math.PI));
       ctx.fillStyle = gPal.pebbles[i % gPal.pebbles.length];
       ctx.globalAlpha = rand(0.45, 0.84);
       ctx.beginPath();
-      ctx.ellipse(0, 0, rand(0.16, 0.42), rand(0.11, 0.28), 0, 0, Math.PI * 2);
+      ctx.ellipse(0, 0, rand(0.16, 0.46), rand(0.11, 0.30), 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
   }
 
-  // 5. Hand-painted flagstones along Camp, Bridge, Plaza, Ruins & Sanctuary Roads
+  // 5. Hand-painted beveled flagstones with sunlit rim, mortar shadow & subtle moss accents
   const drawFlagstone = (x: number, z: number, w: number, h: number, angle: number, alpha: number) => {
     const hw = w * 0.5;
     const hh = h * 0.5;
@@ -214,26 +209,54 @@ export function createZoneGroundTexture(
     ctx.translate(x, z);
     ctx.rotate(angle);
     ctx.globalAlpha = alpha;
-    ctx.fillStyle =
-      rng() < 0.52 ? gPal.tileColors[0] : rng() < 0.68 ? gPal.tileColors[1] : gPal.tileColors[2];
-    ctx.strokeStyle = gPal.tileStroke;
-    ctx.lineWidth = 0.06;
+
+    // Soft recessed mortar shadow
+    ctx.fillStyle = gPal.tileStroke;
     ctx.beginPath();
-    ctx.moveTo(-hw + rand(0.02, 0.14), -hh);
-    ctx.lineTo(hw - rand(0.02, 0.12), -hh);
-    ctx.lineTo(hw, -hh + rand(0.02, 0.14));
-    ctx.lineTo(hw, hh - rand(0.02, 0.12));
-    ctx.lineTo(hw - rand(0.02, 0.14), hh);
-    ctx.lineTo(-hw + rand(0.02, 0.12), hh);
-    ctx.lineTo(-hw, hh - rand(0.02, 0.14));
-    ctx.lineTo(-hw, -hh + rand(0.02, 0.12));
+    ctx.roundRect(-hw - 0.05, -hh - 0.03, w + 0.12, h + 0.1, 0.16);
+    ctx.fill();
+
+    // Base stone fill
+    const pick = rng();
+    ctx.fillStyle = pick < 0.45 ? gPal.tileColors[0] : pick < 0.78 ? gPal.tileColors[1] : gPal.tileColors[2];
+    ctx.strokeStyle = gPal.tileStroke;
+    ctx.lineWidth = 0.055;
+    ctx.beginPath();
+    ctx.moveTo(-hw + rand(0.04, 0.16), -hh);
+    ctx.lineTo(hw - rand(0.04, 0.14), -hh);
+    ctx.lineTo(hw, -hh + rand(0.04, 0.16));
+    ctx.lineTo(hw, hh - rand(0.04, 0.14));
+    ctx.lineTo(hw - rand(0.04, 0.16), hh);
+    ctx.lineTo(-hw + rand(0.04, 0.14), hh);
+    ctx.lineTo(-hw, hh - rand(0.04, 0.16));
+    ctx.lineTo(-hw, -hh + rand(0.04, 0.14));
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+
+    // Top-left sunlit bevel highlight for sculptural depth
+    ctx.strokeStyle = 'rgba(255, 252, 240, 0.42)';
+    ctx.lineWidth = 0.045;
+    ctx.beginPath();
+    ctx.moveTo(-hw + 0.12, hh * 0.25);
+    ctx.lineTo(-hw + 0.12, -hh + 0.12);
+    ctx.lineTo(hw * 0.52, -hh + 0.12);
+    ctx.stroke();
+
+    // Occasional hairline crack
+    if (rng() < 0.28) {
+      ctx.strokeStyle = 'rgba(65, 58, 48, 0.28)';
+      ctx.lineWidth = 0.03;
+      ctx.beginPath();
+      ctx.moveTo(rand(-hw * 0.4, hw * 0.4), -hh * 0.5);
+      ctx.lineTo(rand(-0.18, 0.18), rand(-0.15, 0.15));
+      ctx.lineTo(rand(-hw * 0.4, hw * 0.4), hh * 0.5);
+      ctx.stroke();
+    }
     ctx.restore();
   };
 
-  const paintPathStrip = (ax: number, az: number, bx: number, bz: number, stepM = 1.25) => {
+  const paintPathStrip = (ax: number, az: number, bx: number, bz: number, stepM = 1.02) => {
     const dist = Math.hypot(bx - ax, bz - az);
     const steps = Math.max(2, Math.floor(dist / stepM));
     const ang = Math.atan2(bx - ax, bz - az);
@@ -243,73 +266,82 @@ export function createZoneGroundTexture(
       const t = s / steps;
       const cx = ax + (bx - ax) * t;
       const cz = az + (bz - az) * t;
-      wash(cx, cz, 3.2, 2.2, gPal.roadBed, 0.58);
-      for (const side of [-1.25, 0, 1.25]) {
-        if (Math.abs(side) > 0.5 && rng() < 0.16) continue;
+      wash(cx, cz, 3.0, 2.2, gPal.roadBed, 0.78);
+      for (const side of [-1.18, 0, 1.18]) {
+        if (Math.abs(side) > 0.5 && rng() < 0.10) continue;
         drawFlagstone(
-          cx + perpX * side + rand(-0.12, 0.12),
-          cz + perpZ * side + rand(-0.12, 0.12),
-          rand(1.05, 1.38),
-          rand(0.82, 1.05),
-          ang + rand(-0.08, 0.08),
-          rand(0.82, 0.96),
+          cx + perpX * side + rand(-0.1, 0.1),
+          cz + perpZ * side + rand(-0.1, 0.1),
+          rand(1.02, 1.24),
+          rand(0.78, 0.96),
+          ang + rand(-0.07, 0.07),
+          rand(0.88, 0.98),
         );
       }
     }
   };
 
-  // Roadbeds & stone segments linking all 4 Sub-Regions
+  // Single unmistakable winding adventure highway ("一條路闖關大道")
   if (zoneCfg.safeCampCenter) {
-    wash(CAMP_CENTER_X, CAMP_CENTER_Z, CAMP_SAFE_RADIUS + 0.5, CAMP_SAFE_RADIUS + 0.5, gPal.roadBed, 0.72);
-    paintPathStrip(CAMP_CENTER_X + 7.5, CAMP_CENTER_Z - 2.5, BRIDGE_CENTER_X, BRIDGE_Z_END + 0.5);
+    wash(CAMP_CENTER_X, CAMP_CENTER_Z, CAMP_SAFE_RADIUS + 0.8, CAMP_SAFE_RADIUS + 0.8, gPal.roadBed, 0.90);
+    paintPathStrip(CAMP_CENTER_X + 7.2, CAMP_CENTER_Z - 2.2, BRIDGE_CENTER_X, BRIDGE_Z_END + 0.5);
   } else {
-    paintPathStrip(BRIDGE_CENTER_X, BRIDGE_Z_END + 10.0, BRIDGE_CENTER_X, BRIDGE_Z_END + 0.5);
+    paintPathStrip(BRIDGE_CENTER_X, BRIDGE_Z_END + 9.5, BRIDGE_CENTER_X, BRIDGE_Z_END + 0.5);
   }
   paintPathStrip(BRIDGE_CENTER_X, BRIDGE_Z_START - 0.5, PLAZA_CENTER_X, PLAZA_CENTER_Z);
   paintPathStrip(PLAZA_CENTER_X, PLAZA_CENTER_Z, STAIR_CENTER_X, STAIR_Z_BOTTOM + 0.5);
-  paintPathStrip(PLAZA_CENTER_X - 4.0, PLAZA_CENTER_Z - 2.0, RUINS_CENTER_X + 7.5, RUINS_CENTER_Z + 3.5);
-  paintPathStrip(PLAZA_CENTER_X + 4.5, PLAZA_CENTER_Z, LANDMARK_X - 4.5, LANDMARK_Z);
   paintPathStrip(ALTAR_X, STAIR_Z_TOP - 0.5, ALTAR_X, ALTAR_Z + 6.0);
 
   const paveDisc = (cx: number, cz: number, radius: number, rings: number) => {
+    // Inner circular stone medallion so plaza centers never look empty
+    wash(cx, cz, radius * 0.98, radius * 0.98, gPal.tileStroke, 0.42);
+    drawFlagstone(cx, cz, 2.0, 2.0, 0, 0.94);
     for (let r = 1; r <= rings; r++) {
       const rr = (r / rings) * radius;
-      const n = Math.max(8, Math.round((2 * Math.PI * rr) / 1.35));
+      const n = Math.max(10, Math.round((2 * Math.PI * rr) / 1.12));
       for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2 + (r % 2) * 0.14;
+        const a = (i / n) * Math.PI * 2 + (r % 2) * (Math.PI / n);
         drawFlagstone(
           cx + Math.cos(a) * rr,
           cz + Math.sin(a) * rr,
-          1.25,
-          0.95,
-          -a + rand(-0.04, 0.04),
-          0.9,
+          1.12,
+          0.92,
+          -a + rand(-0.03, 0.03),
+          0.96,
         );
       }
     }
   };
 
-  wash(PLAZA_CENTER_X, PLAZA_CENTER_Z, PLAZA_RADIUS + 2.0, PLAZA_RADIUS + 2.0, gPal.roadBed, 0.8);
-  wash(RUINS_CENTER_X, RUINS_CENTER_Z, RUINS_RADIUS + 1.0, RUINS_RADIUS + 1.0, gPal.roadBed, 0.72);
-  wash(ALTAR_X, ALTAR_Z, ALTAR_ARENA_RADIUS + 1.0, ALTAR_ARENA_RADIUS + 1.0, gPal.roadBed, 0.86);
+  wash(PLAZA_CENTER_X, PLAZA_CENTER_Z, PLAZA_RADIUS + 2.4, PLAZA_RADIUS + 2.4, gPal.roadBed, 0.90);
+  wash(ALTAR_X, ALTAR_Z, ALTAR_ARENA_RADIUS + 1.2, ALTAR_ARENA_RADIUS + 1.2, gPal.roadBed, 0.92);
 
-  paveDisc(PLAZA_CENTER_X, PLAZA_CENTER_Z, PLAZA_RADIUS, 5);
-  paveDisc(RUINS_CENTER_X, RUINS_CENTER_Z, 9.2, 6);
-  paveDisc(ALTAR_X, ALTAR_Z, 12.5, 8);
+  paveDisc(PLAZA_CENTER_X, PLAZA_CENTER_Z, PLAZA_RADIUS + 0.8, 6);
+  paveDisc(ALTAR_X, ALTAR_Z, 13.8, 11);
   if (zoneCfg.safeCampCenter) {
-    paveDisc(CAMP_CENTER_X, CAMP_CENTER_Z, 8.8, 5);
+    paveDisc(CAMP_CENTER_X, CAMP_CENTER_Z, 10.2, 8);
+    wash(CAMP_CENTER_X, CAMP_CENTER_Z, 4.4, 4.4, gPal.tileColors[0], 0.50);
+  }
+  for (const portal of zoneCfg.portals) {
+    // Connect each portal sanctuary cleanly to the main highway node
+    const nearCamp = Math.hypot(portal.x - CAMP_CENTER_X, portal.z - CAMP_CENTER_Z) < 22;
+    const nearAltar = Math.hypot(portal.x - ALTAR_X, portal.z - ALTAR_Z) < 24;
+    if (nearAltar) paintPathStrip(ALTAR_X, ALTAR_Z, portal.x, portal.z);
+    else if (nearCamp && zoneCfg.safeCampCenter) paintPathStrip(CAMP_CENTER_X, CAMP_CENTER_Z, portal.x, portal.z);
+    wash(portal.x, portal.z, 6.4, 6.4, gPal.roadBed, 0.88);
+    paveDisc(portal.x, portal.z, 5.2, 4);
   }
 
   const drawCompassSeal = (cx: number, cz: number, rad: number, colA: string, colB: string) => {
     ctx.save();
     ctx.translate(cx, cz);
     ctx.strokeStyle = colA;
-    ctx.globalAlpha = 0.74;
+    ctx.globalAlpha = 0.86;
     for (const [r, lw] of [
-      [rad, 0.16],
-      [rad * 0.85, 0.07],
-      [rad * 0.65, 0.11],
-      [rad * 0.36, 0.08],
+      [rad, 0.18],
+      [rad * 0.85, 0.08],
+      [rad * 0.65, 0.12],
+      [rad * 0.36, 0.09],
     ] as const) {
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
@@ -317,50 +349,49 @@ export function createZoneGroundTexture(
       ctx.stroke();
     }
     ctx.strokeStyle = colB;
-    ctx.lineWidth = 0.08;
+    ctx.lineWidth = 0.10;
     for (let i = 0; i < 8; i++) {
       ctx.rotate(Math.PI / 4);
       ctx.beginPath();
       ctx.moveTo(0, rad * 0.42);
-      ctx.lineTo(-0.26, rad * 0.64);
+      ctx.lineTo(-0.28, rad * 0.64);
       ctx.lineTo(0, rad * 0.85);
-      ctx.lineTo(0.26, rad * 0.64);
+      ctx.lineTo(0.28, rad * 0.64);
       ctx.closePath();
       ctx.stroke();
     }
     ctx.restore();
   };
 
-  drawCompassSeal(PLAZA_CENTER_X, PLAZA_CENTER_Z, 4.2, gPal.sealPrimary, gPal.sealSecondary);
-  drawCompassSeal(RUINS_CENTER_X, RUINS_CENTER_Z, 6.2, gPal.sealSecondary, gPal.sealPrimary);
-  drawCompassSeal(ALTAR_X, ALTAR_Z, 8.2, gPal.sealPrimary, gPal.sealSecondary);
-  drawCompassSeal(ALTAR_MONUMENT_X, ALTAR_MONUMENT_Z, 4.2, gPal.sealPrimary, gPal.sealSecondary);
+  drawCompassSeal(PLAZA_CENTER_X, PLAZA_CENTER_Z, 4.6, gPal.sealPrimary, gPal.sealSecondary);
+  drawCompassSeal(ALTAR_X, ALTAR_Z, 9.2, gPal.sealPrimary, gPal.sealSecondary);
+  drawCompassSeal(ALTAR_MONUMENT_X, ALTAR_MONUMENT_Z, 4.4, gPal.sealPrimary, gPal.sealSecondary);
   if (zoneCfg.safeCampCenter) {
     drawCompassSeal(CAMP_CENTER_X, CAMP_CENTER_Z, CAMP_SAFE_RADIUS, gPal.sealSecondary, gPal.sealPrimary);
   }
   for (const portal of zoneCfg.portals) {
-    drawCompassSeal(portal.x, portal.z, 2.2, gPal.sealSecondary, gPal.sealPrimary);
+    drawCompassSeal(portal.x, portal.z, 4.6, gPal.sealSecondary, gPal.sealPrimary);
   }
 
-  // 6. Micro-details
-  for (let i = 0; i < 11000; i++) {
-    const px = rand(-66, 66);
-    const pz = rand(-66, 66);
+  // 6. Micro-details across 220m world
+  for (let i = 0; i < 19000; i++) {
+    const px = rand(-106, 106);
+    const pz = rand(-106, 106);
     if (getRiverSignedDist(px, pz) < 0.8) continue;
     ctx.fillStyle = rng() < 0.52 ? gPal.microColA : gPal.microColB;
-    ctx.globalAlpha = rand(0.12, 0.28);
-    const w = rand(0.08, 0.22);
+    ctx.globalAlpha = rand(0.14, 0.30);
+    const w = rand(0.08, 0.24);
     ctx.fillRect(px, pz, w, w * rand(1.4, 2.6));
   }
 
-  for (let i = 0; i < 2000; i++) {
-    const px = rand(-60, 60);
-    const pz = rand(-56, 56);
+  for (let i = 0; i < 3600; i++) {
+    const px = rand(-98, 98);
+    const pz = rand(-94, 94);
     if (getRiverSignedDist(px, pz) < 0.2) continue;
     ctx.fillStyle = gPal.speckCols[i % 4];
-    ctx.globalAlpha = rand(0.35, 0.78);
+    ctx.globalAlpha = rand(0.38, 0.82);
     ctx.beginPath();
-    ctx.arc(px, pz, rand(0.07, 0.18), 0, Math.PI * 2);
+    ctx.arc(px, pz, rand(0.08, 0.2), 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -370,7 +401,7 @@ export function createZoneGroundTexture(
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
+  tex.anisotropy = 8;
   tex.needsUpdate = true;
   return tex;
 }

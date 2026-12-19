@@ -923,7 +923,7 @@ export const WORLD_MAP_ZONES: readonly WorldZoneMeta[] = [
 
   // Row 4: Southern Fields & Chapter 1 Heart (Lv.1..74)
   { id: 'prontera_west', mapCode: 'prt_fild05', name: '普隆德拉西坡', subtitle: '王都外圍翠綠牧場・新手獵魔原野', regionTag: '王都盧恩', biome: 'prairie', themeElement: 'wind', minLv: 8, maxLv: 16, dangerTier: 'normal', safeCamp: false, gridCol: 0, gridRow: 4, seed: 1401 },
-  { id: 'southwind', mapCode: 'prt_fild08', name: '南風高地', subtitle: '第一章 140m 探索標竿・營地/原野/遺跡/王台', regionTag: '王都盧恩', biome: 'prairie', themeElement: 'wind', minLv: 1, maxLv: 12, dangerTier: 'normal', safeCamp: true, gridCol: 1, gridRow: 4, seed: 1402 },
+  { id: 'southwind', mapCode: 'prt_fild08', name: '南風高地', subtitle: '第一章 220m 開放高地・村莊/營地/雙瀑/瞭望塔/王台', regionTag: '王都盧恩', biome: 'prairie', themeElement: 'wind', minLv: 1, maxLv: 12, dangerTier: 'normal', safeCamp: true, gridCol: 1, gridRow: 4, seed: 1402 },
   { id: 'prontera_north', mapCode: 'prt_fild01', name: '普隆德拉北森', subtitle: '微風密林小徑・大腳熊與毒蜂聚集地', regionTag: '王都盧恩', biome: 'forest', themeElement: 'wind', minLv: 14, maxLv: 24, dangerTier: 'normal', safeCamp: false, gridCol: 2, gridRow: 4, seed: 1403 },
   { id: 'alberta_bay', mapCode: 'alb_fild01', name: '艾爾貝塔海灣', subtitle: '港都蔚藍淺灘・珊瑚棧道與海風草坪', regionTag: '翡翠海域', biome: 'water', themeElement: 'water', minLv: 18, maxLv: 28, dangerTier: 'normal', safeCamp: false, gridCol: 3, gridRow: 4, seed: 1404 },
   { id: 'turtle_shore', mapCode: 'tur_dun01', name: '烏龜島珊瑚岸', subtitle: '碧藍離島淺岸・水靈龜與海潮結晶', regionTag: '龜島秘境', biome: 'water', themeElement: 'water', minLv: 44, maxLv: 58, dangerTier: 'normal', safeCamp: false, gridCol: 4, gridRow: 4, seed: 1405 },

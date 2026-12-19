@@ -7,6 +7,11 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="theme-color" content="#7dd3fc" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2338bdf8'/%3E%3Cstop offset='1' stop-color='%236366f1'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='30' fill='url(%23g)' stroke='%23fef3c7' stroke-width='4'/%3E%3Cpath d='M32 10 L44 32 L32 54 L20 32 Z' fill='%23ffffff'/%3E%3Cpath d='M32 16 L39 32 L32 48 L25 32 Z' fill='%237dd3fc'/%3E%3C/svg%3E"
+    />
     <title>蒼嵐物語 3D｜Pastel Stormblade ARPG</title>
     <link rel="stylesheet" href="./src/styles/game.css" />
   </head>
@@ -23,7 +28,7 @@
           <div class="title-eyebrow">PURE 3D · 42 ZONES · 259 RO MOBS</div>
           <h1 class="title-logo">蒼嵐物語</h1>
           <div class="title-en">PASTEL STORMBLADE</div>
-          <p class="title-sub">140m 首章探索營地 × AI 夥伴組隊 × 42 區 RO 大世界 × 259 魔物圖鑑卡片</p>
+          <p class="title-sub">220m 首章開放高地 × AI 夥伴組隊 × 42 區 RO 大世界 × 259 魔物圖鑑卡片</p>
           <div id="title-class-bar" class="title-class-bar" role="radiogroup" aria-label="選擇出戰職業"></div>
           <button id="btn-start-game" type="button" class="btn-start">
             <span class="btn-start-glow"></span>
@@ -50,7 +55,7 @@
               <img
                 id="hero-avatar-img"
                 class="hero-avatar-img"
-                src="./assets/heroes/knight_avatar.png"
+                src="./assets/heroes/knight_avatar.webp"
                 alt="職業頭像"
               />
               <span id="hero-level" class="avatar-lv-pill">Lv.1</span>
@@ -59,7 +64,7 @@
             <div class="ro-status-meta">
               <div class="hero-name-row">
                 <span id="hero-class-name" class="hero-title">聖殿騎士</span>
-                <span id="safe-zone-pill" class="safe-zone-pill is-hidden">🏕️ 安全營地</span>
+                <span id="safe-zone-pill" class="safe-zone-pill is-hidden">安全區</span>
                 <button id="btn-element" type="button" class="elem-pill elem-wind" title="點擊或按 Q 切換屬性">
                   風
                 </button>
@@ -142,6 +147,18 @@
                 <button id="btn-bag" type="button" class="ro-sq-btn" title="背包與卡片圖鑑 (B)">🎒 背包</button>
                 <button id="btn-tech-tree" type="button" class="ro-sq-btn ro-sq-accent" title="六職業技能樹與流派配置 (T)">
                   🌿 技能 <span id="tech-btn-badge" class="tech-badge">★2</span>
+                </button>
+                <button id="btn-appearance" type="button" class="ro-sq-btn" title="角色臉型／性別／髮型／膚色">
+                  造型
+                </button>
+                <button id="btn-shop" type="button" class="ro-sq-btn" title="安全驛站補給與武器鍛造">
+                  商店
+                </button>
+                <button id="btn-zoom-preset" type="button" class="ro-sq-btn ro-sq-vista" title="調整鏡頭遠距視角 (Z)">
+                  視距:中
+                </button>
+                <button id="btn-gm-toggle" type="button" class="ro-sq-btn ro-sq-gm" title="開啟/關閉 GM 測試控制台 (G)">
+                  GM
                 </button>
                 <button id="btn-clean-screen" type="button" class="ro-sq-btn ro-sq-clean" title="清屏模式 (H)">
                   清屏
@@ -441,13 +458,56 @@
         <div class="modal-window party-window">
           <header class="modal-header">
             <div class="modal-title-group">
-              <span class="modal-title">🤝 冒險夥伴招募所（最多 2 名 AI 隊友）</span>
+              <span class="modal-title">🤝 冒險夥伴招募所（最多 3 名 AI 隊友 · 4人共鬥）</span>
             </div>
             <button id="btn-close-party" type="button" class="modal-close-btn">✕ 關閉</button>
           </header>
           <div id="party-modal-body" class="party-modal-body"></div>
         </div>
       </section>
+
+      <!-- Character Appearance & Face Customization Modal -->
+      <section id="appearance-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="角色外觀造型調整">
+        <div class="modal-window ap-window">
+          <header class="modal-header">
+            <div class="modal-title-group">
+              <span class="modal-title">🎨 角色臉部辨識與造型工坊</span>
+              <span class="core-balance-pill">主角與 3 名 AI 隊友獨立設定</span>
+            </div>
+            <button id="btn-close-appearance" type="button" class="modal-close-btn">✕ 完成</button>
+          </header>
+          <div id="appearance-modal-body" class="ap-modal-body"></div>
+        </div>
+      </section>
+
+      <!-- Biome Portal Safe Sanctuary Supply & Weapon Forge Modal -->
+      <section id="shop-modal" class="modal-overlay is-hidden" aria-hidden="true" aria-label="安全驛站補給與武器鍛造商店">
+        <div class="modal-window shop-window">
+          <header class="modal-header">
+            <div class="modal-title-group">
+              <span id="shop-modal-title" class="modal-title">🏪 安全驛站補給官</span>
+              <span id="shop-modal-subtitle" class="core-balance-pill">藥水／祝福／武器鍛造／插卡</span>
+            </div>
+            <button id="btn-close-shop" type="button" class="modal-close-btn">✕ 關閉</button>
+          </header>
+          <div id="shop-modal-body" class="shop-modal-body"></div>
+        </div>
+      </section>
+
+      <!-- Collapsible Gema 2 Field Log (旅途紀錄) -->
+      <aside id="field-log" class="is-hidden" aria-label="旅途紀錄">
+        <button id="field-toggle" type="button">旅途紀錄</button>
+        <div id="field-lines"></div>
+      </aside>
+
+      <!-- Collapsible GM Testing Console (OFF by default for clean screen) -->
+      <aside id="gm-panel" class="gm-panel is-hidden" aria-hidden="true" aria-label="GM 測試控制台">
+        <header class="gm-panel-head">
+          <span>🛠 GM 測試控制台</span>
+          <button id="btn-close-gm" type="button" class="gm-close-btn" title="關閉控制台">✕</button>
+        </header>
+        <div id="gm-panel-body" class="gm-panel-body"></div>
+      </aside>
     </div>
 
     <script type="module" src="./src/main.ts"></script>

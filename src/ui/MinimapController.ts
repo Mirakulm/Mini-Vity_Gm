@@ -7,9 +7,29 @@ import {
   getZoneMeta,
   isZoneUnlockedInOfficialMode,
 } from '../world/WorldMapRegistry';
+import {
+  EAST_BALCONY_X,
+  EAST_BALCONY_Z,
+  EAST_TERRACE_X,
+  EAST_TERRACE_Z,
+  SE_POND_RX,
+  SE_POND_RZ,
+  SE_POND_X,
+  SE_POND_Z,
+  VILLAGE_CENTER_X,
+  VILLAGE_CENTER_Z,
+  WATERFALL_L_X,
+  WATERFALL_POOL_Z,
+  WATERFALL_R_X,
+  WEST_BALCONY_X,
+  WEST_BALCONY_Z,
+  WEST_OUTPOST_X,
+  WEST_OUTPOST_Z,
+  riverCenterZ,
+} from '../world/TerrainHeightmap';
 import { ZONE_CONFIGS } from '../world/ZoneConfigs';
 
-const MAP_SPAN = 63.0; // World [-63..+63] inside 140m x 140m mapped onto square minimap radar
+const MAP_SPAN = 98.0; // World [-98..+98] inside 220m x 220m mapped onto square minimap radar
 
 const BIOME_EMOJI: Record<string, string> = {
   prairie: '🌾',
@@ -248,50 +268,105 @@ export class MinimapController {
     const toX = (wx: number) => ((wx + MAP_SPAN) / (MAP_SPAN * 2)) * (cssW - 10) + 5;
     const toY = (wz: number) => ((wz + MAP_SPAN) / (MAP_SPAN * 2)) * (cssH - 10) + 5;
 
-    // 1. 140m Zone terrain backdrop
+    // 1. 220m Zone terrain backdrop
     ctx.fillStyle = cfg.minimapBg.land;
     ctx.beginPath();
     ctx.roundRect(1, 1, cssW - 2, cssH - 2, 10);
     ctx.fill();
 
-    // 2. Creek River / Lagoons / Lava Silhouette (140m positions)
+    // 2. Curving Creek River, SE Lotus Pond, Twin Waterfall Pools, Lagoons / Lava Silhouette
+    ctx.strokeStyle = cfg.minimapBg.water;
     ctx.fillStyle = cfg.minimapBg.water;
-    const ry = toY(22.5);
-    ctx.fillRect(2, ry - 4, cssW - 4, 8);
+    ctx.lineWidth = cfg.biome === 'water' ? 8.5 : 6.8;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let wx = -MAP_SPAN; wx <= MAP_SPAN; wx += 8) {
+      const rx = toX(wx);
+      const ry = toY(riverCenterZ(wx));
+      if (wx === -MAP_SPAN) ctx.moveTo(rx, ry);
+      else ctx.lineTo(rx, ry);
+    }
+    ctx.stroke();
+
+    // SE Lotus Pond & Twin Waterfall Plunge Pools
+    ctx.beginPath();
+    ctx.ellipse(
+      toX(SE_POND_X),
+      toY(SE_POND_Z),
+      (SE_POND_RX / (MAP_SPAN * 2)) * (cssW - 10),
+      (SE_POND_RZ / (MAP_SPAN * 2)) * (cssH - 10),
+      0,
+      0,
+      Math.PI * 2,
+    );
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(toX(WATERFALL_L_X), toY(WATERFALL_POOL_Z), 2.5, 0, Math.PI * 2);
+    ctx.arc(toX(WATERFALL_R_X), toY(WATERFALL_POOL_Z), 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
     if (cfg.biome === 'water') {
       ctx.beginPath();
-      ctx.arc(toX(-18), toY(-4), 10, 0, Math.PI * 2);
-      ctx.arc(toX(22), toY(1), 9, 0, Math.PI * 2);
+      ctx.arc(toX(-18), toY(-4), 7, 0, Math.PI * 2);
+      ctx.arc(toX(22), toY(1), 6.5, 0, Math.PI * 2);
       ctx.fill();
     } else if (cfg.biome === 'volcano') {
       ctx.beginPath();
-      ctx.ellipse(toX(-24), toY(-5), 4.5, 11, 0, 0, Math.PI * 2);
-      ctx.ellipse(toX(26), toY(-6), 4.5, 11, 0, 0, Math.PI * 2);
+      ctx.ellipse(toX(-24), toY(-5), 3.2, 7.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(toX(26), toY(-6), 3.2, 7.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (cfg.biome === 'desert') {
+      ctx.beginPath();
+      ctx.arc(toX(20.5), toY(34), 4.6, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // 3. Stone Roads + Safe Camp Circle + Ruins Ring + North Boss Sanctuary
+    // 3. Stone Roads + Safe Camp + Village + West Outpost + East Terrace + Ruins + Boss Sanctuary + Balconies
     ctx.strokeStyle = cfg.minimapBg.road;
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
     if (cfg.safeCampCenter) {
       ctx.moveTo(toX(cfg.safeCampCenter.x), toY(cfg.safeCampCenter.z));
       ctx.lineTo(toX(-10), toY(22));
+      ctx.moveTo(toX(cfg.safeCampCenter.x), toY(cfg.safeCampCenter.z));
+      ctx.lineTo(toX(-52), toY(22));
     } else {
       ctx.moveTo(toX(-10), toY(42));
     }
+    ctx.moveTo(toX(-10), toY(31));
+    ctx.lineTo(toX(VILLAGE_CENTER_X), toY(VILLAGE_CENTER_Z));
+    ctx.lineTo(toX(SE_POND_X - SE_POND_RX), toY(SE_POND_Z + 4));
+    ctx.moveTo(toX(-10), toY(22));
     ctx.lineTo(toX(8), toY(4));
     ctx.lineTo(toX(0), toY(-43.5));
     ctx.moveTo(toX(8), toY(4));
     ctx.lineTo(toX(-38), toY(-16.5));
+    ctx.lineTo(toX(WEST_OUTPOST_X), toY(WEST_OUTPOST_Z));
+    ctx.lineTo(toX(-52), toY(22));
+    ctx.moveTo(toX(8), toY(4));
+    ctx.lineTo(toX(38), toY(4));
+    ctx.lineTo(toX(EAST_TERRACE_X), toY(EAST_TERRACE_Z));
+    ctx.moveTo(toX(WEST_BALCONY_X), toY(WEST_BALCONY_Z));
+    ctx.lineTo(toX(0), toY(-43.5));
+    ctx.lineTo(toX(EAST_BALCONY_X), toY(EAST_BALCONY_Z));
     ctx.stroke();
 
     ctx.fillStyle = cfg.minimapBg.road;
-    ctx.beginPath();
-    ctx.arc(toX(8), toY(4), 5.5, 0, Math.PI * 2);
-    ctx.arc(toX(0), toY(-43.5), 7.5, 0, Math.PI * 2);
-    ctx.arc(toX(-38), toY(-16.5), 5.5, 0, Math.PI * 2);
-    ctx.fill();
+    const hubs: Array<[number, number, number]> = [
+      [8, 4, 4.0],
+      [0, -43.5, 5.8],
+      [-38, -16.5, 4.0],
+      [VILLAGE_CENTER_X, VILLAGE_CENTER_Z, 4.8],
+      [WEST_OUTPOST_X, WEST_OUTPOST_Z, 4.0],
+      [EAST_TERRACE_X, EAST_TERRACE_Z, 4.2],
+      [WEST_BALCONY_X, WEST_BALCONY_Z, 3.8],
+      [EAST_BALCONY_X, EAST_BALCONY_Z, 3.8],
+    ];
+    for (const [hx, hz, hr] of hubs) {
+      ctx.beginPath();
+      ctx.arc(toX(hx), toY(hz), hr, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // 4. Markers: Camp, Portals, NPCs, Crystals, Chests, Shrines, Allies, Elites, Boss, Quest Beacon
     for (const m of snap.minimapMarkers) {

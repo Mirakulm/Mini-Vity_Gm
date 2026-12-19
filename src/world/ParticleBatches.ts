@@ -132,20 +132,68 @@ export class SakuraPetalBatch {
     sampleGroundY: (x: number, z: number) => number,
     count = 240,
   ) {
-    const geo = new THREE.PlaneGeometry(0.24, 0.16);
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      side: THREE.DoubleSide,
+    const geo = new THREE.PlaneGeometry(0.26, 0.22);
+    const mat = new THREE.ShaderMaterial({
       transparent: true,
-      opacity: 0.92,
       depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uRiseMode: { value: 0 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vDist;
+        void main() {
+          vUv = uv;
+          #ifdef USE_INSTANCING_COLOR
+            vColor = instanceColor;
+          #else
+            vColor = vec3(1.0, 0.78, 0.88);
+          #endif
+          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vDist = length(wp.xyz - cameraPosition);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uRiseMode;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vDist;
+        void main() {
+          vec2 p = vUv * 2.0 - 1.0;
+          float alpha;
+          vec3 col;
+          if (uRiseMode > 0.5) {
+            // Soft rising ember / magical spore / snow motes
+            float r = length(p);
+            alpha = pow(max(0.0, 1.0 - r), 2.1) * 0.92;
+            col = mix(vColor, vec3(1.0, 0.98, 0.9), max(0.0, 1.0 - r * 1.4));
+          } else {
+            // Curved notched teardrop sakura petal silhouette (zero sharp rectangle corners!)
+            p.x *= 1.15 - p.y * 0.28;
+            float notch = smoothstep(0.0, 0.35, abs(p.x)) * 0.26;
+            float tipPinch = smoothstep(-0.9, -0.1, p.y);
+            float d = length(vec2(p.x / (0.28 + 0.68 * tipPinch), (p.y + notch * step(0.15, p.y)) * 0.98));
+            alpha = (1.0 - smoothstep(0.68, 0.96, d)) * 0.88;
+            if (alpha < 0.04) discard;
+            // Delicate gradient from deeper blush base to luminous ivory tip
+            col = mix(vColor * 0.88, mix(vColor, vec3(1.0, 0.97, 0.99), 0.65), smoothstep(-0.8, 0.85, p.y));
+          }
+          // Soft fade very close to camera so petals never smack flat across the lens
+          alpha *= smoothstep(1.8, 5.2, vDist);
+          gl_FragColor = vec4(col, alpha);
+          #include <colorspace_fragment>
+        }
+      `,
     });
     this.mesh = new THREE.InstancedMesh(geo, mat, count);
     this.mesh.name = 'SakuraPetalBatch';
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
 
-    const palette = [0xffbcd9, 0xffd6e9, 0xffa6cf, 0xfff0f7];
+    const palette = [0xffb4d4, 0xffd6ea, 0xff9ec8, 0xfff2f8];
     let s = 9173;
     const rand = () => {
       s = (Math.imul(s, 1664525) + 1013904223) | 0;
@@ -163,7 +211,7 @@ export class SakuraPetalBatch {
         phase: rand() * Math.PI * 2,
         speed: 0.9 + rand() * 0.9,
         sway: 0.6 + rand() * 1.1,
-        scale: 0.72 + rand() * 0.68,
+        scale: 0.72 + rand() * 0.72,
         color: new THREE.Color(palette[i % palette.length]),
       };
       this.slots.push(slot);
@@ -175,7 +223,8 @@ export class SakuraPetalBatch {
 
   public setTheme(palette: readonly number[], riseMode: boolean): void {
     this.riseMode = riseMode;
-    const mat = this.mesh.material as THREE.MeshBasicMaterial;
+    const mat = this.mesh.material as THREE.ShaderMaterial;
+    mat.uniforms.uRiseMode.value = riseMode ? 1 : 0;
     mat.blending = riseMode ? THREE.AdditiveBlending : THREE.NormalBlending;
     for (let i = 0; i < this.slots.length; i++) {
       const slot = this.slots[i];

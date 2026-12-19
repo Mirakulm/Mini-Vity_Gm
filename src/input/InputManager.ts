@@ -177,6 +177,18 @@ export class InputManager {
     });
 
     this.stageEl.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.stageEl.addEventListener('dblclick', (e) => e.preventDefault());
+    this.stageEl.addEventListener(
+      'touchstart',
+      (e) => {
+        if (this.enabled && !this.isModalOpen() && e.touches.length > 1) {
+          e.preventDefault();
+        }
+      },
+      { passive: false },
+    );
+    document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false } as AddEventListenerOptions);
+    document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false } as AddEventListenerOptions);
   }
 
   private pendingMouseJoyId: number | null = null;
@@ -283,6 +295,28 @@ export class InputManager {
     dodgeBtn: HTMLElement,
     skillBtns: Array<{ id: SkillId; el: HTMLElement }>
   ): void {
+    const preventZoom = (el: HTMLElement): void => {
+      el.addEventListener('dblclick', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      });
+      el.addEventListener(
+        'touchstart',
+        (e) => {
+          e.preventDefault();
+        },
+        { passive: false },
+      );
+      el.addEventListener(
+        'touchend',
+        (e) => {
+          e.preventDefault();
+        },
+        { passive: false },
+      );
+    };
+
+    preventZoom(attackBtn);
     attackBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -294,11 +328,15 @@ export class InputManager {
     const releaseAttack = (): void => {
       this.touchAttackHeld = false;
       attackBtn.classList.remove('pressed');
+      if (document.activeElement === attackBtn) {
+        (attackBtn as HTMLButtonElement).blur?.();
+      }
     };
     attackBtn.addEventListener('pointerup', releaseAttack);
     attackBtn.addEventListener('pointercancel', releaseAttack);
     attackBtn.addEventListener('pointerleave', releaseAttack);
 
+    preventZoom(dodgeBtn);
     dodgeBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -311,6 +349,7 @@ export class InputManager {
     dodgeBtn.addEventListener('pointercancel', releaseDodge);
 
     for (const { id, el } of skillBtns) {
+      preventZoom(el);
       el.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         e.stopPropagation();

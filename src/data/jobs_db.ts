@@ -1176,7 +1176,7 @@ export function createDefaultBuildForClass(classId: HeroClassId): ClassBuildSave
   const job = RO_JOBS_DB[classId];
   const school = job.schools[0];
   const gemSet = RO_GEM_SETS.find((g) => g.id === school.recommendedGemSetId) ?? RO_GEM_SETS[0];
-  const stats = allocateStatsByWeights(40, school.statWeights);
+  const stats = allocateStatsByWeights(10, school.statWeights);
   return {
     schoolId: school.id,
     skillLevels: { ...school.recommendedSkills },
@@ -1319,40 +1319,41 @@ export function computeJobCombatProfile(
   }
 
   const sc = job.statScaling;
+  // Balanced scaling: Lv.1 starts modest (~45-65 ATK), scaling noticeably with level, job, stats & weapons
   const rawAtk =
-    34 +
-    (baseLv - 1) * 7 +
-    (jobLv - 1) * 3 +
-    totalStats.str * sc.strToAtk +
-    totalStats.dex * sc.dexToAtk +
-    totalStats.luk * sc.lukToAtk +
-    gemAtkFlat +
-    (activeGemSet?.bonus.atkFlat ?? 0) +
-    (classId === 'knight' ? lv('kn_sword_mast') * 6 : 0) +
-    (classId === 'assassin' ? lv('as_katar') * 7 : 0) +
-    (classId === 'priest' ? lv('pr_mace') * 7 : 0);
+    20 +
+    (baseLv - 1) * 5.2 +
+    (jobLv - 1) * 2.4 +
+    totalStats.str * sc.strToAtk * 0.72 +
+    totalStats.dex * sc.dexToAtk * 0.72 +
+    totalStats.luk * sc.lukToAtk * 0.72 +
+    gemAtkFlat * 0.7 +
+    (activeGemSet?.bonus.atkFlat ?? 0) * 0.65 +
+    (classId === 'knight' ? lv('kn_sword_mast') * 4.5 : 0) +
+    (classId === 'assassin' ? lv('as_katar') * 5.2 : 0) +
+    (classId === 'priest' ? lv('pr_mace') * 5.0 : 0);
 
   const rawMatk =
-    28 +
-    (baseLv - 1) * 6 +
-    (jobLv - 1) * 3 +
-    totalStats.int * sc.intToMatk +
-    totalStats.luk * 0.2 +
-    gemMatkFlat +
-    (activeGemSet?.bonus.matkFlat ?? 0) +
-    (classId === 'mage' ? lv('mg_souldrain') * 6 : 0) +
-    (classId === 'priest' ? lv('pr_meditatio') * 6 : 0) +
-    (classId === 'ninja' ? lv('nj_mastery') * 8 : 0);
+    18 +
+    (baseLv - 1) * 4.8 +
+    (jobLv - 1) * 2.3 +
+    totalStats.int * sc.intToMatk * 0.72 +
+    totalStats.luk * 0.18 +
+    gemMatkFlat * 0.7 +
+    (activeGemSet?.bonus.matkFlat ?? 0) * 0.65 +
+    (classId === 'mage' ? lv('mg_souldrain') * 4.8 : 0) +
+    (classId === 'priest' ? lv('pr_meditatio') * 4.8 : 0) +
+    (classId === 'ninja' ? lv('nj_mastery') * 5.5 : 0);
 
   const atk = Math.round(rawAtk * (1 + (activeGemSet?.bonus.atkPct ?? 0)));
   const matk = Math.round(rawMatk * (1 + (activeGemSet?.bonus.matkPct ?? 0)));
 
-  const baseHp = 340 + (baseLv - 1) * 52 + totalStats.vit * sc.vitToHp;
-  const traitHpMult = classId === 'knight' ? 1.15 : classId === 'priest' ? 1.12 : 1.0;
+  const baseHp = 290 + (baseLv - 1) * 74 + (jobLv - 1) * 16 + totalStats.vit * sc.vitToHp;
+  const traitHpMult = classId === 'knight' ? 1.22 : classId === 'priest' ? 1.14 : 1.0;
   const maxHp = Math.round(baseHp * traitHpMult * (1 + gemHpPct + (activeGemSet?.bonus.hpPct ?? 0)));
 
-  const baseSp = 150 + (baseLv - 1) * 14 + totalStats.int * 6;
-  const traitSpMult = classId === 'mage' ? 1.3 : classId === 'priest' ? 1.35 : 1.0;
+  const baseSp = 135 + (baseLv - 1) * 18 + totalStats.int * 6;
+  const traitSpMult = classId === 'mage' ? 1.32 : classId === 'priest' ? 1.38 : 1.0;
   const maxSp = Math.round(baseSp * traitSpMult * (1 + (classId === 'priest' ? lv('pr_meditatio') * 0.06 : 0)));
 
   const aspdBonusPct =

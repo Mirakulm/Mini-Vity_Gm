@@ -91,21 +91,23 @@ export function createTerrainMaterial(
 
         float diff = dot(N, uKeyDir);
         float ndl = max(0.0, diff);
-        float sunLit = sampleSunShadow(vShadow, ndl);
+        float cloud = sampleCloudShadow(vPos.xz);
+        float sunLit = sampleSunShadow(vShadow, ndl) * cloud;
 
-        // Bright healing RO Pastel warm/cool shading without blowing out whites
-        float lightBand = sunLit * smoothstep(-0.16, 0.66, diff);
-        vec3 coolShadow = mix(uBounceCool * 0.78, uBounceWarm * 0.84, sat(N.y * 0.5 + 0.5));
-        vec3 ambient = mix(coolShadow, vec3(0.72, 0.80, 0.92), 0.34);
-        vec3 lit = base * mix(ambient, uKeyColor * 0.98, 0.20 + 0.80 * lightBand);
+        // Rich cinematic RO warm/cool shading with subtle grounded contrast
+        float lightBand = sunLit * smoothstep(-0.14, 0.64, diff);
+        vec3 coolShadow = mix(uBounceCool * 0.66, uBounceWarm * 0.76, sat(N.y * 0.5 + 0.5));
+        vec3 ambient = mix(coolShadow, vec3(0.62, 0.74, 0.90), 0.30);
+        vec3 lit = base * mix(ambient, uKeyColor * 1.04, 0.18 + 0.82 * lightBand);
 
-        // Gentle sun specular sheen on smooth stones/meadow slopes
+        // Micro specular sparkle on sunlit flagstones & dewy slopes
         vec3 halfVec = normalize(uKeyDir - ray);
-        float spec = pow(sat(dot(N, halfVec)), 18.0);
-        lit += uKeyColor * spec * 0.045 * sunLit;
+        float spec = pow(sat(dot(N, halfVec)), 22.0);
+        lit += uKeyColor * spec * 0.065 * sunLit;
 
         lit += evalPointLights(base, vPos, N);
         lit = applyPastelFog(lit, vPos, ray, dist);
+        lit = applyPastelGrade(lit);
 
         gl_FragColor = vec4(lit, 1.0);
         #include <colorspace_fragment>
@@ -131,13 +133,14 @@ export function createSculptMaterial(
       uniform float uTime;
       uniform mat4 uShadowMatrix;
       varying vec3 vPos, vNormal, vCol, vShadow;
-      varying float vKind;
+      varying float vKind, vLocalY;
 
       void main() {
         ${isInstanced ? 'mat4 worldMat = modelMatrix * instanceMatrix;' : 'mat4 worldMat = modelMatrix;'}
         vec4 wp = worldMat * vec4(position, 1.0);
         vKind = kind;
         vCol = color;
+        vLocalY = position.y;
 
         // Gentle GPU wind sway for Sakura & Foliage canopies
         if (kind > 3.5 && kind < 5.5) {
@@ -157,7 +160,7 @@ export function createSculptMaterial(
       ${SHARED_POINT_LIGHTS_GLSL}
       uniform float uLocalCutaway;
       varying vec3 vPos, vNormal, vCol, vShadow;
-      varying float vKind;
+      varying float vKind, vLocalY;
 
       void main() {
         vec3 delta = vPos - cameraPosition;
@@ -173,55 +176,66 @@ export function createSculptMaterial(
         float kind = floor(vKind + 0.5);
         float diff = dot(N, uKeyDir);
         float ndl = max(0.0, diff);
-        float sunLit = sampleSunShadow(vShadow, ndl);
-        float rim = pow(1.0 - sat(-dot(N, ray)), 3.0);
+        float cloud = sampleCloudShadow(vPos.xz);
+        float sunLit = sampleSunShadow(vShadow, ndl) * cloud;
+        float rim = pow(1.0 - sat(-dot(N, ray)), 2.8);
         vec3 base = vCol;
         vec3 lit;
 
         if (kind == 3.0) {
-          // Luminous Azure Resonance Crystal
-          float pulse = 0.88 + 0.14 * sin(uTime * 2.8 + vPos.y * 1.6);
+          // Luminous Resonance Crystal (intentionally bright for soft 1/4-res bloom!)
+          float pulse = 0.92 + 0.18 * sin(uTime * 2.9 + vPos.y * 1.8);
           float facet = 0.5 + 0.5 * abs(dot(N, normalize(vec3(0.5, 0.8, 0.3))));
-          vec3 coreGlow = mix(base, vec3(0.84, 0.98, 1.0), rim * 0.65 + facet * 0.22);
-          lit = coreGlow * (1.08 * pulse) + vec3(0.32, 0.84, 1.0) * rim * 0.50;
+          vec3 coreGlow = mix(base, vec3(0.90, 0.99, 1.0), rim * 0.68 + facet * 0.28);
+          lit = coreGlow * (1.28 * pulse) + base * rim * 0.68;
         } else if (kind == 6.0) {
-          // Glowing Golden / Cyan Rune Ring & Lantern Glass
-          float glowPulse = 0.90 + 0.14 * cos(uTime * 2.6 + vPos.x + vPos.z);
-          lit = base * (1.14 * glowPulse) + base * rim * 0.30;
+          // Glowing Golden / Cyan Rune Ring & Warm Lantern Glass
+          float glowPulse = 0.94 + 0.18 * cos(uTime * 2.7 + vPos.x + vPos.z);
+          lit = base * (1.36 * glowPulse) + base * rim * 0.42;
         } else {
-          // World-space micro-detail for stone & warm wood
+          // World-space micro-detail for stone, moss tinting & warm wood grain
           if (kind < 1.5) {
-            float grain = fbm2(vPos.xz * 3.8 + vPos.y * vec2(1.4, 2.2));
-            base *= 0.90 + 0.20 * grain;
+            float grain = fbm2(vPos.xz * 3.6 + vPos.y * vec2(1.4, 2.2));
+            base *= 0.87 + 0.26 * grain;
+            if (kind < 0.5 && N.y > 0.58) {
+              // Subtle moss/lichen warmth on upward stone faces
+              float moss = smoothstep(0.58, 0.86, N.y) * smoothstep(0.42, 0.72, noise2(vPos.xz * 8.5));
+              base = mix(base, base * vec3(0.86, 1.05, 0.82), moss * 0.28);
+            }
           }
 
-          float lightBand = sunLit * smoothstep(-0.15, 0.65, diff);
-          vec3 ambient = mix(uBounceCool * 0.72, uBounceWarm * 0.86, N.y * 0.45 + 0.55);
+          // Gentle upward-facing hemisphere AO so bases sit solidly on terrain
+          float hemiAo = 0.84 + 0.16 * sat(N.y * 0.5 + 0.5);
+          float lightBand = sunLit * smoothstep(-0.14, 0.64, diff);
+          vec3 ambient = mix(uBounceCool * 0.62, uBounceWarm * 0.78, N.y * 0.45 + 0.55) * hemiAo;
           vec3 halfVec = normalize(uKeyDir - ray);
-          float spec = pow(sat(dot(N, halfVec)), 24.0);
+          float spec = pow(sat(dot(N, halfVec)), 28.0);
 
           if (kind == 2.0) {
-            // Gold / Brass trim
+            // Sculpted Gold / Brass trim with sky sheen band
             float refY = reflect(ray, N).y;
-            float sheenBand = pow(sat(1.0 - abs(refY - 0.34)), 6.0);
-            lit = base * (0.58 + 0.34 * lightBand + 0.48 * sheenBand) + uKeyColor * spec * 0.58 + base * rim * 0.30;
+            float sheenBand = pow(sat(1.0 - abs(refY - 0.34)), 5.0);
+            lit = base * (0.52 + 0.38 * lightBand + 0.56 * sheenBand) + uKeyColor * spec * 0.78 + base * rim * 0.36;
           } else if (kind == 4.0 || kind == 5.0) {
-            // Soft fluffy Sakura blossoms & Spring tree foliage (subsurface translucency)
-            float wrap = sat(diff * 0.45 + 0.55);
-            vec3 crownLift = mix(base * 0.80, base * 1.10, sat(N.y * 0.55 + 0.45));
-            lit = crownLift * mix(ambient * 0.90, uKeyColor * 0.98, wrap * (0.42 + 0.58 * sunLit));
-            lit += base * (rim * 0.20 + pow(sat(dot(ray, uKeyDir)), 4.0) * 0.14);
+            // Fluffy Sakura blossoms & spring foliage with backlit translucency
+            float wrap = sat(diff * 0.48 + 0.52);
+            vec3 crownLift = mix(base * 0.72, base * 1.14, sat(N.y * 0.55 + 0.45));
+            lit = crownLift * mix(ambient * 0.86, uKeyColor * 1.04, wrap * (0.36 + 0.64 * sunLit));
+            lit += base * (rim * 0.24 + pow(sat(dot(ray, uKeyDir)), 4.0) * 0.18);
           } else {
-            // Stone (0) & Wood (1): crisp sculpted facets without whiteout clipping
-            lit = base * mix(ambient * 0.80, uKeyColor * 0.96, 0.20 + 0.80 * lightBand);
-            lit += uKeyColor * spec * 0.065 * sunLit;
-            lit += mix(uBounceCool, uKeyColor, sat(diff * 0.8 + 0.5)) * rim * 0.09;
+            // Stone (0) & Wood (1): grounded sunlit relief & cool rim
+            lit = base * mix(ambient * 0.78, uKeyColor * 1.02, 0.18 + 0.82 * lightBand);
+            lit += uKeyColor * spec * 0.08 * sunLit;
+            lit += mix(uBounceCool, uKeyColor, sat(diff * 0.8 + 0.5)) * rim * 0.11;
           }
 
           lit += evalPointLights(base, vPos, N);
         }
 
         lit = applyPastelFog(lit, vPos, ray, dist);
+        if (kind != 3.0 && kind != 6.0) {
+          lit = applyPastelGrade(lit);
+        }
         gl_FragColor = vec4(lit, 1.0);
         #include <colorspace_fragment>
       }
@@ -236,6 +250,7 @@ export function createWindGrassMaterial(env: PastelEnvUniforms): THREE.ShaderMat
     vertexShader: /* glsl */ `
       attribute vec3 instanceTint;
       uniform float uTime;
+      uniform vec3 uHeroWorldPos;
       uniform mat4 uShadowMatrix;
       varying vec3 vPos, vCol, vShadow;
       varying float vTip;
@@ -246,11 +261,21 @@ export function createWindGrassMaterial(env: PastelEnvUniforms): THREE.ShaderMat
         vTip = tip;
         vCol = instanceTint;
 
-        // Rolling pastoral breeze waves across Southwind Highlands
-        float gust = 0.70 * sin(uTime * 2.25 + wp.x * 0.36 + wp.z * 0.28)
-                   + 0.30 * cos(uTime * 3.8 - wp.x * 0.65 + wp.z * 0.52);
-        wp.x += (0.14 * gust + 0.07) * (tip * tip);
+        // Rolling pastoral breeze waves across the terrain
+        float gust = 0.72 * sin(uTime * 2.25 + wp.x * 0.34 + wp.z * 0.28)
+                   + 0.28 * cos(uTime * 3.8 - wp.x * 0.62 + wp.z * 0.50);
+        wp.x += (0.14 * gust + 0.06) * (tip * tip);
         wp.z += (0.09 * gust + 0.04) * (tip * tip);
+
+        // Hero grass trampling displacement!
+        vec2 away = wp.xz - uHeroWorldPos.xz;
+        float distSq = dot(away, away);
+        if (distSq < 3.6 && tip > 0.05) {
+          float push = (1.0 - smoothstep(0.1, 1.9, sqrt(distSq))) * tip;
+          vec2 dir = distSq > 0.001 ? normalize(away) : vec2(1.0, 0.0);
+          wp.xz += dir * push * 0.42;
+          wp.y -= push * 0.14;
+        }
 
         vPos = wp.xyz;
         vShadow = (uShadowMatrix * wp).xyz * 0.5 + 0.5;
@@ -268,15 +293,19 @@ export function createWindGrassMaterial(env: PastelEnvUniforms): THREE.ShaderMat
         float dist = length(delta);
         vec3 ray = delta / max(dist, 0.0001);
 
-        float sunLit = sampleSunShadow(vShadow, 0.75);
-        vec3 rootCol = vCol * 0.78;
-        vec3 tipCol = mix(vCol * 1.18, vec3(0.84, 0.96, 0.56), 0.35);
+        float sunLit = sampleSunShadow(vShadow, 0.75) * sampleCloudShadow(vPos.xz);
+        vec3 rootCol = vCol * 0.66;
+        vec3 tipCol = mix(vCol * 1.24, vec3(0.88, 0.98, 0.56), 0.38);
         vec3 base = mix(rootCol, tipCol, vTip);
 
-        vec3 ambient = mix(uBounceCool * 0.85, uBounceWarm, 0.65);
-        vec3 lit = base * mix(ambient, uKeyColor * 1.08, 0.40 + 0.60 * sunLit);
+        vec3 ambient = mix(uBounceCool * 0.76, uBounceWarm * 0.94, 0.62);
+        vec3 lit = base * mix(ambient, uKeyColor * 1.12, 0.36 + 0.64 * sunLit);
+        // Translucent sunlit tip glow
+        float sss = pow(sat(dot(ray, uSunDir)), 4.0) * vTip * sunLit;
+        lit += uSunColor * sss * 0.22;
         lit += evalPointLights(base, vPos, vec3(0.0, 1.0, 0.0));
         lit = applyPastelFog(lit, vPos, ray, dist);
+        lit = applyPastelGrade(lit);
 
         gl_FragColor = vec4(lit, 1.0);
         #include <colorspace_fragment>
@@ -292,6 +321,7 @@ export function createWildflowerMaterial(env: PastelEnvUniforms): THREE.ShaderMa
     vertexShader: /* glsl */ `
       attribute vec3 instanceTint;
       uniform float uTime;
+      uniform vec3 uHeroWorldPos;
       uniform mat4 uShadowMatrix;
       varying vec3 vPos, vCol, vShadow;
       varying float vHead;
@@ -304,6 +334,14 @@ export function createWildflowerMaterial(env: PastelEnvUniforms): THREE.ShaderMa
         float sway = sin(uTime * 2.4 + wp.x * 0.45 + wp.z * 0.38);
         wp.x += 0.08 * sway * vHead;
         wp.z += 0.05 * sway * vHead;
+
+        vec2 away = wp.xz - uHeroWorldPos.xz;
+        float distSq = dot(away, away);
+        if (distSq < 2.8 && vHead > 0.1) {
+          float push = (1.0 - smoothstep(0.1, 1.65, sqrt(distSq))) * vHead;
+          vec2 dir = distSq > 0.001 ? normalize(away) : vec2(1.0, 0.0);
+          wp.xz += dir * push * 0.32;
+        }
 
         vPos = wp.xyz;
         vShadow = (uShadowMatrix * wp).xyz * 0.5 + 0.5;
@@ -319,10 +357,11 @@ export function createWildflowerMaterial(env: PastelEnvUniforms): THREE.ShaderMa
         vec3 delta = vPos - cameraPosition;
         float dist = length(delta);
         vec3 ray = delta / max(dist, 0.0001);
-        float sunLit = sampleSunShadow(vShadow, 0.8);
-        vec3 col = mix(vec3(0.28, 0.56, 0.25), vCol * 1.12, smoothstep(0.15, 0.55, vHead));
-        col *= mix(uBounceWarm * 0.92, uKeyColor * 1.08, 0.48 + 0.52 * sunLit);
+        float sunLit = sampleSunShadow(vShadow, 0.8) * sampleCloudShadow(vPos.xz);
+        vec3 col = mix(vec3(0.24, 0.52, 0.22), vCol * 1.18, smoothstep(0.15, 0.55, vHead));
+        col *= mix(uBounceWarm * 0.84, uKeyColor * 1.10, 0.42 + 0.58 * sunLit);
         col = applyPastelFog(col, vPos, ray, dist);
+        col = applyPastelGrade(col);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }

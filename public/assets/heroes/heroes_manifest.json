@@ -9,11 +9,11 @@
   "classes": {
     "knight": {
       "id": "knight",
-      "avatarUrl": "./assets/heroes/knight_avatar.png",
+      "avatarUrl": "./assets/heroes/knight_avatar.webp",
       "naturalFacing": -1,
       "actions": {
         "idle": {
-          "url": "./assets/heroes/knight_idle.png",
+          "url": "./assets/heroes/knight_idle.webp",
           "frames": 8,
           "frameWidth": 331,
           "frameHeight": 288,
@@ -30,7 +30,7 @@
           ]
         },
         "move": {
-          "url": "./assets/heroes/knight_move.png",
+          "url": "./assets/heroes/knight_move.webp",
           "frames": 8,
           "frameWidth": 312,
           "frameHeight": 295,
@@ -47,7 +47,7 @@
           ]
         },
         "attack": {
-          "url": "./assets/heroes/knight_attack.png",
+          "url": "./assets/heroes/knight_attack.webp",
           "frames": 8,
           "frameWidth": 351,
           "frameHeight": 294,
@@ -64,7 +64,7 @@
           ]
         },
         "skill": {
-          "url": "./assets/heroes/knight_skill.png",
+          "url": "./assets/heroes/knight_skill.webp",
           "frames": 8,
           "frameWidth": 353,
           "frameHeight": 291,
@@ -81,7 +81,7 @@
           ]
         },
         "ultimate": {
-          "url": "./assets/heroes/knight_ultimate.png",
+          "url": "./assets/heroes/knight_ultimate.webp",
           "frames": 10,
           "frameWidth": 339,
           "frameHeight": 291,
@@ -98,7 +98,7 @@
           ]
         },
         "hurt": {
-          "url": "./assets/heroes/knight_hurt.png",
+          "url": "./assets/heroes/knight_hurt.webp",
           "frames": 6,
           "frameWidth": 327,
           "frameHeight": 281,
@@ -118,11 +118,11 @@
     },
     "mage": {
       "id": "mage",
-      "avatarUrl": "./assets/heroes/mage_avatar.png",
+      "avatarUrl": "./assets/heroes/mage_avatar.webp",
       "naturalFacing": 1,
       "actions": {
         "idle": {
-          "url": "./assets/heroes/mage_idle.png",
+          "url": "./assets/heroes/mage_idle.webp",
           "frames": 8,
           "frameWidth": 202,
           "frameHeight": 288,
@@ -139,7 +139,7 @@
           ]
         },
         "move": {
-          "url": "./assets/heroes/mage_move.png",
+          "url": "./assets/heroes/mage_move.webp",
           "frames": 8,
           "frameWidth": 302,
           "frameHeight": 289,
@@ -156,7 +156,7 @@
           ]
         },
         "attack": {
-          "url": "./assets/heroes/mage_attack.png",
+          "url": "./assets/heroes/mage_attack.webp",
           "frames": 8,
           "frameWidth": 312,
           "frameHeight": 286,
@@ -173,7 +173,7 @@
           ]
         },
         "skill": {
-          "url": "./assets/heroes/mage_skill.png",
+          "url": "./assets/heroes/mage_skill.webp",
           "frames": 8,
           "frameWidth": 306,
           "frameHeight": 289,
@@ -190,7 +190,7 @@
           ]
         },
         "ultimate": {
-          "url": "./assets/heroes/mage_ultimate.png",
+          "url": "./assets/heroes/mage_ultimate.webp",
           "frames": 10,
           "frameWidth": 302,
           "frameHeight": 284,
@@ -207,7 +207,7 @@
           ]
         },
         "hurt": {
-          "url": "./assets/heroes/mage_hurt.png",
+          "url": "./assets/heroes/mage_hurt.webp",
           "frames": 6,
           "frameWidth": 319,
           "frameHeight": 286,
@@ -227,11 +227,11 @@
     },
     "archer": {
       "id": "archer",
-      "avatarUrl": "./assets/heroes/archer_avatar.png",
+      "avatarUrl": "./assets/heroes/archer_avatar.webp",
       "naturalFacing": -1,
       "actions": {
         "idle": {
-          "url": "./assets/heroes/archer_idle.png",
+          "url": "./assets/heroes/archer_idle.webp",
           "frames": 8,
           "frameWidth": 233,
           "frameHeight": 288,
@@ -248,7 +248,7 @@
           ]
         },
         "move": {
-          "url": "./assets/heroes/archer_move.png",
+          "url": "./assets/heroes/archer_move.webp",
           "frames": 8,
           "frameWidth": 283,
           "frameHeight": 289,
@@ -265,7 +265,7 @@
           ]
         },
         "attack": {
-          "url": "./assets/heroes/archer_attack.png",
+          "url": "./assets/heroes/archer_attack.webp",
           "frames": 8,
           "frameWidth": 261,
           "frameHeight": 257,
@@ -282,7 +282,7 @@
           ]
         },
         "skill": {
-          "url": "./assets/heroes/archer_skill.png",
+          "url": "./assets/heroes/archer_skill.webp",
           "frames": 8,
           "frameWidth": 323,
           "frameHeight": 289,
@@ -299,7 +299,7 @@
           ]
         },
         "ultimate": {
-          "url": "./assets/heroes/archer_ultimate.png",
+          "url": "./assets/heroes/archer_ultimate.webp",
           "frames": 10,
           "frameWidth": 287,
           "frameHeight": 289,
@@ -316,7 +316,7 @@
           ]
         },
         "hurt": {
-          "url": "./assets/heroes/archer_hurt.png",
+          "url": "./assets/heroes/archer_hurt.webp",
           "frames": 6,
           "frameWidth": 272,
           "frameHeight": 281,
@@ -336,11 +336,11 @@
     },
     "assassin": {
       "id": "assassin",
-      "avatarUrl": "./assets/heroes/assassin_avatar.png",
+      "avatarUrl": "./assets/heroes/assassin_avatar.webp",
       "naturalFacing": -1,
       "actions": {
         "idle": {
-          "url": "./assets/heroes/assassin_idle.png",
+          "url": "./assets/heroes/assassin_idle.webp",
           "frames": 8,
           "frameWidth": 305,
           "frameHeight": 288,
@@ -357,7 +357,7 @@
           ]
         },
         "move": {
-          "url": "./assets/heroes/assassin_move.png",
+          "url": "./assets/heroes/assassin_move.webp",
           "frames": 8,
           "frameWidth": 372,
           "frameHeight": 288,
@@ -374,7 +374,7 @@
           ]
         },
         "attack": {
-          "url": "./assets/heroes/assassin_attack.png",
+          "url": "./assets/heroes/assassin_attack.webp",
           "frames": 8,
           "frameWidth": 390,
           "frameHeight": 284,
@@ -391,7 +391,7 @@
           ]
         },
         "skill": {
-          "url": "./assets/heroes/assassin_skill.png",
+          "url": "./assets/heroes/assassin_skill.webp",
           "frames": 8,
           "frameWidth": 337,
           "frameHeight": 286,
@@ -408,7 +408,7 @@
           ]
         },
         "ultimate": {
-          "url": "./assets/heroes/assassin_ultimate.png",
+          "url": "./assets/heroes/assassin_ultimate.webp",
           "frames": 10,
           "frameWidth": 293,
           "frameHeight": 287,
@@ -425,7 +425,7 @@
           ]
         },
         "hurt": {
-          "url": "./assets/heroes/assassin_hurt.png",
+          "url": "./assets/heroes/assassin_hurt.webp",
           "frames": 6,
           "frameWidth": 315,
           "frameHeight": 288,
@@ -445,11 +445,11 @@
     },
     "priest": {
       "id": "priest",
-      "avatarUrl": "./assets/heroes/priest_avatar.png",
+      "avatarUrl": "./assets/heroes/priest_avatar.webp",
       "naturalFacing": -1,
       "actions": {
         "idle": {
-          "url": "./assets/heroes/priest_idle.png",
+          "url": "./assets/heroes/priest_idle.webp",
           "frames": 8,
           "frameWidth": 215,
           "frameHeight": 288,
@@ -466,7 +466,7 @@
           ]
         },
         "move": {
-          "url": "./assets/heroes/priest_move.png",
+          "url": "./assets/heroes/priest_move.webp",
           "frames": 8,
           "frameWidth": 251,
           "frameHeight": 288,
@@ -483,7 +483,7 @@
           ]
         },
         "attack": {
-          "url": "./assets/heroes/priest_attack.png",
+          "url": "./assets/heroes/priest_attack.webp",
           "frames": 8,
           "frameWidth": 314,
           "frameHeight": 290,
@@ -500,7 +500,7 @@
           ]
         },
         "skill": {
-          "url": "./assets/heroes/priest_skill.png",
+          "url": "./assets/heroes/priest_skill.webp",
           "frames": 8,
           "frameWidth": 277,
           "frameHeight": 290,
@@ -517,7 +517,7 @@
           ]
         },
         "ultimate": {
-          "url": "./assets/heroes/priest_ultimate.png",
+          "url": "./assets/heroes/priest_ultimate.webp",
           "frames": 10,
           "frameWidth": 294,
           "frameHeight": 290,
@@ -534,7 +534,7 @@
           ]
         },
         "hurt": {
-          "url": "./assets/heroes/priest_hurt.png",
+          "url": "./assets/heroes/priest_hurt.webp",
           "frames": 6,
           "frameWidth": 362,
           "frameHeight": 267,
@@ -554,11 +554,11 @@
     },
     "ninja": {
       "id": "ninja",
-      "avatarUrl": "./assets/heroes/ninja_avatar.png",
+      "avatarUrl": "./assets/heroes/ninja_avatar.webp",
       "naturalFacing": -1,
       "actions": {
         "idle": {
-          "url": "./assets/heroes/ninja_idle.png",
+          "url": "./assets/heroes/ninja_idle.webp",
           "frames": 8,
           "frameWidth": 252,
           "frameHeight": 288,
@@ -575,7 +575,7 @@
           ]
         },
         "move": {
-          "url": "./assets/heroes/ninja_move.png",
+          "url": "./assets/heroes/ninja_move.webp",
           "frames": 8,
           "frameWidth": 317,
           "frameHeight": 293,
@@ -592,7 +592,7 @@
           ]
         },
         "attack": {
-          "url": "./assets/heroes/ninja_attack.png",
+          "url": "./assets/heroes/ninja_attack.webp",
           "frames": 8,
           "frameWidth": 361,
           "frameHeight": 289,
@@ -609,7 +609,7 @@
           ]
         },
         "skill": {
-          "url": "./assets/heroes/ninja_skill.png",
+          "url": "./assets/heroes/ninja_skill.webp",
           "frames": 8,
           "frameWidth": 443,
           "frameHeight": 288,
@@ -626,7 +626,7 @@
           ]
         },
         "ultimate": {
-          "url": "./assets/heroes/ninja_ultimate.png",
+          "url": "./assets/heroes/ninja_ultimate.webp",
           "frames": 10,
           "frameWidth": 308,
           "frameHeight": 290,
@@ -643,7 +643,7 @@
           ]
         },
         "hurt": {
-          "url": "./assets/heroes/ninja_hurt.png",
+          "url": "./assets/heroes/ninja_hurt.webp",
           "frames": 6,
           "frameWidth": 274,
           "frameHeight": 261,

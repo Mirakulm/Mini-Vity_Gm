@@ -14,8 +14,11 @@ import { ProgressionStore } from './progression/ProgressionStore';
 import { MinimapController } from './ui/MinimapController';
 import { JobBuildModal } from './ui/JobBuildModal';
 import { HudController } from './ui/HudController';
+import { GmPanelController } from './ui/GmPanelController';
 import { ClassSelectorController } from './ui/ClassSelectorController';
-import { ELEMENT_META, type SkillId } from './types';
+import { AppearanceModal } from './ui/AppearanceModal';
+import { ShopModal } from './ui/ShopModal';
+import { DIFFICULTY_META, ELEMENT_META, type SkillId } from './types';
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -66,6 +69,9 @@ async function bootstrap(): Promise<void> {
 
   const techTreeBtn = byId<HTMLButtonElement>('btn-tech-tree');
   const techBtnBadge = byId<HTMLElement>('tech-btn-badge');
+  const zoomPresetBtn = byId<HTMLButtonElement>('btn-zoom-preset');
+  const fieldLogEl = document.getElementById('field-log');
+  const fieldToggleBtn = document.getElementById('field-toggle');
   const autoBtn = byId<HTMLButtonElement>('btn-auto');
   const moodBtn = byId<HTMLButtonElement>('btn-mood');
   const qualityBtn = byId<HTMLButtonElement>('btn-quality');
@@ -159,6 +165,7 @@ async function bootstrap(): Promise<void> {
     onZoneChanged: (newZone) => {
       targetMood = 0;
       curMood = 0;
+      lastBakedMood = 0;
       updateAtmosphere(env, elapsed, curMood, newZone);
       renderer.bakeSunShadow(world.staticShadowGroup, env, 2048);
       syncMoodButtonLabel();
@@ -168,7 +175,16 @@ async function bootstrap(): Promise<void> {
       if (jobModal.isOpen()) jobModal.close();
       if (minimap.isOpen()) minimap.closeTeleportModal();
       if (classSelector.isOpen()) classSelector.closeModal();
+      if (npcId === 'merchant') {
+        appearanceModal.close();
+        shopModal.openModal(ZONE_CONFIGS[world.zoneId].biome, 'supply');
+        return;
+      }
       hudCtrl.openNpcDialog(npcId);
+    },
+    onBossPhase2: () => {
+      targetMood = 1;
+      syncMoodButtonLabel();
     },
   });
 
@@ -389,7 +405,9 @@ async function bootstrap(): Promise<void> {
     hudCtrl.isNpcOpen() ||
     hudCtrl.isPartyOpen() ||
     minimap.isOpen() ||
-    classSelector.isOpen();
+    classSelector.isOpen() ||
+    appearanceModal.isOpen() ||
+    shopModal.isOpen();
 
   canvas.addEventListener(
     'wheel',
@@ -407,11 +425,13 @@ async function bootstrap(): Promise<void> {
     gameRoot.classList.add('is-playing');
     titleOverlay.setAttribute('aria-hidden', 'true');
     combatHud.setAttribute('aria-hidden', 'false');
+    fieldLogEl?.classList.remove('is-hidden');
     env.uCutaway.value = 1;
     camRig.setMode('combat25d');
     input.setEnabled(true);
     sound.unlock();
     sound.setTheme('combat');
+    overlay.note('系統', `已進入${ZONE_CONFIGS[world.zoneId].name} · 難度：${DIFFICULTY_META[progression.state.difficulty].label}`);
   };
 
   startBtn.addEventListener('click', startAdventure);
@@ -428,6 +448,14 @@ async function bootstrap(): Promise<void> {
       hudCtrl.closeAllHudModals();
       if (minimap.isOpen()) minimap.closeTeleportModal();
       if (classSelector.isOpen()) classSelector.closeModal();
+      if (appearanceModal.isOpen()) appearanceModal.close();
+      if (shopModal.isOpen()) shopModal.close();
+      if (gmPanel.isOpen()) gmPanel.close();
+      return;
+    }
+    if (e.code === 'KeyG') {
+      e.preventDefault();
+      gmPanel.toggle();
       return;
     }
     if (e.code === 'KeyF' && !anyModalOpen()) {
@@ -558,6 +586,141 @@ async function bootstrap(): Promise<void> {
     updateHudDom();
   });
 
+  zoomPresetBtn.textContent = `視距:${camRig.getZoomPresetLabel()}`;
+  zoomPresetBtn.addEventListener('click', () => {
+    const next = camRig.cycleZoomPreset();
+    zoomPresetBtn.textContent = `視距:${next.label}`;
+    overlay.note('系統', `鏡頭視距切換：${next.label} (${Math.round(next.dist)}m)`);
+  });
+
+  if (fieldLogEl && fieldToggleBtn) {
+    fieldToggleBtn.addEventListener('click', () => {
+      fieldLogEl.classList.toggle('expanded');
+      const lines = document.getElementById('field-lines');
+      if (lines && fieldLogEl.classList.contains('expanded')) {
+        lines.scrollTop = lines.scrollHeight;
+      }
+    });
+  }
+
+  const appearanceModal = new AppearanceModal(progression, {
+    onAppearanceChanged: () => {
+      updateHudDom();
+    },
+  });
+
+  const shopModal = new ShopModal(progression, {
+    onFullRest: () => {
+      combat.gmFullRestore();
+      updateHudDom();
+    },
+    onApplyBlessing: (def) => {
+      combat.applyShopBlessing(def);
+      updateHudDom();
+    },
+    onGearChanged: (toastText) => {
+      combat.gmSyncLevelsAndStats();
+      if (toastText) overlay.note('鍛造', toastText);
+      if (jobModal.isOpen()) jobModal.refreshAll();
+      updateHudDom();
+    },
+  });
+
+  byId<HTMLButtonElement>('btn-appearance').addEventListener('click', () => {
+    sound.unlock();
+    shopModal.close();
+    if (jobModal.isOpen()) jobModal.close();
+    hudCtrl.closeAllHudModals();
+    appearanceModal.openModal();
+  });
+
+  byId<HTMLButtonElement>('btn-shop').addEventListener('click', () => {
+    sound.unlock();
+    appearanceModal.close();
+    if (jobModal.isOpen()) jobModal.close();
+    hudCtrl.closeAllHudModals();
+    shopModal.openModal(ZONE_CONFIGS[world.zoneId].biome, 'supply');
+  });
+
+  const gmPanel = new GmPanelController(progression, {
+    onSwitchClass: (cid) => {
+      sound.unlock();
+      void combat.switchHeroClass(cid).then(() => {
+        if (jobModal.isOpen()) jobModal.refreshAll();
+        gmPanel.refresh();
+        updateHudDom();
+      });
+      updateHudDom();
+    },
+    onLevelsChanged: () => {
+      combat.gmSyncLevelsAndStats();
+      if (jobModal.isOpen()) jobModal.refreshAll();
+      updateHudDom();
+    },
+    onSkillsChanged: () => {
+      combat.gmSyncLevelsAndStats();
+      if (jobModal.isOpen()) jobModal.refreshAll();
+      updateHudDom();
+    },
+    onDifficultyChanged: (mode) => {
+      combat.gmApplyDifficulty(mode);
+      overlay.note('系統', `難度切換：${DIFFICULTY_META[mode].label} · ${DIFFICULTY_META[mode].desc}`);
+      updateHudDom();
+    },
+    onGodModeChanged: (enabled) => {
+      overlay.note('系統', enabled ? 'GM 無敵模式：開啟' : 'GM 無敵模式：關閉');
+      updateHudDom();
+    },
+    onFullRestore: () => {
+      combat.gmFullRestore();
+      updateHudDom();
+    },
+    onAddWealth: () => {
+      progression.addStarCores(10);
+      progression.addGold(10000);
+      sound.playLevelUp();
+      overlay.note('獲得', 'GM 補給 +10★星核 / +10000幣');
+      if (jobModal.isOpen()) jobModal.refreshAll();
+      updateHudDom();
+    },
+    onSpawnBoss: () => {
+      combat.gmSpawnOrRespawnBoss();
+      updateHudDom();
+    },
+    onTestModeChanged: (enabled) => {
+      hudCtrl.syncLayoutFromStore();
+      overlay.note('系統', enabled ? '全42區解鎖 + 10× 經驗啟動' : '恢復正式進度模式');
+      updateHudDom();
+    },
+    onApplyFullLevelPreset: (lv) => {
+      const res = progression.gmApplyFullLevelPreset(lv);
+      combat.gmSyncLevelsAndStats();
+      combat.gmFullRestore();
+      sound.playLevelUp();
+      overlay.note(
+        'GM',
+        `一鍵套用 Lv.${res.level}/J.${res.jobLevel} 全套配置：${res.weaponName} · 已解鎖 ${res.unlockedCards} 張卡片並同步全隊`,
+      );
+      if (jobModal.isOpen()) jobModal.refreshAll();
+      updateHudDom();
+    },
+    onApplyPartyPreset: (preset) => {
+      progression.gmApplyPartyPreset(preset);
+      combat.gmSyncLevelsAndStats();
+      const label = preset === 'balanced' ? '均衡4人(坦補雙輸出)' : preset === 'burst' ? '極限爆發' : '遠程風箏';
+      overlay.note('隊伍', `已一鍵同步陣型與裝備：${label}`);
+      updateHudDom();
+    },
+    onOpenAppearance: () => {
+      shopModal.close();
+      appearanceModal.openModal();
+    },
+    onOpenShop: () => {
+      appearanceModal.close();
+      shopModal.openModal(ZONE_CONFIGS[world.zoneId].biome, 'weapon');
+    },
+  });
+
   const projVec = new THREE.Vector3();
   let elapsed = 0;
   let lastTs = performance.now();
@@ -565,6 +728,7 @@ async function bootstrap(): Promise<void> {
 
   const updateHudDom = (): void => {
     const snap = combat.getHudSnapshot();
+    zoomPresetBtn.textContent = `視距:${camRig.getZoomPresetLabel()}`;
     heroLvEl.textContent = `Lv.${snap.level}`;
     heroClassNameEl.textContent = snap.heroClassName;
     if (heroAvatarImgEl.dataset.src !== snap.heroAvatarUrl) {
@@ -622,12 +786,12 @@ async function bootstrap(): Promise<void> {
     // Boss HP Bar
     if (snap.boss) {
       bossBarEl.classList.remove('is-hidden');
-      bossNameEl.textContent = `${snap.boss.roTag} ${snap.boss.name}`;
+      bossNameEl.textContent = snap.boss.masked ? `☠ [Lv.???] 未知強敵 ${snap.boss.name}` : `${snap.boss.roTag} ${snap.boss.name}`;
       bossPhaseEl.textContent = snap.boss.phase2 ? 'MVP 狂暴' : 'MVP 巡弋';
       bossPhaseEl.classList.toggle('phase2', snap.boss.phase2);
       const bPct = Math.max(0, Math.min(100, (snap.boss.hp / Math.max(1, snap.boss.maxHp)) * 100));
       bossHpFillEl.style.width = `${bPct.toFixed(1)}%`;
-      bossHpTextEl.textContent = `${Math.max(0, Math.round(snap.boss.hp))} / ${snap.boss.maxHp}`;
+      bossHpTextEl.textContent = snap.boss.masked ? '??? / ???' : `${Math.max(0, Math.round(snap.boss.hp))} / ${snap.boss.maxHp}`;
     } else {
       bossBarEl.classList.add('is-hidden');
     }
@@ -645,7 +809,7 @@ async function bootstrap(): Promise<void> {
       const slotData = snap.pageSlots[node.id];
       node.icon.textContent = slotData.icon;
       node.lvTag.textContent = slotData.lv > 0 ? `Lv.${slotData.lv}` : '';
-      node.label.textContent = slotData.name.slice(0, 4);
+      node.label.textContent = slotData.name.length <= 5 ? slotData.name : slotData.name.slice(0, 4);
       node.btn.dataset.elem = slotData.element;
       node.btn.classList.toggle('is-empty', !slotData.skillId);
       if (slotData.remaining > 0.04) {
@@ -680,10 +844,13 @@ async function bootstrap(): Promise<void> {
 
     const stats = renderer.getStats(env);
     const compactHud = window.innerWidth <= 560 || window.innerHeight <= 480;
+    const diffTag = DIFFICULTY_META[snap.difficulty].shortLabel;
     perfBadgeEl.textContent = compactHud
-      ? `${stats.fps}FPS·${stats.drawCalls}DC · 🪙${snap.gold} · ★${snap.starCores}`
-      : `${stats.fps} FPS · ${stats.drawCalls} DC · 🪙${snap.gold} · ★${snap.starCores}`;
+      ? `${stats.fps}FPS·${stats.drawCalls}DC · ${diffTag} · ★${snap.starCores}`
+      : `${stats.fps} FPS · ${stats.drawCalls} DC · ${diffTag} · 🪙${snap.gold} · ★${snap.starCores}`;
   };
+
+  let lastBakedMood = 0;
 
   const tick = (now: number): void => {
     requestAnimationFrame(tick);
@@ -701,12 +868,20 @@ async function bootstrap(): Promise<void> {
       }
     }
 
+    const zoomDist = camRig.getZoomDistance();
+    const fogScale = 1.0 + Math.max(0, (zoomDist - 18.0) / 24.0) * 0.52;
+
     if (Math.abs(curMood - targetMood) > 0.002) {
       curMood += (targetMood - curMood) * Math.min(1, dt * 2.8);
     } else {
       curMood = targetMood;
+      if (Math.abs(lastBakedMood - curMood) > 0.45) {
+        lastBakedMood = curMood;
+        updateAtmosphere(env, elapsed, curMood, world.zoneId, fogScale);
+        renderer.bakeSunShadow(world.staticShadowGroup, env, 2048);
+      }
     }
-    updateAtmosphere(env, elapsed, curMood, world.zoneId);
+    updateAtmosphere(env, elapsed, curMood, world.zoneId, fogScale);
 
     let inputSnap = null;
     if (playing) {
@@ -717,7 +892,7 @@ async function bootstrap(): Promise<void> {
       inputSnap = anyModalOpen() ? null : consumed;
     }
 
-    combat.update(dt, playing, inputSnap, camRig.yaw, camRig.pitch);
+    combat.update(dt, playing, inputSnap, camRig.yaw, camRig.pitch, camRig.camera.position);
 
     const leadX = playing ? combat.hero.dirX * 0.85 : 0;
     const leadZ = playing ? combat.hero.dirZ * 0.85 : 0;
@@ -735,6 +910,10 @@ async function bootstrap(): Promise<void> {
     hudTick += dt;
     if (hudTick >= 0.05) {
       hudTick = 0;
+      if (playing) {
+        const snap = combat.getHudSnapshot();
+        sound.setTheme(snap.boss ? 'boss' : snap.isSafeZone ? 'haven' : 'combat');
+      }
       updateHudDom();
     }
   };
