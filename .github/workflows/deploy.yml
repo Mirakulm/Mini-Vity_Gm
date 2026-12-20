@@ -18,20 +18,48 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout live (main)
         uses: actions/checkout@v4
+        with:
+          ref: main
+          path: live
+
+      - name: Checkout test preview branch (optional)
+        id: checkout_test
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: feat/gm4-integrated-20261219
+          path: test
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
+          cache-dependency-path: live/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Build live bundle (root /)
+        working-directory: live
+        run: |
+          npm ci
+          npm run build
 
-      - name: Build production bundle
-        run: npm run build
+      - name: Build test preview bundle (/test/)
+        if: steps.checkout_test.outcome == 'success'
+        working-directory: test
+        run: |
+          npm ci
+          npm run build
+
+      - name: Assemble combined Pages site
+        run: |
+          mkdir -p _site
+          cp -r live/dist/. _site/
+          if [ -d test/dist ]; then
+            mkdir -p _site/test
+            cp -r test/dist/. _site/test/
+          fi
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -39,7 +67,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: './dist'
+          path: './_site'
 
   deploy:
     environment:
