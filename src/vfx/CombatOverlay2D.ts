@@ -390,8 +390,8 @@ export class CombatOverlay2D {
       // Grayscale-distinct Target Selection Arrow above the bar
       if (b.selected) {
         const ay = y - (b.roHeaderTag ? 24 : 12);
-        ctx.fillStyle = '#fde047';
-        ctx.strokeStyle = '#1f160c';
+        ctx.fillStyle = '#e9c983';
+        ctx.strokeStyle = '#1e160d';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(sx, ay + 8);
@@ -403,17 +403,17 @@ export class CombatOverlay2D {
       }
 
       if (b.roHeaderTag) {
-        ctx.font = `${b.isElite || b.selected ? 900 : 800} ${b.isElite ? '10.5px' : '10px'} "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif`;
-        ctx.strokeStyle = b.isElite ? '#2c0f38' : b.isAlly ? 'rgba(9, 28, 25, 0.94)' : 'rgba(20, 14, 10, 0.94)';
+        ctx.font = `${b.isElite || b.selected ? 900 : 800} ${b.isElite ? '11px' : '10.5px'} "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif`;
+        ctx.strokeStyle = b.isElite ? '#24170d' : b.isAlly ? 'rgba(13, 24, 19, 0.94)' : 'rgba(20, 14, 10, 0.94)';
         ctx.lineWidth = 2.8;
         ctx.strokeText(b.roHeaderTag, sx, y - 9);
-        ctx.fillStyle = b.downed ? '#94a3b8' : b.isElite ? '#fde047' : b.isAlly ? '#bbf7d0' : '#fdf6e3';
+        ctx.fillStyle = b.downed ? '#94a3b8' : b.isElite ? '#e9c983' : b.isAlly ? '#c5ebd3' : '#f5ebd4';
         ctx.fillText(b.roHeaderTag, sx, y - 9);
       }
 
-      // Dark brown slim recessed trough (2px crisp border, no thick white pill!)
-      ctx.fillStyle = b.downed ? 'rgba(30, 41, 59, 0.85)' : 'rgba(38, 24, 18, 0.88)';
-      ctx.strokeStyle = b.selected ? '#fde047' : b.isElite ? '#f59e0b' : 'rgba(130, 96, 62, 0.72)';
+      // Deep moss-espresso slim recessed trough with hairline bronze rim
+      ctx.fillStyle = b.downed ? 'rgba(24, 33, 29, 0.88)' : 'rgba(15, 22, 19, 0.9)';
+      ctx.strokeStyle = b.selected ? '#e9c983' : b.isElite ? '#e6b34d' : 'rgba(201, 163, 93, 0.68)';
       ctx.lineWidth = b.selected ? 1.5 : 1;
       ctx.beginPath();
       ctx.roundRect(x - 1, y - 1, w + 2, h + 2, 3);
@@ -431,15 +431,15 @@ export class CombatOverlay2D {
 
       if (lvLabel) {
         const bx = x - badgeW * 0.5 - 2;
-        ctx.fillStyle = b.badgeStroke ?? 'rgba(32, 20, 16, 0.94)';
+        ctx.fillStyle = b.badgeStroke ?? 'rgba(33, 25, 18, 0.95)';
         ctx.beginPath();
         ctx.roundRect(bx - badgeW * 0.5, sy - 7.5, badgeW, 15, 4);
         ctx.fill();
-        ctx.strokeStyle = b.selected ? '#fde047' : (b.badgeColor ?? '#d97706');
+        ctx.strokeStyle = b.selected ? '#e9c983' : (b.badgeColor ?? '#c9a35d');
         ctx.lineWidth = 1.2;
         ctx.stroke();
-        ctx.fillStyle = b.badgeColor ?? '#fef3c7';
-        ctx.font = '900 8.5px "Noto Sans TC", "PingFang TC", system-ui, sans-serif';
+        ctx.fillStyle = b.badgeColor ?? '#f5ebd4';
+        ctx.font = '900 9.5px "Noto Sans TC", "PingFang TC", system-ui, sans-serif';
         ctx.fillText(lvLabel, bx, sy + 0.5);
       }
 
