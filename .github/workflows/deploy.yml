@@ -32,6 +32,14 @@ jobs:
           ref: feat/gm4-integrated-20261219
           path: test
 
+      - name: Checkout Stitch UI preview branch (optional)
+        id: checkout_stitch
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: feat/stitch-dual-theme
+          path: stitch
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -52,6 +60,13 @@ jobs:
           npm ci
           npm run build
 
+      - name: Build Stitch preview bundle (/stitch/)
+        if: steps.checkout_stitch.outcome == 'success'
+        working-directory: stitch
+        run: |
+          npm ci
+          npm run build
+
       - name: Assemble combined Pages site
         run: |
           mkdir -p _site
@@ -59,6 +74,10 @@ jobs:
           if [ -d test/dist ]; then
             mkdir -p _site/test
             cp -r test/dist/. _site/test/
+          fi
+          if [ -d stitch/dist ]; then
+            mkdir -p _site/stitch
+            cp -r stitch/dist/. _site/stitch/
           fi
 
       - name: Setup Pages
