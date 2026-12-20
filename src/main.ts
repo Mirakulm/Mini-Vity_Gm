@@ -15,6 +15,7 @@ import { MinimapController } from './ui/MinimapController';
 import { JobBuildModal } from './ui/JobBuildModal';
 import { HudController } from './ui/HudController';
 import { ClassSelectorController } from './ui/ClassSelectorController';
+import { iconSvg, resolveEmojiIcon, stripLeadingEmoji } from './ui/icons';
 import { ELEMENT_META, type SkillId } from './types';
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -49,6 +50,7 @@ async function bootstrap(): Promise<void> {
   const elementBtn = byId<HTMLButtonElement>('btn-element');
   const safeZonePillEl = byId<HTMLElement>('safe-zone-pill');
   const heroAtkEl = byId<HTMLElement>('hero-atk');
+  const hpTrailEl = document.getElementById('hp-trail') as HTMLDivElement | null;
   const hpFillEl = byId<HTMLDivElement>('hp-fill');
   const hpTextEl = byId<HTMLSpanElement>('hp-text');
   const spFillEl = byId<HTMLDivElement>('sp-fill');
@@ -61,6 +63,7 @@ async function bootstrap(): Promise<void> {
   const bossBarEl = byId<HTMLDivElement>('boss-bar');
   const bossNameEl = byId<HTMLSpanElement>('boss-name');
   const bossPhaseEl = byId<HTMLSpanElement>('boss-phase');
+  const bossHpTrailEl = document.getElementById('boss-hp-trail') as HTMLDivElement | null;
   const bossHpFillEl = byId<HTMLDivElement>('boss-hp-fill');
   const bossHpTextEl = byId<HTMLSpanElement>('boss-hp-text');
 
@@ -105,6 +108,8 @@ async function bootstrap(): Promise<void> {
     label: HTMLElement;
     mask: HTMLElement;
     text: HTMLElement;
+    lastIcon: string;
+    wasOnCd: boolean;
   }> = ([1, 2, 3, 4, 5] as SkillId[]).map((id) => {
     const btn = byId<HTMLButtonElement>(`btn-skill-${id}`);
     return {
@@ -115,8 +120,13 @@ async function bootstrap(): Promise<void> {
       label: btn.querySelector('.btn-label') as HTMLElement,
       mask: btn.querySelector('.cd-mask') as HTMLElement,
       text: btn.querySelector('.cd-text') as HTMLElement,
+      lastIcon: '',
+      wasOnCd: false,
     };
   });
+  let lastHpPct = 100;
+  let lastBossPct = 100;
+  let lastInteractSig = '';
   const dodgeMask = dodgeBtn.querySelector('.cd-mask') as HTMLElement;
   const dodgeText = dodgeBtn.querySelector('.cd-text') as HTMLElement;
 
@@ -142,8 +152,10 @@ async function bootstrap(): Promise<void> {
 
   const syncMoodButtonLabel = (): void => {
     const zCfg = ZONE_CONFIGS[world.zoneId] ?? ZONE_CONFIGS.southwind;
-    moodBtn.textContent = targetMood > 0.5 ? zCfg.moodAltLabel : zCfg.moodPrimaryLabel;
-    moodBtn.classList.toggle('is-active', targetMood > 0.5);
+    const isDusk = targetMood > 0.5;
+    moodBtn.textContent = isDusk ? zCfg.moodAltLabel : zCfg.moodPrimaryLabel;
+    moodBtn.classList.toggle('is-active', isDusk);
+    document.documentElement.dataset.mood = isDusk ? 'dusk' : 'day';
   };
   syncMoodButtonLabel();
 
@@ -584,6 +596,18 @@ async function bootstrap(): Promise<void> {
 
     const hpPct = Math.max(0, Math.min(100, (snap.hp / Math.max(1, snap.maxHp)) * 100));
     hpFillEl.style.width = `${hpPct.toFixed(1)}%`;
+    if (hpTrailEl) {
+      if (hpPct >= lastHpPct) {
+        // Snap immediately on heal so trail never lags behind a gain
+        hpTrailEl.style.transition = 'none';
+        hpTrailEl.style.width = `${hpPct.toFixed(1)}%`;
+        void hpTrailEl.offsetWidth;
+        hpTrailEl.style.transition = '';
+      } else {
+        hpTrailEl.style.width = `${hpPct.toFixed(1)}%`;
+      }
+    }
+    lastHpPct = hpPct;
     hpTextEl.textContent = `${snap.hp} / ${snap.maxHp}`;
 
     const spPct = Math.max(0, Math.min(100, (snap.sp / Math.max(1, snap.maxSp)) * 100));
@@ -613,13 +637,25 @@ async function bootstrap(): Promise<void> {
     if (playing && snap.interactPrompt && !anyModalOpen()) {
       worldInteractBtn.classList.remove('is-hidden');
       worldInteractBtn.dataset.kind = snap.interactPrompt.kind;
-      interactBtnLabelEl.textContent = snap.interactPrompt.label;
+      const iSig = `${snap.interactPrompt.kind}:${snap.interactPrompt.label}`;
+      if (iSig !== lastInteractSig) {
+        lastInteractSig = iSig;
+        const pIcon =
+          snap.interactPrompt.kind === 'crystal'
+            ? 'gem'
+            : snap.interactPrompt.kind === 'portal'
+              ? 'portal'
+              : snap.interactPrompt.kind === 'npc_recruiter'
+                ? 'party'
+                : 'chat';
+        interactBtnLabelEl.innerHTML = `${iconSvg(pIcon, 'ui-ico-sm')}${stripLeadingEmoji(snap.interactPrompt.label)}`;
+      }
       interactBtnSubEl.textContent = snap.interactPrompt.subHint;
     } else {
       worldInteractBtn.classList.add('is-hidden');
     }
 
-    // Boss HP Bar
+    // Boss HP Bar with delayed damage trail
     if (snap.boss) {
       bossBarEl.classList.remove('is-hidden');
       bossNameEl.textContent = `${snap.boss.roTag} ${snap.boss.name}`;
@@ -627,9 +663,21 @@ async function bootstrap(): Promise<void> {
       bossPhaseEl.classList.toggle('phase2', snap.boss.phase2);
       const bPct = Math.max(0, Math.min(100, (snap.boss.hp / Math.max(1, snap.boss.maxHp)) * 100));
       bossHpFillEl.style.width = `${bPct.toFixed(1)}%`;
+      if (bossHpTrailEl) {
+        if (bPct >= lastBossPct) {
+          bossHpTrailEl.style.transition = 'none';
+          bossHpTrailEl.style.width = `${bPct.toFixed(1)}%`;
+          void bossHpTrailEl.offsetWidth;
+          bossHpTrailEl.style.transition = '';
+        } else {
+          bossHpTrailEl.style.width = `${bPct.toFixed(1)}%`;
+        }
+      }
+      lastBossPct = bPct;
       bossHpTextEl.textContent = `${Math.max(0, Math.round(snap.boss.hp))} / ${snap.boss.maxHp}`;
     } else {
       bossBarEl.classList.add('is-hidden');
+      lastBossPct = 100;
     }
 
     if (snap.combo >= 2) {
@@ -640,21 +688,32 @@ async function bootstrap(): Promise<void> {
       comboBadgeEl.classList.add('is-hidden');
     }
 
-    // 5-Slot Active Skill Page Wheel
+    // 5-Slot Active Skill Page Wheel (cached vector icons + ready flash)
     for (const node of skillNodes) {
       const slotData = snap.pageSlots[node.id];
-      node.icon.textContent = slotData.icon;
+      if (node.lastIcon !== slotData.icon) {
+        node.lastIcon = slotData.icon;
+        node.icon.innerHTML = resolveEmojiIcon(slotData.icon, 'ui-ico-skill');
+      }
       node.lvTag.textContent = slotData.lv > 0 ? `Lv.${slotData.lv}` : '';
       node.label.textContent = slotData.name.slice(0, 4);
       node.btn.dataset.elem = slotData.element;
       node.btn.classList.toggle('is-empty', !slotData.skillId);
-      if (slotData.remaining > 0.04) {
+      const onCd = slotData.remaining > 0.04;
+      if (onCd) {
         const pct = Math.min(100, (slotData.remaining / Math.max(0.01, slotData.total)) * 100);
         node.mask.style.height = `${pct.toFixed(0)}%`;
         node.text.textContent = slotData.remaining.toFixed(1);
+        node.wasOnCd = true;
       } else {
         node.mask.style.height = '0%';
         node.text.textContent = '';
+        if (node.wasOnCd && slotData.skillId) {
+          node.wasOnCd = false;
+          node.btn.classList.remove('is-just-ready');
+          void node.btn.offsetWidth;
+          node.btn.classList.add('is-just-ready');
+        }
       }
     }
 
@@ -681,8 +740,8 @@ async function bootstrap(): Promise<void> {
     const stats = renderer.getStats(env);
     const compactHud = window.innerWidth <= 560 || window.innerHeight <= 480;
     perfBadgeEl.textContent = compactHud
-      ? `${stats.fps}FPS·${stats.drawCalls}DC · 🪙${snap.gold} · ★${snap.starCores}`
-      : `${stats.fps} FPS · ${stats.drawCalls} DC · 🪙${snap.gold} · ★${snap.starCores}`;
+      ? `${stats.fps}FPS·${stats.drawCalls}DC · ${snap.gold}G · ★${snap.starCores}`
+      : `${stats.fps} FPS · ${stats.drawCalls} DC · ${snap.gold} 金幣 · ★${snap.starCores}`;
   };
 
   const tick = (now: number): void => {

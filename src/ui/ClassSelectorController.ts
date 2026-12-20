@@ -1,5 +1,6 @@
 import { HERO_CLASSES } from '../data/hero_classes';
 import { HERO_CLASS_ORDER, type ElementType, type HeroClassId } from '../types';
+import { resolveEmojiIcon } from './icons';
 
 const ELEM_LABEL_MAP: Record<ElementType, string> = {
   wind: '風屬',
@@ -130,7 +131,7 @@ export class ClassSelectorController {
         <div class="class-card-head">
           <img class="class-card-avatar" src="${this.getAvatarUrl(cid)}" alt="${cls.name}" loading="lazy" />
           <div class="class-card-titles">
-            <div class="class-card-name">${cls.icon} ${cls.name}</div>
+            <div class="class-card-name">${resolveEmojiIcon(cls.icon, 'ui-ico-sm ui-ico-inline')}${cls.name}</div>
             <div class="class-card-meta">
               <span class="class-elem-tag">${ELEM_LABEL_MAP[cls.defaultElement]}</span>
               <span class="class-en-tag">${cls.enName}</span>

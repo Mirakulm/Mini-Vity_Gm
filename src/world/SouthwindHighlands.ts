@@ -493,6 +493,16 @@ export class SouthwindHighlands {
       b.beam([cx + 0.65, cy + 0.18, cz - 0.35], [cx - 0.65, cy + 0.42, cz + 0.35], 0.14, 0.12, woodDark, 6, KIND_WOOD);
       b.crystal(cx, cy + 0.85, cz, 0.34, 0.72, 0xff6b1a, 0xfff3a1, KIND_CRYSTAL, 6);
 
+      // 5 Carved timber log seats around campfire ring (inspired by Stitch concept art)
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2 + 0.52;
+        const sx = cx + Math.cos(a) * 2.55;
+        const sz = cz + Math.sin(a) * 2.55;
+        const sy = getTerrainHeight(sx, sz);
+        b.cyl(sx, sy, sz, 0.34, 0.32, 0.46, woodDark, 8, KIND_WOOD);
+        b.cyl(sx, sy + 0.46, sz, 0.33, 0.33, 0.06, 0xecd0a8, 8, KIND_WOOD);
+      }
+
       // Warm cozy Explorer Pavilion / Tent beside Recruiter (-39.5, 32.5)
       const tx = cx - 7.5;
       const tz = cz - 5.5;
@@ -504,19 +514,38 @@ export class SouthwindHighlands {
           b.cyl(px, 0.18, pz, 0.15, 0.13, 2.6, woodDark, 6, KIND_WOOD);
         }
       }
+      // Coral-rose warm pavilion canopy with gold finial
       b.lathe(
         0,
         2.7,
         0,
         [
-          [0, 3.4, 3.0, 0, 0, 0xffb4d2],
-          [0.95, 2.2, 1.9, 0, 0, 0xffdfed],
-          [1.8, 0.15, 0.15, 0, 0, goldTrim],
+          [0, 3.45, 3.05, 0, 0, 0xe87b76],
+          [0.95, 2.2, 1.95, 0, 0, 0xffc6b8],
+          [1.85, 0.16, 0.16, 0, 0, goldTrim],
         ],
         6,
-        0xffcbe0,
+        0xf49d92,
         KIND_STONE,
       );
+      // Warm hanging string-light lanterns along the front eaves
+      for (let i = -2; i <= 2; i++) {
+        const lx = i * 0.88;
+        const sag = Math.abs(i) === 2 ? 0.12 : Math.abs(i) === 1 ? 0.05 : 0;
+        b.crystal(lx, 2.52 - sag, 1.96, 0.11, 0.14, 0xffb347, 0xfff5c0, KIND_RUNE, 5);
+        b.crystal(lx, 2.52 - sag, -1.96, 0.11, 0.14, 0xffb347, 0xfff5c0, KIND_RUNE, 5);
+      }
+      // Supply wooden crate & twin oak barrels with iron hoops beside pavilion
+      b.box(-3.2, 0.42, 0.9, 0.85, 0.84, 0.85, woodLight, KIND_WOOD, 0.03, 0.18);
+      b.box(-3.2, 0.42, 0.9, 0.89, 0.1, 0.89, woodDark, KIND_WOOD, 0.01, 0.18);
+      for (const [bx, bz, bh] of [
+        [3.15, 0.75, 0.92],
+        [3.35, -0.22, 0.78],
+      ] as const) {
+        b.cyl(bx, 0, bz, 0.36, 0.34, bh, woodDark, 8, KIND_WOOD);
+        b.cyl(bx, bh * 0.22, bz, 0.38, 0.38, 0.08, 0x5c6675, 8, KIND_STONE);
+        b.cyl(bx, bh * 0.72, bz, 0.38, 0.38, 0.08, 0x5c6675, 8, KIND_STONE);
+      }
       b.pop();
 
       // Bounty Notice Board beside Ellie (-24.5, 33.0)
@@ -545,14 +574,24 @@ export class SouthwindHighlands {
         }
       }
 
+      // Warm hearth campfire lamp + pavilion lantern glow for rich Dusk atmosphere
       this.dynamicLamps.push({
         x: cx,
-        y: cy + 1.6,
+        y: cy + 1.75,
         z: cz,
-        r: 17.5,
+        r: 22.0,
         color: [1.0, 0.62, 0.24],
-        power: 1.05,
+        power: 1.48,
         phase: 0.9,
+      });
+      this.dynamicLamps.push({
+        x: tx,
+        y: ty + 2.5,
+        z: tz,
+        r: 14.5,
+        color: [1.0, 0.74, 0.36],
+        power: 0.95,
+        phase: 2.1,
       });
     }
 

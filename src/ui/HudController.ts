@@ -10,6 +10,7 @@ import {
 import { getMaterialSellValue, type ProgressionStore } from '../progression/ProgressionStore';
 import { HERO_CLASS_ORDER, type HeroClassId, type HudStateSnapshot, type PotionSlotIndex, type ZoneId } from '../types';
 import { getZoneMeta, isZoneUnlockedInOfficialMode } from '../world/WorldMapRegistry';
+import { iconSvg, resolveEmojiIcon, type UiIconName } from './icons';
 
 export type BagTabId = 'loot' | 'cards' | 'codex';
 
@@ -38,18 +39,18 @@ export interface HudControllerActions {
 }
 
 const ALLY_ROLE_META: Record<HeroClassId, { tag: string; desc: string }> = {
-  knight: { tag: '🛡️ 坦克扛怪', desc: '貼近魔物吸引仇恨、施展烈焰迴旋斬，並為主角提供 +15% 全體減傷！' },
-  priest: { tag: '💚 神聖補師', desc: '血量低於 72% 時施放聖光全隊治癒，並以神聖聖光打擊鄰近魔物。' },
-  mage: { tag: '🔮 元素砲台', desc: '遠程投擲爆發火球彈與感電法術轟擊大範圍怪物群。' },
-  archer: { tag: '🏹 疾風狙擊', desc: '遠程疾風箭矢連射，協助清場與高暴擊壓制菁英怪。' },
-  assassin: { tag: '⚔️ 暗影連擊', desc: '高速貼近目標發動高頻雙刃斬擊，協助搶殺紅圈外敵人。' },
-  ninja: { tag: '🥷 忍法爆發', desc: '疾風苦無配幻影斬協助全隊壓低首領與菁英怪血線。' },
+  knight: { tag: `${iconSvg('shield', 'ui-ico-xs ui-ico-inline')}坦克扛怪`, desc: '貼近魔物吸引仇恨、施展烈焰迴旋斬，並為主角提供 +15% 全體減傷！' },
+  priest: { tag: `${iconSvg('heart', 'ui-ico-xs ui-ico-emerald ui-ico-inline')}神聖補師`, desc: '血量低於 72% 時施放聖光全隊治癒，並以神聖聖光打擊鄰近魔物。' },
+  mage: { tag: `${iconSvg('orb', 'ui-ico-xs ui-ico-thunder ui-ico-inline')}元素砲台`, desc: '遠程投擲爆發火球彈與感電法術轟擊大範圍怪物群。' },
+  archer: { tag: `${iconSvg('bow', 'ui-ico-xs ui-ico-wind ui-ico-inline')}疾風狙擊`, desc: '遠程疾風箭矢連射，協助清場與高暴擊壓制菁英怪。' },
+  assassin: { tag: `${iconSvg('sword', 'ui-ico-xs ui-ico-danger ui-ico-inline')}暗影連擊`, desc: '高速貼近目標發動高頻雙刃斬擊，協助搶殺紅圈外敵人。' },
+  ninja: { tag: `${iconSvg('shuriken', 'ui-ico-xs ui-ico-gold ui-ico-inline')}忍法爆發`, desc: '疾風苦無配幻影斬協助全隊壓低首領與菁英怪血線。' },
 };
 
-const CODEX_ELEM_FILTERS: Array<{ id: string; label: string }> = [
+const CODEX_ELEM_FILTERS: Array<{ id: string; label: string; icon?: UiIconName }> = [
   { id: 'all', label: '全部' },
   { id: 'unlocked', label: '已點亮' },
-  { id: 'boss', label: '👑 MVP首領' },
+  { id: 'boss', label: 'MVP首領', icon: 'crown' },
   { id: 'wind', label: '風' },
   { id: 'water', label: '水' },
   { id: 'fire', label: '火' },
@@ -234,7 +235,7 @@ export class HudController {
     const crystalCount = ch1.crystals.filter(Boolean).length;
     const heroClsName = getHeroClassDef(this.store.state.heroClass).name;
 
-    this.npcTitleEl.textContent = '💬 巡林官艾莉 · 南風營地哨長';
+    this.npcTitleEl.innerHTML = `${iconSvg('chat', 'ui-ico-md ui-ico-sp ui-ico-inline')}巡林官艾莉 · 南風營地哨長`;
 
     let portraitHint = '「星核的波動正讓西北遺跡失衡⋯⋯冒險者，我們需要可靠的夥伴一起出發！」';
     let bodyLines: string[] = [];
@@ -247,8 +248,8 @@ export class HudController {
         '接下序章委託後，別忘了找營火左側的【組隊招募官・雷恩】挑 2 位 AI 冒險夥伴（例如聖殿騎士坦護＋大主教補血），一起橫渡溪橋展開探索！',
       ];
       actionButtonsHtml = `
-        <button type="button" id="npc-act-accept" class="npc-primary-btn">✨ 接受《星核裂隙・序章》並整編出發</button>
-        <button type="button" id="npc-act-party" class="npc-secondary-btn">🤝 先去挑選 AI 夥伴</button>
+        <button type="button" id="npc-act-accept" class="npc-primary-btn ui-ico-btn">${iconSvg('sparkles', 'ui-ico-sm')}接受《星核裂隙・序章》並整編出發</button>
+        <button type="button" id="npc-act-party" class="npc-secondary-btn ui-ico-btn">${iconSvg('party', 'ui-ico-sm')}先去挑選 AI 夥伴</button>
       `;
     } else if (step === 1) {
       portraitHint = `「失衡風晶共振進度：${crystalCount} / 3 座」`;
@@ -258,11 +259,11 @@ export class HudController {
       ];
       actionButtonsHtml = `
         <button type="button" id="npc-act-ok" class="npc-primary-btn">知道了，繼續探索風之遺跡</button>
-        <button type="button" id="npc-act-party" class="npc-secondary-btn">🤝 調整 AI 隊伍 (${this.store.state.partyCompanions.length}/2)</button>
+        <button type="button" id="npc-act-party" class="npc-secondary-btn ui-ico-btn">${iconSvg('party', 'ui-ico-sm')}調整 AI 隊伍 (${this.store.state.partyCompanions.length}/2)</button>
       `;
     } else if (step === 2) {
-      const doneChest = ch1.ruinsChestOpened ? '✅ 已開啟' : '⬜ 未開啟';
-      const doneElite = ch1.eliteKilled ? '✅ 已擊破' : '⬜ 未擊破';
+      const doneChest = ch1.ruinsChestOpened ? `${iconSvg('check', 'ui-ico-xs ui-ico-emerald ui-ico-inline')}已開啟` : `${iconSvg('orb', 'ui-ico-xs ui-ico-slate ui-ico-inline')}未開啟`;
+      const doneElite = ch1.eliteKilled ? `${iconSvg('check', 'ui-ico-xs ui-ico-emerald ui-ico-inline')}已擊破` : `${iconSvg('orb', 'ui-ico-xs ui-ico-slate ui-ico-inline')}未擊破`;
       portraitHint = '「三座元素水晶已完全共鳴！遺跡中央封印剛解開！」';
       bodyLines = [
         `遺跡黃金秘寶箱：${doneChest}　｜　遺跡菁英守衛：${doneElite}`,
@@ -287,7 +288,7 @@ export class HudController {
         '接下來點擊右上角小地圖（或按 M）即可前往盧恩米德加茲 42 區大世界自由探險、蒐集 259 隻魔物卡片與材料！',
       ];
       actionButtonsHtml = `
-        <button type="button" id="npc-act-turnin" class="npc-primary-btn npc-gold-btn">🎁 完成序章回報 (+480 EXP · +4★ · +350 星幣)</button>
+        <button type="button" id="npc-act-turnin" class="npc-primary-btn npc-gold-btn ui-ico-btn">${iconSvg('chest', 'ui-ico-sm')}完成序章回報 (+480 EXP · +4★ · +350 星幣)</button>
       `;
     } else {
       portraitHint = '「南風高地的序章只是旅途起點——42 區大陸正等著你探索！」';
@@ -296,8 +297,8 @@ export class HudController {
         '在行囊圖鑑（按 B）中可以隨時查看怪物掉落卡片與一鍵售出戰利品材料；若在測試模式下（右上抽屜），更可直接瞬移 42 區任意位置。',
       ];
       actionButtonsHtml = `
-        <button type="button" id="npc-act-worldmap" class="npc-primary-btn">🗺️ 開啟 42 區大世界地圖</button>
-        <button type="button" id="npc-act-party" class="npc-secondary-btn">🤝 更換 AI 夥伴陣容</button>
+        <button type="button" id="npc-act-worldmap" class="npc-primary-btn ui-ico-btn">${iconSvg('map', 'ui-ico-sm')}開啟 42 區大世界地圖</button>
+        <button type="button" id="npc-act-party" class="npc-secondary-btn ui-ico-btn">${iconSvg('party', 'ui-ico-sm')}更換 AI 夥伴陣容</button>
       `;
     }
 
@@ -343,12 +344,12 @@ export class HudController {
     const candidates = HERO_CLASS_ORDER.filter((cid) => cid !== heroCid);
 
     const activeChipsHtml = [
-      `<span class="party-slot-pill is-leader">👑 隊長：${heroDef.name}</span>`,
+      `<span class="party-slot-pill is-leader">${iconSvg('crown', 'ui-ico-xs ui-ico-inline')}隊長：${heroDef.name}</span>`,
       ...[0, 1].map((slot) => {
         const cid = activeAllies[slot];
         if (!cid) return `<span class="party-slot-pill is-empty">＋ 空位 ${slot + 1}</span>`;
         const cDef = getHeroClassDef(cid);
-        return `<span class="party-slot-pill is-filled">🤝 ${cDef.name} · ${ALLY_ROLE_META[cid].tag}</span>`;
+        return `<span class="party-slot-pill is-filled">${iconSvg('party', 'ui-ico-xs ui-ico-inline')}${cDef.name} · ${ALLY_ROLE_META[cid].tag}</span>`;
       }),
     ].join('');
 
@@ -370,7 +371,7 @@ export class HudController {
                 <div class="prc-name">${cDef.name} <small>${RO_JOBS_DB[cid].tierTitle}</small></div>
                 <div class="prc-role">${role.tag}</div>
               </div>
-              <span class="prc-badge">${recruited ? '✓ 出戰中' : full ? '已滿員' : '＋招募'}</span>
+              <span class="prc-badge">${recruited ? `${iconSvg('check', 'ui-ico-xs ui-ico-inline')}出戰中` : full ? '已滿員' : '＋招募'}</span>
             </div>
             <div class="prc-desc">${role.desc}</div>
           </button>
@@ -386,7 +387,7 @@ export class HudController {
       <div class="party-recruit-grid">${cardsHtml}</div>
       <div class="party-modal-footer">
         <button type="button" id="btn-party-dismiss-all" class="modal-sub-btn">解散所有夥伴（單人挑戰）</button>
-        <button type="button" id="btn-party-recommended" class="npc-primary-btn">⚡ 一鍵推薦：坦克+補師組合</button>
+        <button type="button" id="btn-party-recommended" class="npc-primary-btn ui-ico-btn">${iconSvg('thunder', 'ui-ico-sm')}一鍵推薦：坦克+補師組合</button>
       </div>
     `;
 
@@ -430,7 +431,7 @@ export class HudController {
       this.bagTabBtns[t]?.classList.toggle('is-active', this.activeBagTab === t);
     });
     const unlocked = this.store.getCodexUnlockedCount();
-    this.bagTabBtns.codex.textContent = `📖 魔物圖鑑 (${unlocked}/${ALL_RO_MOB_LIST.length})`;
+    this.bagTabBtns.codex.innerHTML = `${iconSvg('book', 'ui-ico-sm')}魔物圖鑑 (${unlocked}/${ALL_RO_MOB_LIST.length})`;
   }
 
   private bindEvents(): void {
@@ -547,7 +548,9 @@ export class HudController {
     this.cleanScreenBtn.textContent = clean ? '恢復' : '清屏';
 
     const isTest = this.store.state.testMode;
-    this.testModeBtn.textContent = isTest ? '🧪測試:10×' : '⚔️正式:1×';
+    this.testModeBtn.innerHTML = isTest
+      ? `${iconSvg('flask', 'ui-ico-xs')}測試:10×`
+      : `${iconSvg('sword', 'ui-ico-xs')}正式:1×`;
     this.testModeBtn.classList.toggle('is-active', isTest);
     this.gmBarEl.classList.toggle('is-hidden', clean || !isTest);
   }
@@ -560,7 +563,7 @@ export class HudController {
       this.buffListEl.innerHTML = snap.buffs
         .map((b) => {
           const timeText = b.remaining > 0 ? `${Math.ceil(b.remaining)}s` : '常駐';
-          return `<span class="ro-buff-chip" style="border-color:${b.color}"><i>${b.icon}</i><em>${b.label}</em><b>${timeText}</b></span>`;
+          return `<span class="ro-buff-chip" style="border-color:${b.color}"><i>${resolveEmojiIcon(b.icon, 'ui-ico-xs')}</i><em>${b.label}</em><b>${timeText}</b></span>`;
         })
         .join('');
     }
@@ -593,13 +596,13 @@ export class HudController {
         <div class="party-member-row is-leader">
           <img class="pm-avatar" src="${snap.heroAvatarUrl}" alt="${snap.heroClassName}" />
           <div class="pm-info">
-            <div class="pm-head"><strong>👑 ${snap.heroClassName}</strong><span>Lv.${snap.level}</span></div>
+            <div class="pm-head"><strong>${iconSvg('crown', 'ui-ico-xs ui-ico-gold')}${snap.heroClassName}</strong><span>Lv.${snap.level}</span></div>
             <div class="pm-hp-track"><div class="pm-hp-fill" style="width:${heroHpPct.toFixed(0)}%"></div></div>
           </div>
         </div>
         ${alliesHtml}
-        <button type="button" id="btn-open-party-modal" class="party-manage-btn">
-          🤝 編隊 / 招募 (${snap.partyMembers.length}/2)
+        <button type="button" id="btn-open-party-modal" class="party-manage-btn ui-ico-btn">
+          ${iconSvg('party', 'ui-ico-xs')}編隊 / 招募 (${snap.partyMembers.length}/2)
         </button>
       `;
 
@@ -655,35 +658,35 @@ export class HudController {
 
       this.bagBodyEl.innerHTML = `
         <div class="bag-currency-row">
-          <span class="bag-pill">🪙 Zeny / 星幣：<strong>${s.gold}</strong></span>
-          <span class="bag-pill">★ 星核點數：<strong>${s.starCores}</strong></span>
-          <span class="bag-pill">📖 圖鑑點亮：<strong>${this.store.getCodexUnlockedCount()} / ${ALL_RO_MOB_LIST.length}</strong></span>
+          <span class="bag-pill">${iconSvg('coin', 'ui-ico-xs ui-ico-gold ui-ico-inline')}Zeny / 星幣：<strong>${s.gold}</strong></span>
+          <span class="bag-pill">${iconSvg('star', 'ui-ico-xs ui-ico-gold ui-ico-inline')}星核點數：<strong>${s.starCores}</strong></span>
+          <span class="bag-pill">${iconSvg('book', 'ui-ico-xs ui-ico-sp ui-ico-inline')}圖鑑點亮：<strong>${this.store.getCodexUnlockedCount()} / ${ALL_RO_MOB_LIST.length}</strong></span>
         </div>
 
         <div class="bag-section-title">補給藥水庫存（支援戰鬥中按 Z / X / C 使用）</div>
         <div class="bag-potion-grid">
           <div class="bag-item-card">
-            <div class="bi-head"><span>❤️ 赤紅藥水</span><b>×${p.hp}</b></div>
+            <div class="bi-head"><span class="ui-ico-btn">${iconSvg('potionHp', 'ui-ico-sm ui-ico-hp')}赤紅藥水</span><b>×${p.hp}</b></div>
             <div class="bi-desc">瞬間回復 35% MaxHP（受快速回復與神聖庇佑加成）。</div>
           </div>
           <div class="bag-item-card">
-            <div class="bi-head"><span>💧 湛藍藥水</span><b>×${p.sp}</b></div>
+            <div class="bi-head"><span class="ui-ico-btn">${iconSvg('potionSp', 'ui-ico-sm ui-ico-sp')}湛藍藥水</span><b>×${p.sp}</b></div>
             <div class="bi-desc">瞬間回復 40% MaxSP，續航放招不斷魔。</div>
           </div>
           <div class="bag-item-card">
-            <div class="bi-head"><span>⚡ 覺醒藥水</span><b>×${p.awake}</b></div>
+            <div class="bi-head"><span class="ui-ico-btn">${iconSvg('potionAwake', 'ui-ico-sm ui-ico-awake')}覺醒藥水</span><b>×${p.awake}</b></div>
             <div class="bi-desc">25 秒內攻擊速度 +22%、移動速度 +12%。</div>
           </div>
         </div>
         <div class="bag-actions-row">
-          <button type="button" id="btn-bag-refill" class="modal-sub-btn">✨ 冒險補給站：免費補滿藥水</button>
+          <button type="button" id="btn-bag-refill" class="modal-sub-btn ui-ico-btn">${iconSvg('sparkles', 'ui-ico-xs ui-ico-sp')}冒險補給站：免費補滿藥水</button>
           <button
             type="button"
             id="btn-bag-sell-all"
-            class="modal-sub-btn bag-sell-btn"
+            class="modal-sub-btn bag-sell-btn ui-ico-btn"
             ${totalMatCount <= 0 ? 'disabled' : ''}
           >
-            💰 一鍵售出全部材料 (${totalMatCount} 件 → +${totalSellGold} 星幣${totalMatCount >= 15 ? ` +${Math.floor(totalMatCount / 15)}★` : ''})
+            ${iconSvg('coin', 'ui-ico-xs ui-ico-gold')}一鍵售出全部材料 (${totalMatCount} 件 → +${totalSellGold} 星幣${totalMatCount >= 15 ? ` +${Math.floor(totalMatCount / 15)}★` : ''})
           </button>
         </div>
 
@@ -695,8 +698,8 @@ export class HudController {
                   .map(
                     ([name, cnt]) => `
                     <div class="bag-mat-chip">
-                      <span class="bm-name">📦 ${name}</span>
-                      <span class="bm-meta"><b>×${cnt}</b> · 🪙${getMaterialSellValue(name)}/件</span>
+                      <span class="bm-name">${iconSvg('chest', 'ui-ico-xs ui-ico-gold ui-ico-inline')}${name}</span>
+                      <span class="bm-meta"><b>×${cnt}</b> · ${iconSvg('coin', 'ui-ico-xs ui-ico-gold')}${getMaterialSellValue(name)}/件</span>
                     </div>
                   `,
                   )
@@ -727,20 +730,20 @@ export class HudController {
       const prof = this.store.getComputedProfile(s.heroClass);
       this.bagBodyEl.innerHTML = `
         <div class="cards-bonus-banner">
-          <div class="cbb-title">🃏 魔物卡片常駐共鳴加成（已收集 ${cardBonus.cards} / ${ALL_RO_MOB_LIST.length} 張）</div>
+          <div class="cbb-title">${iconSvg('card', 'ui-ico-sm ui-ico-gold ui-ico-inline')}魔物卡片常駐共鳴加成（已收集 ${cardBonus.cards} / ${ALL_RO_MOB_LIST.length} 張）</div>
           <div class="cbb-stats">
-            <span>⚔️ ATK +${cardBonus.atkBonus}</span>
-            <span>🔮 MATK +${cardBonus.matkBonus}</span>
-            <span>❤️ MaxHP +${cardBonus.hpBonus}</span>
-            <span>💥 CRIT +${(cardBonus.critBonusPct * 100).toFixed(1)}%</span>
-            <span>💠 寶石套裝：${prof.activeGemSet?.bonus.title ?? '未成套'}</span>
+            <span class="ui-ico-btn">${iconSvg('sword', 'ui-ico-xs ui-ico-gold')}ATK +${cardBonus.atkBonus}</span>
+            <span class="ui-ico-btn">${iconSvg('orb', 'ui-ico-xs ui-ico-thunder')}MATK +${cardBonus.matkBonus}</span>
+            <span class="ui-ico-btn">${iconSvg('heart', 'ui-ico-xs ui-ico-hp')}MaxHP +${cardBonus.hpBonus}</span>
+            <span class="ui-ico-btn">${iconSvg('burst', 'ui-ico-xs ui-ico-fire')}CRIT +${(cardBonus.critBonusPct * 100).toFixed(1)}%</span>
+            <span class="ui-ico-btn">${iconSvg('gem', 'ui-ico-xs ui-ico-sp')}寶石套裝：${prof.activeGemSet?.bonus.title ?? '未成套'}</span>
           </div>
         </div>
         <div class="bag-section-title">已解鎖魔物卡片（擊倒魔物／MVP 獨立機率掉落，每張加贈 +1★星核）</div>
         <div class="bag-cards-grid">
           ${
             s.collectedCards.length > 0
-              ? s.collectedCards.map((c) => `<span class="bag-card-chip">🃏 ${c}</span>`).join('')
+              ? s.collectedCards.map((c) => `<span class="bag-card-chip">${iconSvg('card', 'ui-ico-xs ui-ico-gold ui-ico-inline')}${c}</span>`).join('')
               : '<span class="bag-empty-hint">尚未獲得魔物卡片，前往 42 區大世界討伐魔物與 MVP 首領吧！</span>'
           }
         </div>
@@ -775,7 +778,7 @@ export class HudController {
 
     const filterBtnsHtml = CODEX_ELEM_FILTERS.map(
       (f) =>
-        `<button type="button" class="codex-filter-btn${this.codexFilter === f.id ? ' is-active' : ''}" data-filter="${f.id}">${f.label}</button>`,
+        `<button type="button" class="codex-filter-btn ui-ico-btn${this.codexFilter === f.id ? ' is-active' : ''}" data-filter="${f.id}">${f.icon ? iconSvg(f.icon, 'ui-ico-xs') : ''}${f.label}</button>`,
     ).join('');
 
     const cardsHtml = filtered
@@ -794,7 +797,8 @@ export class HudController {
         const dropsHtml = mob.drops
           .map((d) => {
             const hasCard = d.isCard && s.collectedCards.includes(d.name);
-            return `<span class="cd-drop${d.isCard ? ' is-card' : ''}${hasCard ? ' is-owned' : ''}">${d.isCard ? '🃏' : d.kind === 'core' ? '💎' : '📦'} ${d.name} <em>${(d.rate * 100).toFixed(d.rate < 0.05 ? 1 : 0)}%</em></span>`;
+            const dropIcon = d.isCard ? 'card' : d.kind === 'core' ? 'gem' : 'chest';
+            return `<span class="cd-drop${d.isCard ? ' is-card' : ''}${hasCard ? ' is-owned' : ''}">${iconSvg(dropIcon, 'ui-ico-xs ui-ico-inline')}${d.name} <em>${(d.rate * 100).toFixed(d.rate < 0.05 ? 1 : 0)}%</em></span>`;
           })
           .join('');
 
@@ -809,7 +813,7 @@ export class HudController {
             </div>
             <div class="cd-body">
               <div class="cd-title-row">
-                <strong>${mob.isBoss ? '👑 ' : ''}${mob.name}</strong>
+                <strong>${mob.isBoss ? iconSvg('crown', 'ui-ico-xs ui-ico-gold ui-ico-inline') : ''}${mob.name}</strong>
                 <span class="cd-id">Lv.${mob.level} · #${mob.id}</span>
               </div>
               <div class="cd-sub-row">
@@ -821,11 +825,11 @@ export class HudController {
             </div>
             <button
               type="button"
-              class="cd-warp-btn${canWarp ? '' : ' is-locked'}"
+              class="cd-warp-btn ui-ico-btn${canWarp ? '' : ' is-locked'}"
               data-warp="${mob.zone}"
               ${canWarp ? '' : 'disabled'}
               title="${canWarp ? `立即前往 ${zMeta.name}` : `需探索解鎖或開啟測試模式`}"
-            >${canWarp ? '🌀 前往' : '🔒 未解鎖'}</button>
+            >${canWarp ? `${iconSvg('portal', 'ui-ico-xs')}前往` : `${iconSvg('lock', 'ui-ico-xs')}未解鎖`}</button>
           </article>
         `;
       })

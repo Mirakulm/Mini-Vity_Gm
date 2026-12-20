@@ -8,18 +8,19 @@ import {
   isZoneUnlockedInOfficialMode,
 } from '../world/WorldMapRegistry';
 import { ZONE_CONFIGS } from '../world/ZoneConfigs';
+import { iconSvg, type UiIconName } from './icons';
 
 const MAP_SPAN = 63.0; // World [-63..+63] inside 140m x 140m mapped onto square minimap radar
 
-const BIOME_EMOJI: Record<string, string> = {
-  prairie: '🌾',
-  forest: '🌸',
-  desert: '🏜️',
-  water: '💧',
-  volcano: '🌋',
-  snow: '❄️',
-  cavern: '🦇',
-  sanctum: '⚡',
+const BIOME_ICON: Record<string, UiIconName> = {
+  prairie: 'wheat',
+  forest: 'flower',
+  desert: 'desert',
+  water: 'water',
+  volcano: 'volcano',
+  snow: 'snow',
+  cavern: 'bat',
+  sanctum: 'thunder',
 };
 
 export class MinimapController {
@@ -84,9 +85,9 @@ export class MinimapController {
     const visited = this.store.state.visitedZones;
 
     if (this.modePillEl) {
-      this.modePillEl.textContent = testMode
-        ? '🧪 測試模式 · 全 42 區無限制傳送'
-        : `⚔️ 探索模式 · 已探訪 ${visited.length}/42 區`;
+      this.modePillEl.innerHTML = testMode
+        ? `${iconSvg('flask', 'ui-ico-xs ui-ico-inline')}測試模式 · 全 42 區無限制傳送`
+        : `${iconSvg('sword', 'ui-ico-xs ui-ico-inline')}探索模式 · 已探訪 ${visited.length}/42 區`;
     }
 
     const regions = Array.from(new Set(WORLD_MAP_ZONES.map((z) => z.regionTag)));
@@ -99,8 +100,8 @@ export class MinimapController {
 
     const filterBtnsHtml = [
       `<button type="button" class="wm-filter-btn${this.activeFilter === 'all' ? ' is-active' : ''}" data-filter="all">全部大陸 (42)</button>`,
-      `<button type="button" class="wm-filter-btn${this.activeFilter === 'camp' ? ' is-active' : ''}" data-filter="camp">🏕️ 安全營地</button>`,
-      `<button type="button" class="wm-filter-btn wm-filter-danger${this.activeFilter === 'mvp' ? ' is-active' : ''}" data-filter="mvp">👑 危險 / MVP</button>`,
+      `<button type="button" class="wm-filter-btn ui-ico-btn${this.activeFilter === 'camp' ? ' is-active' : ''}" data-filter="camp">${iconSvg('camp', 'ui-ico-xs')}安全營地</button>`,
+      `<button type="button" class="wm-filter-btn wm-filter-danger ui-ico-btn${this.activeFilter === 'mvp' ? ' is-active' : ''}" data-filter="mvp">${iconSvg('crown', 'ui-ico-xs')}危險 / MVP</button>`,
       ...regions.map(
         (reg) =>
           `<button type="button" class="wm-filter-btn${this.activeFilter === reg ? ' is-active' : ''}" data-filter="${reg}">${reg}</button>`,
@@ -135,9 +136,9 @@ export class MinimapController {
           data-zone="${meta.id}"
         >
           <div class="wm-tile-top">
-            <span class="wm-biome-ico">${BIOME_EMOJI[meta.biome] ?? '🗺️'}</span>
+            <span class="wm-biome-ico">${iconSvg(BIOME_ICON[meta.biome] ?? 'map', 'ui-ico-xs')}</span>
             ${dangerBadge}
-            ${isCurrent ? '<span class="wm-cur-pin">📍</span>' : !unlocked ? '<span class="wm-lock-pin">🔒</span>' : isVisited ? '<span class="wm-visited-dot">✦</span>' : ''}
+            ${isCurrent ? `<span class="wm-cur-pin">${iconSvg('pin', 'ui-ico-xs')}</span>` : !unlocked ? `<span class="wm-lock-pin">${iconSvg('lock', 'ui-ico-xs')}</span>` : isVisited ? `<span class="wm-visited-dot">${iconSvg('sparkles', 'ui-ico-xs')}</span>` : ''}
           </div>
           <div class="wm-tile-name">${meta.name}</div>
           <div class="wm-tile-lv">Lv.${meta.minLv}~${meta.maxLv}</div>
@@ -159,15 +160,15 @@ export class MinimapController {
         const isLastBoss = idx === mobIds.length - 1 || mob.isBoss;
         const mElem = RO_ELEMENT_META[mob.element.type];
         const killCount = this.store.state.mobKills[mid] ?? 0;
-        return `<span class="wm-mob-chip${isLastBoss ? ' is-boss' : ''}" style="border-color:${mElem.color}">${isLastBoss ? '👑 ' : ''}${mob.name} <em>Lv.${mob.level}</em>${killCount > 0 ? ' ✓' : ''}</span>`;
+        return `<span class="wm-mob-chip${isLastBoss ? ' is-boss' : ''}" style="border-color:${mElem.color}">${isLastBoss ? iconSvg('crown', 'ui-ico-xs ui-ico-inline') : ''}${mob.name} <em>Lv.${mob.level}</em>${killCount > 0 ? ` ${iconSvg('check', 'ui-ico-xs')}` : ''}</span>`;
       })
       .join('');
 
     const warpBtnLabel = isSelCurrent
-      ? '📍 目前所在區域'
+      ? `${iconSvg('pin', 'ui-ico-sm ui-ico-inline')}目前所在區域`
       : selUnlocked
-        ? `🌀 立即傳送至 ${selMeta.name}`
-        : `🔒 需 Base Lv.${Math.max(1, selMeta.minLv - 8)} 或鄰區解鎖`;
+        ? `${iconSvg('portal', 'ui-ico-sm ui-ico-inline')}立即傳送至 ${selMeta.name}`
+        : `${iconSvg('lock', 'ui-ico-sm ui-ico-inline')}需 Base Lv.${Math.max(1, selMeta.minLv - 8)} 或鄰區解鎖`;
 
     this.listEl.innerHTML = `
       <div class="wm-filter-bar">${filterBtnsHtml}</div>

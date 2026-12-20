@@ -15,6 +15,7 @@ import {
 import { RO_ELEMENT_META } from '../data/mob_db';
 import type { ProgressionStore } from '../progression/ProgressionStore';
 import { HERO_CLASS_ORDER, type HeroClassId } from '../types';
+import { iconSvg, resolveEmojiIcon } from './icons';
 
 export type JobBuildTab = 'skills' | 'schools' | 'gems' | 'stats';
 
@@ -269,7 +270,7 @@ export class JobBuildModal {
 
         card.innerHTML = `
           <div class="jsn-top">
-            <span class="jsn-icon">${sk.icon}</span>
+            <span class="jsn-icon">${resolveEmojiIcon(sk.icon, 'ui-ico-md')}</span>
             <span class="jsn-elem" style="background:${roElem.color};color:#0f172a">${roElem.label}</span>
             ${equipBadge}
           </div>
@@ -313,7 +314,7 @@ export class JobBuildModal {
         card.querySelector('.jsn-minus')?.addEventListener('click', () => {
           this.selectedSkillId = sk.id;
           if (!this.store.adjustSkillLevel(cid, sk.id, -1)) {
-            this.hotbarHintEl.textContent = '⚠ 已有高階前置依賴此技能等級，無法降級';
+            this.hotbarHintEl.innerHTML = `${iconSvg('warn', 'ui-ico-xs ui-ico-awake ui-ico-inline')}已有高階前置依賴此技能等級，無法降級`;
             return;
           }
           this.callbacks.onBuildMutated();
@@ -359,7 +360,7 @@ export class JobBuildModal {
     const multText = mult > 0 ? `｜威力 ${mult}%` : '';
     const cdText = sk.cooldown > 0 ? `｜CD ${sk.cooldown}s · SP ${sk.spCost}` : '｜被動常駐';
     this.skillDetailEl.innerHTML = `
-      <strong>${sk.icon} ${sk.name}（Lv.${lv}/${sk.maxLv}）</strong>
+      <strong>${resolveEmojiIcon(sk.icon, 'ui-ico-sm ui-ico-inline')}${sk.name}（Lv.${lv}/${sk.maxLv}）</strong>
       <span>${prereqText}${multText}${cdText} — ${sk.desc}</span>
     `;
   }
@@ -367,8 +368,8 @@ export class JobBuildModal {
   private renderHotbarEditor(freeSP: number): void {
     const cid = this.inspectClass;
     const build = this.store.getBuild(cid);
-    this.hotbarHintEl.textContent = this.pendingEquipSkillId
-      ? `👆 請點擊下方第 1 頁或第 2 頁任一技能槽，裝配【${getSkillById(cid, this.pendingEquipSkillId)?.name ?? ''}】`
+    this.hotbarHintEl.innerHTML = this.pendingEquipSkillId
+      ? `${iconSvg('target', 'ui-ico-xs ui-ico-sp ui-ico-inline')}請點擊下方第 1 頁或第 2 頁任一技能槽，裝配【${getSkillById(cid, this.pendingEquipSkillId)?.name ?? ''}】`
       : `剩餘技能點 ${freeSP} · 拖曳或點「裝配」放入戰鬥 1~2 頁技能槽（點擊已裝槽位可卸下）`;
 
     this.hotbarRowEl.innerHTML = '';
@@ -388,7 +389,7 @@ export class JobBuildModal {
         slotEl.type = 'button';
         slotEl.className = `hotbar-slot-btn${sk ? ' is-filled' : ''}${this.pendingEquipSkillId ? ' is-drop-ready' : ''}`;
         slotEl.innerHTML = sk
-          ? `<span class="hb-num">${i + 1}</span><span class="hb-ico">${sk.icon}</span><span class="hb-name">${sk.name}</span>`
+          ? `<span class="hb-num">${i + 1}</span><span class="hb-ico">${resolveEmojiIcon(sk.icon, 'ui-ico-md')}</span><span class="hb-name">${sk.name}</span>`
           : `<span class="hb-num">${i + 1}</span><span class="hb-empty">空槽</span>`;
 
         slotEl.addEventListener('click', () => {
@@ -493,7 +494,7 @@ export class JobBuildModal {
               .map(
                 (t) => `
               <div class="trait-row">
-                <span class="trait-ico">${t.icon}</span>
+                <span class="trait-ico">${resolveEmojiIcon(t.icon, 'ui-ico-md')}</span>
                 <div>
                   <div class="trait-name">${t.name}</div>
                   <div class="trait-desc">${t.desc}</div>
@@ -552,7 +553,7 @@ export class JobBuildModal {
         </div>
         <div class="sc-sub">${sc.subtitle}</div>
         <div class="sc-btns">
-          <button type="button" class="sc-use-btn">${active ? '✓ 當前流派' : '設為流派'}</button>
+          <button type="button" class="sc-use-btn">${active ? `${iconSvg('check', 'ui-ico-xs ui-ico-inline')}當前流派` : '設為流派'}</button>
           <button type="button" class="sc-apply-btn">一鍵推薦配點</button>
         </div>
       `;
@@ -578,10 +579,10 @@ export class JobBuildModal {
       btn.style.setProperty('--affix-col', af.color);
       btn.innerHTML = `
         <div class="af-head">
-          <span class="af-ico">${af.icon}</span>
+          <span class="af-ico">${resolveEmojiIcon(af.icon, 'ui-ico-md')}</span>
           <strong class="af-name">${af.name}</strong>
           <span class="af-hint">${af.schoolHint}</span>
-          <span class="af-state">${active ? '✓ 已啟用' : '點擊啟用'}</span>
+          <span class="af-state">${active ? `${iconSvg('check', 'ui-ico-xs ui-ico-inline')}已啟用` : '點擊啟用'}</span>
         </div>
         <div class="af-desc">${af.desc}</div>
       `;
@@ -606,7 +607,7 @@ export class JobBuildModal {
         <div class="gem-set-banner ${activeSet ? 'is-active' : ''}">
           ${
             activeSet
-              ? `${activeSet.setDef.icon} 已啟動套裝共鳴：<strong>${activeSet.bonus.title}</strong> — ${activeSet.bonus.summary}`
+              ? `${resolveEmojiIcon(activeSet.setDef.icon, 'ui-ico-sm ui-ico-inline')}已啟動套裝共鳴：<strong>${activeSet.bonus.title}</strong> — ${activeSet.bonus.summary}`
               : '尚未湊齊同一套裝所需 3 顆寶石（可點右側套裝卡片一鍵鑲嵌）'
           }
         </div>
@@ -633,7 +634,7 @@ export class JobBuildModal {
       el.style.setProperty('--gem-col', def.color);
       el.innerHTML = `
         <div class="gs-top"><span>插槽 ${idx + 1}</span><span class="gs-tier">Lv.${slot.tier}</span></div>
-        <div class="gs-main">${def.icon} <strong>${def.name}</strong></div>
+        <div class="gs-main">${resolveEmojiIcon(def.icon, 'ui-ico-sm ui-ico-inline')}<strong>${def.name}</strong></div>
         <div class="gs-val">${def.perTierText[slot.tier - 1]}</div>
         <div class="gs-tier-btns">
           ${([1, 2, 3] as GemTier[])
@@ -669,7 +670,7 @@ export class JobBuildModal {
       card.style.setProperty('--gem-col', gs.color);
       card.innerHTML = `
         <div class="gsc-head">
-          <strong>${gs.icon} ${gs.name}</strong>
+          <strong>${resolveEmojiIcon(gs.icon, 'ui-ico-sm ui-ico-inline')}${gs.name}</strong>
           <span class="gsc-reqs">${gs.requiredGems.map((id) => RO_GEMS[id].name).join(' + ')}</span>
         </div>
         <div class="gsc-tiers">
@@ -702,7 +703,7 @@ export class JobBuildModal {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `gem-pick-btn${equippedHere ? ' is-active' : ''}`;
-      btn.innerHTML = `<span>${gem.icon} ${gem.name}</span><em>${gem.perTierText[curTier - 1]}</em>`;
+      btn.innerHTML = `<span>${resolveEmojiIcon(gem.icon, 'ui-ico-xs ui-ico-inline')}${gem.name}</span><em>${gem.perTierText[curTier - 1]}</em>`;
       btn.addEventListener('click', () => {
         this.store.setGemSlot(cid, this.activeGemSlotIdx, gem.id as GemId, curTier);
         this.callbacks.onBuildMutated();
@@ -732,7 +733,7 @@ export class JobBuildModal {
       <div class="stats-split">
         <div class="stats-rows" id="stats-rows-list"></div>
         <div class="stats-summary-card">
-          <div class="ssc-title">⚔️ 即時戰鬥屬性面板（${profile.school.name}）</div>
+          <div class="ssc-title">${iconSvg('sword', 'ui-ico-sm ui-ico-gold ui-ico-inline')}即時戰鬥屬性面板（${profile.school.name}）</div>
           <div class="ssc-grid">
             <div><span>物理 ATK</span><strong>${profile.atk}</strong></div>
             <div><span>魔法 MATK</span><strong>${profile.matk}</strong></div>
