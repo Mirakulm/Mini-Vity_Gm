@@ -1,6 +1,6 @@
 ---
 name: 蒼嵐物語 3D（Southwind Chronicles）— 統一設計系統
-version: 2.0.0
+version: 2.1.0
 aesthetic: espresso-bronze-handheld-rpg
 density: 7
 variance: 5
@@ -135,3 +135,18 @@ colors:
    - 外觀／商店彈窗（`game.css:4092–4367`）從 `#0F1D2C` 海軍藍遷至 `#211912` / `#18211D` 深棕黃銅風。
    - 主 HUD 淺奶油卡片與 `#0284C7` 按鈕依階段遷至統一 token（或明確保留「晝間輕透明」變體但統一邊框、字級與主色）。
 4. **字級與高度基準升級**：批次將 `7.5–10px` 字級拉升至 `>= 11px`；將 `#game-root` 與全高彈窗改為 `100dvh`。
+
+## 9. 3D 電影感場景比例、生態豐富度與空間音效規範（v2.1）
+
+*(與 `src/entities/ActorSprites.ts`、`src/entities/CombatWorld3D.ts`、`src/world/SouthwindHighlands.ts`、`src/core/Renderer.ts`、`src/audio/SoundManager.ts` 同步)*
+
+- **RO 寫實人怪比例系統**：
+  - 英雄縮放 `HERO_WORLD_SCALE = 0.72`（約 `1.93m`）、隊友 `0.70`、NPC `0.72`，讓人物自然融入門扉、木橋、草叢與遺跡尺度。
+  - 一般魔物 `baseNormalizedH = clamp(1.52 + frameHeight / 165, 1.88, 2.85)` × 體型倍率（小 `0.88`／中 `1.04`／大 `1.25`，上限 `3.05m`）；菁英 `×1.22`；首領 `×1.72`（上限 `4.35m`），營造壓迫感與層次。
+- **開闊王房動線（無拱門遮擋）**：北側王房階梯移除大型鳥居拱門與橫幅碰撞，僅保留低矮石雕扶手，確保鏡頭視線從階梯一路無阻礙望向聖壇首領。
+- **電影感刷怪區域小景（0 額外 Draw Call）**：於 8 處離路怪群側翼佈置石碑廢墟、戰場殘旗與插地大劍、偵察木箱營地、礦晶簇及 **動態暖光火盆**，搭配加厚草花簇、火盆上升火星與 42 顆漂浮螢光微塵。
+- **電影級後製調色（`Renderer.ts`）**：`uBloomStrength: 0.25`、`uContrast: 1.16`、`uSaturation: 1.07`、`uVignette: 0.30`、`uSharpen: 0.36`，強化暖日亮部與冷靛陰影層次。
+- **經典 RO 立體聲空間打擊音效（`SoundManager.ts`）**：
+  - 獨立 `0.54s` 短空間早期反射立體聲殘響匯流排（`sfxRevSend: 0.28`）。
+  - 依鏡頭左右軸計算 `StereoPannerNode` 左右聲道與距離衰減，讓劍擊、雙刃交替（L/R `±0.24`）、弓弦著彈、元素爆鳴、暴擊裝甲裂響與魔物擊殺具真實 3D 空間感。
+

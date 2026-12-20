@@ -239,6 +239,7 @@ export class SouthwindHighlands {
 
   private readonly dynamicLamps: DynamicLamp[] = [];
   private readonly transientLamps: DynamicLamp[] = [];
+  private readonly huntingBraziers: Array<{ x: number; y: number; z: number; hex: number; phase: number }> = [];
   private readonly permanentDisposables: Array<{ dispose: () => void }> = [];
   private readonly zoneObjects: THREE.Object3D[] = [];
   private readonly zoneDisposables: Array<{ dispose: () => void }> = [];
@@ -370,6 +371,7 @@ export class SouthwindHighlands {
 
   private clearCurrentZone(): void {
     this.dynamicLamps.length = 0;
+    this.huntingBraziers.length = 0;
     for (const obj of this.zoneObjects) {
       obj.parent?.remove(obj);
     }
@@ -967,23 +969,6 @@ export class SouthwindHighlands {
       b.beam([rx, railBotY, STAIR_Z_BOTTOM + 0.2], [rx, railTopY, STAIR_Z_TOP - 0.2], 0.10, 0.10, stoneLight, 6, KIND_STONE, true);
     }
 
-    // Grand Sanctum Torii / Archway framing the Northern Boss Arena entrance cleanly outside the stairs
-    b.push(STAIR_CENTER_X, ALTAR_BASE_Y, STAIR_Z_TOP - 0.6);
-    for (const side of [-1, 1]) {
-      const px = side * 5.0;
-      b.box(px, 0.45, 0, 1.38, 0.9, 1.38, stoneMid, KIND_STONE, 0.06);
-      b.cyl(px, 0.9, 0, 0.48, 0.40, 6.4, stoneLight, 10, KIND_STONE);
-      b.box(px, 7.25, 0, 1.1, 0.34, 1.1, goldTrim, KIND_GOLD, 0.04);
-      // High ceremonial royal banner framing outer edge above head height
-      b.box(side * 4.35, 5.75, 0.28, 0.68, 1.95, 0.08, 0x9f1239, KIND_STONE, 0.02);
-      b.box(side * 4.35, 4.68, 0.28, 0.76, 0.14, 0.10, goldTrim, KIND_GOLD, 0.02);
-    }
-    b.box(0, 6.35, 0, 11.2, 0.46, 0.68, stoneMid, KIND_STONE, 0.05);
-    b.box(0, 7.65, 0, 12.6, 0.54, 1.02, stoneLight, KIND_STONE, 0.06);
-    b.box(0, 8.12, 0, 13.2, 0.30, 1.22, goldTrim, KIND_GOLD, 0.04);
-    b.crystal(0, 8.85, 0, 0.55, 1.15, crystalCore, crystalTip, KIND_CRYSTAL, 6);
-    b.pop();
-
     // Sanctuary Crystal Monument at Back North Edge (ALTAR_MONUMENT_X=0, Z=-56.5) -> leaves center arena open!
     b.push(ALTAR_MONUMENT_X, ALTAR_BASE_Y, ALTAR_MONUMENT_Z);
     b.cyl(0, 0, 0, 5.2, 4.9, 0.34, stoneMid, 8, KIND_STONE, Math.PI / 8);
@@ -1325,6 +1310,100 @@ export class SouthwindHighlands {
       }
     }
 
+    // --- 15. Cinematic Off-Road Monster Zone Vignettes (0 extra draw calls!) ---
+    // Rich storytelling props flanking all 8 monster pack meadows so hunting zones feel alive & filmic
+    const vignetteRng = makeRng(4417 + cfg.seed * 131);
+    const vignetteSpots: ReadonlyArray<[number, number, number, 'shrine' | 'battle' | 'camp' | 'crystal']> = [
+      [21.8, 45.8, -0.42, 'camp'],     // SE meadow flank
+      [-29.5, 65.5, 0.36, 'shrine'],   // SW meadow flank
+      [-26.2, 8.8, 0.65, 'battle'],    // North creek west flank
+      [30.5, -9.8, -0.55, 'crystal'],  // East landmark flank
+      [-24.0, -18.5, 0.28, 'shrine'],  // Mid-north ruins flank
+      [23.8, -26.5, -0.35, 'battle'],  // Staircase east flank
+      [-30.5, -43.5, 0.48, 'crystal'], // Upper western sanctum flank
+      [31.5, -43.0, -0.48, 'shrine'],  // Upper eastern sanctum flank
+    ];
+    const warmFlameHex = cfg.biome === 'snow' ? 0x7dd3fc : cfg.biome === 'cavern' ? 0x38bdf8 : cfg.biome === 'sanctum' ? 0xe879f9 : 0xff8a2b;
+    const warmFlameTip = cfg.biome === 'snow' || cfg.biome === 'cavern' ? 0xf0f9ff : cfg.biome === 'sanctum' ? 0xfdf4ff : 0xfef08a;
+    const flameRgb: [number, number, number] =
+      cfg.biome === 'snow' || cfg.biome === 'cavern'
+        ? [0.45, 0.85, 1.0]
+        : cfg.biome === 'sanctum'
+          ? [0.88, 0.52, 1.0]
+          : [1.0, 0.66, 0.28];
+    const bannerHex =
+      cfg.biome === 'snow' ? 0x334155 : cfg.biome === 'forest' ? 0x166534 : cfg.biome === 'water' ? 0x0f766e : 0x7f1d1d;
+
+    for (let vIdx = 0; vIdx < vignetteSpots.length; vIdx++) {
+      const [vx, vz, vRot, vKind] = vignetteSpots[vIdx];
+      if (getRiverSignedDist(vx, vz) < 1.8) continue;
+      const vy = getTerrainHeight(vx, vz) - 0.06;
+      b.push(vx, vy, vz, vRot);
+
+      // Grounded mossy boulder cluster anchoring the vignette silhouette
+      b.ball(-1.8, 0.45, -1.2, 1.25, 0.72, 1.05, stoneAccent, 8, 5, KIND_STONE);
+      b.ball(-0.8, 0.28, -1.8, 0.75, 0.48, 0.68, stoneMid, 7, 5, KIND_STONE);
+      b.ball(1.9, 0.34, 0.9, 0.85, 0.52, 0.76, stoneAccent, 7, 5, KIND_STONE);
+
+      // Warm ritual brazier casting cinematic warm-vs-cool light across the monster pack
+      const bx = 0.65;
+      const bz = -0.35;
+      for (let leg = 0; leg < 3; leg++) {
+        const la = (leg / 3) * Math.PI * 2;
+        b.beam([bx + Math.cos(la) * 0.42, 0.0, bz + Math.sin(la) * 0.42], [bx, 0.88, bz], 0.055, 0.04, 0x30343d, 5, KIND_GOLD);
+      }
+      b.cyl(bx, 0.84, bz, 0.34, 0.48, 0.28, 0x3b3d47, 8, KIND_GOLD);
+      b.crystal(bx, 1.28, bz, 0.22, 0.50, warmFlameHex, warmFlameTip, KIND_CRYSTAL, 6);
+      const wbX = vx + Math.cos(vRot) * bx + Math.sin(vRot) * bz;
+      const wbZ = vz - Math.sin(vRot) * bx + Math.cos(vRot) * bz;
+      this.huntingBraziers.push({ x: wbX, y: vy + 1.38, z: wbZ, hex: warmFlameHex, phase: vIdx * 1.37 });
+      this.dynamicLamps.push({ x: wbX, y: vy + 1.65, z: wbZ, r: 13.5, color: flameRgb, power: 0.48, phase: vIdx * 1.7 + 0.4 });
+
+      if (vKind === 'shrine') {
+        // Broken ancient carved obelisk + fallen stone lintel + carved ring base
+        b.cyl(-0.85, 0.05, 0.6, 1.05, 0.92, 0.22, stoneMid, 8, KIND_STONE);
+        b.box(-0.85, 1.35, 0.6, 0.68, 2.35, 0.68, stoneLight, KIND_STONE, 0.06, 0.08);
+        b.box(-0.85, 2.58, 0.6, 0.78, 0.16, 0.78, goldTrim, KIND_GOLD, 0.03, 0.08);
+        b.box(0.55, 0.26, 1.35, 1.65, 0.46, 0.58, stoneMid, KIND_STONE, 0.05, -0.32);
+        b.crystal(-0.85, 2.95, 0.6, 0.18, 0.42, runeHex, warmFlameTip, KIND_CRYSTAL, 6);
+      } else if (vKind === 'battle') {
+        // Tattered battlefield pennant + planted knight greatsword + weathered round shield
+        b.cyl(-1.05, 0.0, 0.35, 0.08, 0.055, 3.65, woodDark, 6, KIND_WOOD);
+        b.box(-0.55, 2.92, 0.35, 1.05, 0.82, 0.06, bannerHex, KIND_STONE, 0.02);
+        b.box(-0.55, 2.48, 0.35, 1.08, 0.09, 0.08, goldTrim, KIND_GOLD, 0.02);
+        // Leaning planted greatsword blade + brass crossguard
+        b.beam([-0.15, 0.02, 0.95], [0.18, 1.15, 0.82], 0.04, 0.028, 0xcbd5e1, 4, KIND_GOLD);
+        b.beam([-0.02, 0.96, 0.84], [0.34, 1.02, 0.80], 0.035, 0.035, goldTrim, 4, KIND_GOLD);
+        b.beam([0.16, 1.02, 0.82], [0.28, 1.38, 0.76], 0.03, 0.03, woodDark, 4, KIND_WOOD);
+        // Fallen shield resting beside boulder
+        b.cyl(-1.25, 0.35, -0.45, 0.52, 0.50, 0.10, stoneMid, 10, KIND_STONE, 0.4);
+      } else if (vKind === 'camp') {
+        // Old scout outpost: supply crates, lantern post, leaning wooden barrel
+        b.box(-1.0, 0.42, 0.65, 0.84, 0.82, 0.84, woodLight, KIND_WOOD, 0.05, 0.25);
+        b.box(-0.22, 0.30, 1.12, 0.60, 0.58, 0.60, woodDark, KIND_WOOD, 0.04, -0.3);
+        b.cyl(-1.55, 0.0, 0.05, 0.30, 0.28, 0.72, woodDark, 8, KIND_WOOD);
+        b.cyl(1.45, 0.0, -0.95, 0.10, 0.075, 2.95, woodDark, 6, KIND_WOOD);
+        b.beam([1.45, 2.65, -0.95], [0.95, 2.65, -0.95], 0.05, 0.04, 0x3f4350, 4, KIND_GOLD);
+        b.box(0.95, 2.38, -0.95, 0.26, 0.34, 0.26, warmFlameHex, KIND_RUNE, 0.03);
+      } else {
+        // Towering glowing mineral crystal outcrop + stepped stone plinth
+        const cCore = cfg.biome === 'volcano' ? 0xff5a14 : cfg.arch.crystalCore;
+        const cTip = cfg.biome === 'volcano' ? 0xfff3a1 : cfg.arch.crystalTip;
+        b.cyl(-0.75, 0.0, 0.55, 1.15, 0.96, 0.24, stoneAccent, 7, KIND_STONE);
+        b.crystal(-0.75, 1.38, 0.55, 0.52, 1.75, cCore, cTip, KIND_CRYSTAL, 6);
+        b.crystal(-1.28, 0.85, 0.22, 0.32, 1.05, cCore, cTip, KIND_CRYSTAL, 5);
+        b.crystal(-0.28, 0.78, 0.95, 0.28, 0.92, cCore, cTip, KIND_CRYSTAL, 5);
+      }
+
+      // Scattered mossy pebble accents
+      for (let pk = 0; pk < 3; pk++) {
+        const px = (vignetteRng() - 0.5) * 4.4;
+        const pz = (vignetteRng() - 0.5) * 4.4;
+        b.ball(px, 0.12, pz, 0.24 + vignetteRng() * 0.2, 0.16 + vignetteRng() * 0.1, 0.22 + vignetteRng() * 0.18, stoneMid, 6, 4, KIND_STONE);
+      }
+      b.pop();
+    }
+
     const archMesh = b.mount(this.staticShadowGroup, this.archMat, `Architecture_${cfg.id}`);
     this.zoneObjects.push(archMesh);
     this.zoneDisposables.push(archMesh.geometry);
@@ -1555,7 +1634,7 @@ export class SouthwindHighlands {
     const dummy = new THREE.Object3D();
     const tmpCol = new THREE.Color();
 
-    const maxGrass = cfg.biome === 'volcano' ? 3800 : cfg.biome === 'sanctum' ? 4800 : 8500;
+    const maxGrass = cfg.biome === 'volcano' ? 5200 : cfg.biome === 'sanctum' ? 6800 : 11200;
     const grassGeo = createGrassTuftGeometry();
     const grassTintArray = new Float32Array(maxGrass * 3);
     const grassMesh = new THREE.InstancedMesh(grassGeo, this.grassMat, maxGrass);
@@ -1590,7 +1669,31 @@ export class SouthwindHighlands {
       }
     }
 
-    for (let attempt = 0; attempt < 34000 && gCount < maxGrass; attempt++) {
+    // Lush tall meadow grass hugging all 8 hunting-zone braziers & ruined shrines
+    for (const br of this.huntingBraziers) {
+      for (let i = 0; i < 42 && gCount < maxGrass; i++) {
+        const a = (i / 42) * Math.PI * 2 + (rng() - 0.5) * 0.35;
+        const rad = 1.6 + rng() * 5.2;
+        const gx = br.x + Math.cos(a) * rad;
+        const gz = br.z + Math.sin(a) * rad;
+        if (roadDistance(gx, gz) < 2.2 || getRiverSignedDist(gx, gz) < 1.2) continue;
+        const gy = getTerrainHeight(gx, gz) - 0.03;
+        dummy.position.set(gx, gy, gz);
+        dummy.rotation.set(0, rng() * Math.PI * 2, 0);
+        const sc = 0.85 + rng() * 0.72;
+        dummy.scale.set(sc, sc * (0.95 + rng() * 0.52), sc);
+        dummy.updateMatrix();
+        grassMesh.setMatrixAt(gCount, dummy.matrix);
+        tmpCol.setHex(grassPalette[i % grassPalette.length], THREE.SRGBColorSpace);
+        const lift = 0.92 + rng() * 0.18;
+        grassTintArray[gCount * 3] = tmpCol.r * lift;
+        grassTintArray[gCount * 3 + 1] = tmpCol.g * lift;
+        grassTintArray[gCount * 3 + 2] = tmpCol.b * lift;
+        gCount++;
+      }
+    }
+
+    for (let attempt = 0; attempt < 38000 && gCount < maxGrass; attempt++) {
       const gx = (rng() - 0.5) * 192;
       const gz = (rng() - 0.5) * 192;
       if (getRiverSignedDist(gx, gz) < 1.35) continue;
@@ -1621,7 +1724,7 @@ export class SouthwindHighlands {
     this.zoneObjects.push(grassMesh);
     this.zoneDisposables.push(grassGeo);
 
-    const maxFlowers = cfg.biome === 'volcano' ? 750 : 1600;
+    const maxFlowers = cfg.biome === 'volcano' ? 1100 : 2200;
     const flowerGeo = createWildflowerGeometry();
     const flowerTintArray = new Float32Array(maxFlowers * 3);
     const flowerMesh = new THREE.InstancedMesh(flowerGeo, this.flowerMat, maxFlowers);
@@ -1873,6 +1976,50 @@ export class SouthwindHighlands {
         const p = 0.85 + 0.15 * Math.sin(elapsed * 3.1 + lamp.phase);
         this.glows.put(lamp.x, lamp.y, lamp.z, 1.35 * p, lamp.phase % 2 > 0.5 ? 0xfbbf24 : sparkleHexA, 0.32, 1, 0);
       }
+    }
+
+    // Rising cinematic embers & warm glow over all 8 hunting-zone ritual braziers
+    for (const br of this.huntingBraziers) {
+      if (Math.hypot(focusPos.x - br.x, focusPos.z - br.z) > 64) continue;
+      this.glows.put(br.x, br.y + 0.15, br.z, 1.85, br.hex, 0.42 + Math.sin(elapsed * 7.5 + br.phase) * 0.06, 1, 0);
+      for (let i = 0; i < 6; i++) {
+        const p = (elapsed * 0.62 + i * 0.19 + br.phase * 0.2) % 1;
+        const a = elapsed * 1.9 + i * 2.1 + br.phase;
+        const rad = 0.08 + p * 0.42;
+        this.glows.put(
+          br.x + Math.cos(a) * rad,
+          br.y + 0.1 + p * 2.15,
+          br.z + Math.sin(a) * rad,
+          0.20 * (1 - p * 0.45),
+          i % 2 === 0 ? br.hex : 0xfef08a,
+          (1 - p) * 0.85,
+          1,
+          1,
+        );
+      }
+    }
+
+    // Drifting enchanted golden fireflies / atmospheric sun-motes hovering across the active view
+    const moteColA = cfg.biome === 'snow' || cfg.biome === 'cavern' ? 0xbae6fd : cfg.biome === 'sanctum' ? 0xf5d0fe : 0xfde68a;
+    for (let i = 0; i < 42; i++) {
+      const seed = i * 17.31;
+      const ox = Math.sin(seed * 1.7 + elapsed * 0.08) * 28.0 + Math.cos(seed * 2.9) * 14.0;
+      const oz = Math.cos(seed * 1.3 + elapsed * 0.07) * 26.0 + Math.sin(seed * 2.1) * 12.0;
+      const mx = focusPos.x + ((ox + 120) % 56) - 28;
+      const mz = focusPos.z + ((oz + 120) % 52) - 26;
+      const my = getTerrainHeight(mx, mz) + 0.75 + (i % 5) * 0.55 + Math.sin(elapsed * 0.95 + seed) * 0.42;
+      const pulse = 0.5 + 0.5 * Math.sin(elapsed * (1.2 + (i % 4) * 0.35) + seed);
+      if (pulse < 0.22) continue;
+      this.glows.put(
+        mx,
+        my,
+        mz,
+        0.18 + pulse * 0.16,
+        i % 3 === 0 ? sparkleHexB : moteColA,
+        pulse * 0.62,
+        1,
+        1,
+      );
     }
   }
 

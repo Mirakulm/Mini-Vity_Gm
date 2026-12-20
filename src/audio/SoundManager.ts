@@ -113,11 +113,23 @@ export class SoundManager {
       sfxWarm.curve = curve;
       sfxWarm.oversample = '2x';
 
+      const sfxConvolver = this.ctx.createConvolver();
+      sfxConvolver.buffer = this.createReverbImpulse(this.ctx, 0.54, 3.2);
+      const sfxRevFilter = this.ctx.createBiquadFilter();
+      sfxRevFilter.type = 'lowpass';
+      sfxRevFilter.frequency.value = 3100;
+      const sfxRevSend = this.ctx.createGain();
+      sfxRevSend.gain.value = 0.28;
+
       this.bgmGain.connect(bgmTone);
       bgmTone.connect(this.masterGain);
       bgmTone.connect(this.reverbSend);
       this.sfxGain.connect(sfxWarm);
       sfxWarm.connect(this.masterGain);
+      sfxWarm.connect(sfxRevSend);
+      sfxRevSend.connect(sfxConvolver);
+      sfxConvolver.connect(sfxRevFilter);
+      sfxRevFilter.connect(this.masterGain);
       this.ambientGain.connect(this.masterGain);
       this.reverbSend.connect(convolver);
       convolver.connect(revFilter);
@@ -438,88 +450,132 @@ export class SoundManager {
     osc.stop(time + dur + 0.025);
   }
 
+  private createSpatialBus(pan = 0, gainScale = 1): AudioNode {
+    if (!this.ctx || !this.sfxGain) return this.sfxGain!;
+    const g = this.ctx.createGain();
+    g.gain.value = Math.max(0.18, Math.min(1.25, gainScale));
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      const p = this.ctx.createStereoPanner();
+      p.pan.value = Math.max(-0.88, Math.min(0.88, pan));
+      g.connect(p);
+      p.connect(this.sfxGain);
+    } else {
+      g.connect(this.sfxGain);
+    }
+    return g;
+  }
+
   /**
-   * Visceral fantasy-ARPG combat impact foley: meaty low-end body thump + armor/flesh crunch
-   * + weapon-specific transient (blade scrape, dagger slice, bow thunk, arcane boom, holy swell).
-   * Zero coin-game bells or ascending jackpot chimes!
+   * Classic Ragnarok Online-inspired 3D stereo combat hit acoustics:
+   * Crisp snappy impact transient + solid chest pop + stereo weapon tail + room reverb air.
+   * Panned left/right in screen space with zero casino coin bells!
    */
   playHit(
     heavy = false,
     crit = false,
     _combo = 0,
     weapon: 'blade' | 'arrow' | 'magic' | 'dagger' | 'holy' = 'blade',
+    pan = 0,
+    gainScale = 1,
   ): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const nowMs = performance.now();
-    if (nowMs - this.lastHitSfxAt < 34) return;
+    if (nowMs - this.lastHitSfxAt < 30) return;
     this.lastHitSfxAt = nowMs;
 
+    const bus = this.createSpatialBus(pan, gainScale);
     const t = this.ctx.currentTime;
-    const jitter = 0.92 + Math.random() * 0.16;
+    const jitter = 0.93 + Math.random() * 0.14;
 
-    // Layer 1: Grounded chest-punch sub thump (weighty physical impact)
-    const fStart = (crit ? 132 : heavy ? 118 : 142) * jitter;
-    const fEnd = crit ? 28 : heavy ? 32 : 40;
-    const bodyGain = crit ? 0.62 : heavy ? 0.50 : 0.36;
-    this.playLowBody(this.sfxGain, 'sine', fStart, fEnd, t, crit ? 0.17 : heavy ? 0.13 : 0.095, bodyGain, 420);
-
-    // Layer 2: Gritty low-mid meat slap (readable on phone speakers without sounding metallic/bell-like)
+    // Layer 1: Tight RO-style snappy punch body (crisp pop, never muddy boom)
     this.playLowBody(
-      this.sfxGain,
-      weapon === 'blade' || weapon === 'magic' ? 'sawtooth' : 'triangle',
-      (heavy || crit ? 215 : 245) * jitter,
-      62,
+      bus,
+      'sine',
+      (crit ? 190 : heavy ? 172 : 185) * jitter,
+      crit ? 42 : 56,
       t,
-      heavy || crit ? 0.085 : 0.06,
-      crit ? 0.24 : 0.16,
-      680,
+      crit ? 0.125 : heavy ? 0.105 : 0.075,
+      crit ? 0.56 : heavy ? 0.44 : 0.34,
+      620,
     );
 
-    // Layer 3: Weapon-authentic foley texture
+    // Layer 2: Crisp tactile armor/leather bite (gives unmistakable RO hit readability!)
+    this.playSweptNoise(
+      bus,
+      t,
+      heavy || crit ? 0.058 : 0.044,
+      (crit ? 2400 : 1950) * jitter,
+      680,
+      'bandpass',
+      1.35,
+      crit ? 0.38 : 0.28,
+      0.002,
+    );
+
+    // Layer 3: Distinct classic RO weapon character with subtle stereo spread
     if (weapon === 'arrow') {
-      // Taut wooden shaft / leather-armor thunk
-      this.playSweptNoise(this.sfxGain, t, 0.065, 1180 * jitter, 420, 'bandpass', 1.5, 0.34);
-      this.playLowBody(this.sfxGain, 'triangle', 225 * jitter, 82, t, 0.055, 0.18, 620);
+      // Iconic RO Bow: tight string "THWIP" -> leather/wood "TOK!"
+      const L = this.createSpatialBus(pan - 0.10, gainScale);
+      const R = this.createSpatialBus(pan + 0.10, gainScale);
+      this.playSweptNoise(L, t, 0.04, 2900 * jitter, 1250, 'bandpass', 2.0, 0.26, 0.001);
+      this.playSweptNoise(R, t + 0.018, 0.052, 1380 * jitter, 460, 'bandpass', 1.9, 0.34, 0.002);
+      this.playLowBody(R, 'triangle', 260 * jitter, 98, t + 0.016, 0.048, 0.22, 820);
     } else if (weapon === 'dagger') {
-      // Twin crisp ripping blade cuts
-      this.playSweptNoise(this.sfxGain, t, 0.055, 2400 * jitter, 1050, 'bandpass', 1.8, 0.30);
-      this.playSweptNoise(this.sfxGain, t + 0.022, 0.045, 1950 * jitter, 820, 'bandpass', 1.6, 0.20);
+      // Iconic RO Katar/Dagger: razor-fast L/R stereo twin "TSK-TSK!"
+      const L = this.createSpatialBus(pan - 0.24, gainScale);
+      const R = this.createSpatialBus(pan + 0.24, gainScale);
+      this.playSweptNoise(L, t, 0.036, 3200 * jitter, 1350, 'bandpass', 2.2, 0.32, 0.001);
+      this.playSweptNoise(R, t + 0.028, 0.040, 2850 * jitter, 1150, 'bandpass', 2.1, 0.28, 0.001);
+      this.playLowBody(bus, 'triangle', 280 * jitter, 90, t, 0.045, 0.16, 760);
     } else if (weapon === 'magic') {
-      // Arcane pressure detonation (warm rumble crackle, zero ping!)
-      this.playSweptNoise(this.sfxGain, t, 0.12, 1320 * jitter, 340, 'bandpass', 1.2, 0.32);
-      this.playLowBody(this.sfxGain, 'sawtooth', 175 * jitter, 52, t, 0.11, 0.20, 480);
+      // Wide stereo elemental crackle & pressure pop (wraps around ears!)
+      const L = this.createSpatialBus(pan - 0.28, gainScale);
+      const R = this.createSpatialBus(pan + 0.28, gainScale);
+      this.playSweptNoise(L, t, 0.11, 2100 * jitter, 520, 'bandpass', 1.4, 0.26, 0.003);
+      this.playSweptNoise(R, t + 0.012, 0.13, 1650 * jitter, 380, 'bandpass', 1.3, 0.26, 0.004);
+      this.playLowBody(bus, 'sawtooth', 220 * jitter, 72, t, 0.095, 0.18, 720);
     } else if (weapon === 'holy') {
-      // Warm deep brass-like radiant blast (no bell/coin ding!)
-      this.playLowBody(this.sfxGain, 'sawtooth', 196 * jitter, 146, t, 0.16, 0.14, 580);
-      this.playLowBody(this.sfxGain, 'triangle', 293.66 * jitter, 220, t, 0.15, 0.11, 640);
-      this.playSweptNoise(this.sfxGain, t, 0.11, 1450 * jitter, 520, 'lowpass', 0.9, 0.24);
+      // Warm cathedral Mace/Holy THOCK + low resonant fourth-chord breath
+      const L = this.createSpatialBus(pan - 0.16, gainScale);
+      const R = this.createSpatialBus(pan + 0.16, gainScale);
+      this.playLowBody(L, 'triangle', 261.63 * jitter, 240, t, 0.18, 0.14, 780);
+      this.playLowBody(R, 'triangle', 349.23 * jitter, 320, t + 0.01, 0.19, 0.12, 820);
+      this.playSweptNoise(bus, t, 0.075, 1650 * jitter, 620, 'bandpass', 1.5, 0.28, 0.002);
     } else {
-      // Steel greatsword impact crunch + brief iron clack
-      this.playSweptNoise(this.sfxGain, t, heavy ? 0.095 : 0.068, 1520 * jitter, 480, 'bandpass', 1.3, heavy ? 0.38 : 0.29);
-      this.playSweptNoise(this.sfxGain, t, 0.045, 2450 * jitter, 1280, 'bandpass', 3.4, heavy ? 0.22 : 0.15);
+      // Classic RO Sword / Bash: crisp "THWACK-CHIK" + tight damped steel tail
+      const L = this.createSpatialBus(pan - 0.12, gainScale);
+      const R = this.createSpatialBus(pan + 0.12, gainScale);
+      this.playSweptNoise(L, t, heavy ? 0.075 : 0.055, 2250 * jitter, 780, 'bandpass', 1.6, heavy ? 0.36 : 0.29, 0.002);
+      this.playSweptNoise(R, t + 0.008, heavy ? 0.07 : 0.05, 3150 * jitter, 1450, 'bandpass', 3.1, heavy ? 0.24 : 0.18, 0.002);
+      this.playLowBody(bus, 'sawtooth', 320 * jitter, 128, t, 0.055, 0.14, 880);
     }
 
-    // Layer 4: Brutal Critical Hit armor crack (replaces slot-machine bell!)
+    // Layer 4: Iconic RO Critical Hit armor-pierce "KRAK-TSING!" (stereo crisp steel shear, NOT coin ding!)
     if (crit) {
-      this.playSweptNoise(this.sfxGain, t, 0.095, 1900 * jitter, 520, 'bandpass', 1.4, 0.40);
-      this.playSweptNoise(this.sfxGain, t, 0.055, 3100 * jitter, 1650, 'highpass', 1.0, 0.20);
-      this.playLowBody(this.sfxGain, 'sawtooth', 120 * jitter, 34, t, 0.13, 0.26, 460);
+      const L = this.createSpatialBus(pan - 0.30, gainScale);
+      const R = this.createSpatialBus(pan + 0.30, gainScale);
+      this.playSweptNoise(L, t, 0.075, 3400 * jitter, 1200, 'bandpass', 2.4, 0.36, 0.001);
+      this.playSweptNoise(R, t + 0.014, 0.095, 2750 * jitter, 920, 'bandpass', 2.0, 0.34, 0.001);
+      this.playSweptNoise(bus, t, 0.08, 4200 * jitter, 1900, 'highpass', 1.1, 0.18, 0.001);
+      this.playLowBody(bus, 'sawtooth', 165 * jitter, 46, t, 0.12, 0.24, 620);
     } else if (heavy) {
-      this.playSweptNoise(this.sfxGain, t + 0.01, 0.08, 920 * jitter, 320, 'lowpass', 1.0, 0.24);
+      this.playSweptNoise(bus, t + 0.01, 0.065, 1180 * jitter, 420, 'bandpass', 1.2, 0.22);
     }
   }
 
-  /** Heavy monster finisher thud / armor shatter (zero arcade coin-get chimes) */
-  playKill(isBoss = false): void {
+  /** Crisp RO monster defeat pop-thud with subtle stereo dust puff */
+  playKill(isBoss = false, pan = 0, gainScale = 1): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
     if (isBoss) {
       this.playBossKillFanfare();
       return;
     }
-    this.playLowBody(this.sfxGain, 'sine', 112, 28, t, 0.18, 0.48, 360);
-    this.playSweptNoise(this.sfxGain, t, 0.16, 1080, 260, 'lowpass', 0.9, 0.34);
-    this.playSweptNoise(this.sfxGain, t, 0.06, 2150, 980, 'bandpass', 2.4, 0.18);
+    const L = this.createSpatialBus(pan - 0.22, gainScale);
+    const R = this.createSpatialBus(pan + 0.22, gainScale);
+    this.playLowBody(L, 'sine', 148, 36, t, 0.14, 0.44, 480);
+    this.playSweptNoise(L, t, 0.12, 1650, 380, 'bandpass', 1.2, 0.30, 0.002);
+    this.playSweptNoise(R, t + 0.025, 0.15, 2250, 520, 'bandpass', 1.4, 0.24, 0.004);
   }
 
   /** Subtle warm turf/leather footstep tap synced to running strides */
@@ -530,14 +586,15 @@ export class SoundManager {
     this.playSweptNoise(this.sfxGain, t, running ? 0.042 : 0.032, (running ? 560 : 420) * p, 190, 'bandpass', 1.1, running ? 0.09 : 0.05);
   }
 
-  playSlash(comboStep: number): void {
+  playSlash(comboStep: number, pan = 0): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
+    const bus = this.createSpatialBus(pan, 1);
     const t = this.ctx.currentTime;
-    const pitch = 0.9 + comboStep * 0.07 + Math.random() * 0.06;
-    // Heavy whistling air-whip + subtle steel draw friction
-    this.playSweptNoise(this.sfxGain, t, 0.12, 1380 * pitch, 420, 'bandpass', 1.4, 0.28);
-    this.playSweptNoise(this.sfxGain, t + 0.02, 0.07, 2900 * pitch, 1400, 'highpass', 0.8, 0.11);
-    this.playLowBody(this.sfxGain, 'triangle', 290 * pitch, 95, t, 0.095, 0.15, 580);
+    const pitch = 0.92 + comboStep * 0.08 + Math.random() * 0.06;
+    // Crisp RO air-cut whoosh + subtle edge sheen
+    this.playSweptNoise(bus, t, 0.105, 1780 * pitch, 520, 'bandpass', 1.5, 0.29, 0.003);
+    this.playSweptNoise(bus, t + 0.018, 0.065, 3400 * pitch, 1550, 'highpass', 0.9, 0.12, 0.002);
+    this.playLowBody(bus, 'triangle', 330 * pitch, 108, t, 0.08, 0.14, 680);
   }
 
   playDodge(): void {
@@ -703,18 +760,18 @@ export class SoundManager {
     });
   }
 
-  playElementHit(element: 'wind' | 'fire' | 'water' | 'thunder'): void {
+  playElementHit(element: 'wind' | 'fire' | 'water' | 'thunder', pan = 0, gainScale = 1): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
+    const bus = this.createSpatialBus(pan, gainScale);
     const t = this.ctx.currentTime;
     if (element === 'fire') {
-      this.playSweptNoise(this.sfxGain, t, 0.14, 980, 260, 'lowpass', 0.9, 0.22);
+      this.playSweptNoise(bus, t, 0.14, 1080, 260, 'lowpass', 0.9, 0.24);
     } else if (element === 'water') {
-      // Heavy liquid splash burst (replaces high coin-blip sine)
-      this.playSweptNoise(this.sfxGain, t, 0.13, 1380, 420, 'bandpass', 1.4, 0.20);
+      this.playSweptNoise(bus, t, 0.13, 1480, 420, 'bandpass', 1.4, 0.22);
     } else if (element === 'thunder') {
-      this.playSweptNoise(this.sfxGain, t, 0.10, 2900, 780, 'bandpass', 1.6, 0.20);
+      this.playSweptNoise(bus, t, 0.10, 3100, 780, 'bandpass', 1.6, 0.22);
     } else {
-      this.playSweptNoise(this.sfxGain, t, 0.10, 2100, 720, 'bandpass', 1.5, 0.16);
+      this.playSweptNoise(bus, t, 0.10, 2250, 720, 'bandpass', 1.5, 0.18);
     }
   }
 }

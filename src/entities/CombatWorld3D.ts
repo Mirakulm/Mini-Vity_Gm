@@ -535,6 +535,10 @@ interface InstancedActorBatch {
 
 const MAX_SPECIES_SLOTS = 7;
 const MAX_INSTANCES_PER_SPECIES = 28;
+const HERO_WORLD_SCALE = 0.72;
+const ALLY_WORLD_SCALE = 0.70;
+const NPC_WORLD_SCALE = 0.72;
+const ELITE_WORLD_SCALE = 1.22;
 
 function makeActorQuadGeo(): THREE.BufferGeometry {
   const geo = new THREE.PlaneGeometry(1, 1, 2, 6);
@@ -735,6 +739,18 @@ export class CombatWorld3D {
   private elapsed = 0;
   private currentHeroFrame = 0;
   private lastHeroRunFrame = -1;
+  private lastCamYaw = 0;
+
+  private computeSpatialAudio(tx: number, tz: number): { pan: number; gain: number } {
+    const dx = tx - this.hero.x;
+    const dz = tz - this.hero.z;
+    const dist = Math.hypot(dx, dz);
+    const rightX = Math.cos(this.lastCamYaw);
+    const rightZ = -Math.sin(this.lastCamYaw);
+    const pan = Math.max(-0.82, Math.min(0.82, (dx * rightX + dz * rightZ) / 14));
+    const gain = Math.max(0.32, Math.min(1.0, 1 - dist / 46));
+    return { pan, gain };
+  }
   private classLoading = false;
   private pendingClassRequest: HeroClassId | null = null;
   private hitstopTimer = 0;
@@ -2097,6 +2113,7 @@ export class CombatWorld3D {
     camPos?: THREE.Vector3,
   ): void {
     this.elapsed += dt;
+    this.lastCamYaw = camYaw;
     const h = this.hero;
     const cls = getHeroClassDef(h.classId);
     const p = this.combatProfile;
@@ -3022,7 +3039,7 @@ export class CombatWorld3D {
       const guestTag = this.guestInputs[ally.slot] ? `P${ally.slot + 2}` : 'AI';
       this.overheadBars.push({
         wx: ally.x,
-        wy: ally.y + ally.jumpY + sheet.worldHeight + 0.14,
+        wy: ally.y + ally.jumpY + sheet.worldHeight * ALLY_WORLD_SCALE + 0.14,
         wz: ally.z,
         footWy: ally.y + ally.jumpY + 0.04,
         ratio: ally.downed ? 0 : ally.hp / Math.max(1, ally.maxHp),
@@ -3042,7 +3059,7 @@ export class CombatWorld3D {
       if (Math.hypot(m.x - h.x, m.z - h.z) > 25) continue;
       const roMeta = RO_ELEMENT_META[m.roDef.element.type];
       const sheet = this.sprites.mobSheets.getSheet(m.mobId);
-      const eliteScale = m.elite ? 1.18 : 1.0;
+      const eliteScale = m.elite ? ELITE_WORLD_SCALE : 1.0;
       const spH = sheet.worldHeight * eliteScale;
       const masked = m.roDef.level >= h.level + 10;
       const isPassiveLow = m.roDef.level <= h.level - 10 && (m.provokedTimer ?? 0) <= 0;
@@ -6359,9 +6376,10 @@ export class CombatWorld3D {
             : h.classId === 'assassin' || h.classId === 'ninja'
               ? 'dagger'
               : 'blade';
-    this.sound.playHit(heavy || isCounter, isCrit || isCounter, h.combo, hitWeapon);
+    const hitSp = this.computeSpatialAudio(m.x, m.z);
+    this.sound.playHit(heavy || isCounter, isCrit || isCounter, h.combo, hitWeapon, hitSp.pan, hitSp.gain);
     if (heavy || isCounter || isCrit) {
-      this.sound.playElementHit(attackElement);
+      this.sound.playElementHit(attackElement, hitSp.pan, hitSp.gain);
     }
 
     const sheet = this.sprites.mobSheets.getSheet(m.mobId);
@@ -6572,7 +6590,8 @@ export class CombatWorld3D {
           });
         }
       } else {
-        this.sound.playKill(false);
+        const killSp = this.computeSpatialAudio(m.x, m.z);
+        this.sound.playKill(false, killSp.pan, killSp.gain);
       }
 
       this.grantExp(Math.round(rawBaseExp * rewardMult), Math.round(rawJobExp * rewardMult));
@@ -6873,7 +6892,11 @@ export class CombatWorld3D {
       this.euler.set(tiltBack, camYaw, h.rollZ, 'YXZ');
       d.quaternion.setFromEuler(this.euler);
       d.position.set(h.x + hLungeX, h.y + h.jumpY + hBobY + groundSeatOffset, h.z + hLungeZ);
-      d.scale.set(heroSheet.worldWidth * h.squashX * hDynSX, heroSheet.worldHeight * h.squashY * hDynSY, 1);
+      d.scale.set(
+        heroSheet.worldWidth * HERO_WORLD_SCALE * h.squashX * hDynSX,
+        heroSheet.worldHeight * HERO_WORLD_SCALE * h.squashY * hDynSY,
+        1,
+      );
       d.updateMatrix();
       this.heroBody.mesh.setMatrixAt(0, d.matrix);
       this.heroBody.dataAttr.setXYZW(
@@ -6891,7 +6914,7 @@ export class CombatWorld3D {
       this.heroBody.dataAttr.needsUpdate = true;
       this.heroBody.tintAttr.needsUpdate = true;
       this.heroBody.frameAttr.needsUpdate = true;
-      putShadow(h.x + hLungeX, h.y, h.z + hLungeZ, h.jumpY + hBobY, 1.9);
+      putShadow(h.x + hLungeX, h.y, h.z + hLungeZ, h.jumpY + hBobY, 1.42);
     } else {
       this.heroBody.mesh.count = 0;
       this.heroBody.mesh.visible = false;
@@ -6912,7 +6935,11 @@ export class CombatWorld3D {
         this.euler.set(tiltBack, camYaw, g.rollZ, 'YXZ');
         d.quaternion.setFromEuler(this.euler);
         d.position.set(g.x, g.y + groundSeatOffset, g.z);
-        d.scale.set(ghostSheet.worldWidth * g.scaleX, ghostSheet.worldHeight * g.scaleY, 1);
+        d.scale.set(
+          ghostSheet.worldWidth * HERO_WORLD_SCALE * g.scaleX,
+          ghostSheet.worldHeight * HERO_WORLD_SCALE * g.scaleY,
+          1,
+        );
         d.updateMatrix();
         this.heroGhosts.mesh.setMatrixAt(ghostCount, d.matrix);
         this.heroGhosts.dataAttr.setXYZW(ghostCount, ghostSheet.naturalFacing * g.facing, 0, a * 0.72, 0.9);
@@ -6979,7 +7006,11 @@ export class CombatWorld3D {
       d.quaternion.setFromEuler(this.euler);
       const downDrop = ally.downed ? -0.22 : 0;
       d.position.set(ally.x + aLungeX, ally.y + ally.jumpY + aBobY + groundSeatOffset + downDrop, ally.z + aLungeZ);
-      d.scale.set(allySheet.worldWidth * 0.94, allySheet.worldHeight * (ally.downed ? 0.72 : 0.94) * aSY, 1);
+      d.scale.set(
+        allySheet.worldWidth * ALLY_WORLD_SCALE,
+        allySheet.worldHeight * ALLY_WORLD_SCALE * (ally.downed ? 0.76 : 1.0) * aSY,
+        1,
+      );
       d.updateMatrix();
       batch.mesh.setMatrixAt(0, d.matrix);
       batch.dataAttr.setXYZW(
@@ -7001,7 +7032,7 @@ export class CombatWorld3D {
       batch.dataAttr.needsUpdate = true;
       batch.tintAttr.needsUpdate = true;
       batch.frameAttr.needsUpdate = true;
-      putShadow(ally.x + aLungeX, ally.y, ally.z + aLungeZ, ally.jumpY + aBobY, ally.downed ? 1.25 : 1.72);
+      putShadow(ally.x + aLungeX, ally.y, ally.z + aLungeZ, ally.jumpY + aBobY, ally.downed ? 1.02 : 1.32);
     }
 
     // 2C. Camp & Portal Sanctuary NPCs (0..6, distance-culled > 48m)
@@ -7020,12 +7051,16 @@ export class CombatWorld3D {
       batch.mat.uniforms.uSheetFrames.value = npcSheet.frames;
       const nFrame =
         npcSheet.frames > 1 ? Math.floor((this.elapsed * npcSheet.fps * 0.65 + i * 2) % npcSheet.frames) : 0;
-      const breathe = Math.sin(this.elapsed * 2.2 + i) * 0.025;
+      const breathe = Math.sin(this.elapsed * 2.2 + i) * 0.01;
       const faceHero = npc.x <= h.x ? 1 : -1;
       this.euler.set(tiltBack, camYaw, 0, 'YXZ');
       d.quaternion.setFromEuler(this.euler);
       d.position.set(npc.x, npc.y + groundSeatOffset, npc.z);
-      d.scale.set(npcSheet.worldWidth * (1 + breathe), npcSheet.worldHeight * (1 - breathe), 1);
+      d.scale.set(
+        npcSheet.worldWidth * NPC_WORLD_SCALE,
+        npcSheet.worldHeight * NPC_WORLD_SCALE * (1 + breathe),
+        1,
+      );
       d.updateMatrix();
       batch.mesh.setMatrixAt(0, d.matrix);
       batch.dataAttr.setXYZW(0, npcSheet.naturalFacing * faceHero, 0, 1.0, npc.id === 'merchant' ? 0.24 : npc.id === 'recruiter' ? 0.14 : 0.16);
@@ -7044,7 +7079,7 @@ export class CombatWorld3D {
       batch.dataAttr.needsUpdate = true;
       batch.tintAttr.needsUpdate = true;
       batch.frameAttr.needsUpdate = true;
-      putShadow(npc.x, npc.y, npc.z, 0, 1.75);
+      putShadow(npc.x, npc.y, npc.z, 0, 1.32);
     }
 
     // 3. RO Animated Sprite Sheet Monsters & Regional MVP Bosses (<= 7 species slots active -> < 35 DC!)
@@ -7074,7 +7109,7 @@ export class CombatWorld3D {
 
       const batch = this.mobSpeciesSlots[slotIdx];
       const sheet = this.sprites.mobSheets.getSheet(m.mobId);
-      const eliteScale = m.elite && m.kind !== 'boss' ? 1.18 : 1.0;
+      const eliteScale = m.elite && m.kind !== 'boss' ? ELITE_WORLD_SCALE : 1.0;
 
       // Advance looping GIF sprite sheet frame according to calmer combat cadence
       const animRate = (m.chasing ? 0.9 : 0.72) * (m.chillTimer > 0 ? 0.6 : 1.0);

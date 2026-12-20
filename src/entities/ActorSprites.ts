@@ -392,10 +392,11 @@ function computeMobWorldDimensions(
   const safeH = Math.max(24, frameH);
   const safeW = Math.max(20, frameW);
   const aspect = Math.min(2.15, Math.max(0.42, safeW / safeH));
-  const baseNormalizedH = Math.min(2.45, Math.max(1.18, safeH / 72));
+  const baseNormalizedH = Math.min(2.85, Math.max(1.88, 1.52 + safeH / 165));
   const sizeScale = RO_SIZE_META[roMob.size].scaleMultiplier;
-  const bossScale = roMob.isBoss ? 1.48 : 1.0;
-  const worldHeight = Number((baseNormalizedH * sizeScale * bossScale).toFixed(3));
+  const bossScale = roMob.isBoss ? 1.72 : 1.0;
+  const maxH = roMob.isBoss ? 4.35 : 3.05;
+  const worldHeight = Number(Math.min(maxH, baseNormalizedH * sizeScale * bossScale).toFixed(3));
   const worldWidth = Number((worldHeight * aspect).toFixed(3));
   return { worldWidth, worldHeight };
 }

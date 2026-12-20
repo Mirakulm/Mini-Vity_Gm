@@ -466,9 +466,8 @@ function getSolidCircles(): ReadonlyArray<{ x: number; z: number; r: number }> {
   if (activeHasSafeCamp) {
     solids.push({ x: CAMP_CENTER_X, z: CAMP_CENTER_Z, r: 1.35 }); // Warm campfire pit
   }
-  // Northern Sanctum Torii archway columns flanking top of stairs
+  // Northern staircase side balustrade posts (Torii archway removed for open Boss vista)
   for (const side of [-1, 1]) {
-    solids.push({ x: STAIR_CENTER_X + side * 5.0, z: STAIR_Z_TOP - 0.6, r: 0.78 });
     for (const lz of [STAIR_Z_BOTTOM + 0.2, (STAIR_Z_BOTTOM + STAIR_Z_TOP) * 0.5, STAIR_Z_TOP - 0.2]) {
       solids.push({ x: STAIR_CENTER_X + side * 4.55, z: lz, r: 0.56 });
     }
