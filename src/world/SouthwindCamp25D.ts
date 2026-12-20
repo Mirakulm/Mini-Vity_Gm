@@ -182,26 +182,27 @@ export class SouthwindCamp25D {
 
     // 7. Ancient Mossy Stone Portal Arch + Live GLSL Swirling Cyan Vortex
     const portalTex = this.loadTex('portal_arch.webp');
-    const portalGeo = this.makeSpriteGeo(5.6, 5.6);
+    const portalGeo = this.makeSpriteGeo(5.8, 5.8);
     const portalMat = createDioramaSpriteMaterial(this.env, portalTex, { glowBias: 1.35, sway: 0 });
-    const vortexGeo = new THREE.PlaneGeometry(2.15, 2.95);
+    const vortexGeo = new THREE.PlaneGeometry(2.35, 3.25);
     const vortexMat = createPortalVortexMaterial(this.env);
     this.disposables.push(portalMat, vortexGeo, vortexMat);
 
-    // Place behind camera-facing yaw so vortex nestles right inside the hollow stone archway
-    const backX = Math.sin(CAM_YAW) * -0.14;
-    const backZ = Math.cos(CAM_YAW) * -0.14;
+    // Place slightly behind camera-facing yaw so mossy stone pillars frame the vortex cleanly
+    const backX = Math.sin(CAM_YAW) * -0.18;
+    const backZ = Math.cos(CAM_YAW) * -0.18;
     for (const portal of portals) {
       const pY = getWalkableHeight(portal.x, portal.z);
       const archMesh = new THREE.Mesh(portalGeo, portalMat);
-      archMesh.position.set(portal.x, pY - 0.12, portal.z);
+      archMesh.position.set(portal.x, pY - 0.16, portal.z);
       archMesh.rotation.y = CAM_YAW;
+      archMesh.renderOrder = 3;
       this.group.add(archMesh);
 
       const vortexMesh = new THREE.Mesh(vortexGeo, vortexMat);
-      vortexMesh.position.set(portal.x + backX, pY + 2.72, portal.z + backZ);
+      vortexMesh.position.set(portal.x + backX, pY + 2.95, portal.z + backZ);
       vortexMesh.rotation.y = CAM_YAW;
-      vortexMesh.renderOrder = 3;
+      vortexMesh.renderOrder = 2;
       this.group.add(vortexMesh);
 
       shadows.push({ x: portal.x, y: pY + 0.05, z: portal.z + 0.1, rx: 2.8, rz: 1.8 });

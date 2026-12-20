@@ -441,7 +441,7 @@ export function createDioramaSpriteMaterial(
       void main() {
         vUv = uv;
         vec3 localPos = position;
-        float heightFactor = sat(uv.y);
+        float heightFactor = clamp(uv.y, 0.0, 1.0);
         ${isInstanced ? 'mat4 worldMat = modelMatrix * instanceMatrix;' : 'mat4 worldMat = modelMatrix;'}
         vec4 origin = worldMat * vec4(0.0, 0.0, 0.0, 1.0);
         if (uSwayAmt > 0.001) {
