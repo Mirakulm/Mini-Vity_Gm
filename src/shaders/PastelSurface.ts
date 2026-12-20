@@ -93,19 +93,22 @@ export function createTerrainMaterial(
         float ndl = max(0.0, diff);
         float sunLit = sampleSunShadow(vShadow, ndl);
 
-        // Bright healing RO Pastel warm/cool shading without blowing out whites
-        float lightBand = sunLit * smoothstep(-0.16, 0.66, diff);
-        vec3 coolShadow = mix(uBounceCool * 0.78, uBounceWarm * 0.84, sat(N.y * 0.5 + 0.5));
-        vec3 ambient = mix(coolShadow, vec3(0.72, 0.80, 0.92), 0.34);
-        vec3 lit = base * mix(ambient, uKeyColor * 0.98, 0.20 + 0.80 * lightBand);
+        // Rich RO-style warm sun vs cool ambient shadow contrast (eliminates chalky flat wash)
+        float lightBand = sunLit * smoothstep(-0.18, 0.58, diff);
+        vec3 coolShadow = mix(uBounceCool * 0.62, uBounceWarm * 0.72, sat(N.y * 0.5 + 0.5));
+        vec3 ambient = mix(coolShadow, vec3(0.46, 0.56, 0.74), 0.18 - 0.10 * uMood);
+        float dayBaseFloor = mix(0.22, 0.08, uMood);
+        vec3 lit = base * mix(ambient, uKeyColor * (1.06 + 0.08 * uMood), dayBaseFloor + (1.0 - dayBaseFloor) * lightBand);
 
         // Gentle sun specular sheen on smooth stones/meadow slopes
         vec3 halfVec = normalize(uKeyDir - ray);
         float spec = pow(sat(dot(N, halfVec)), 18.0);
-        lit += uKeyColor * spec * 0.045 * sunLit;
+        lit += uKeyColor * spec * 0.055 * sunLit;
 
-        lit += evalPointLights(base, vPos, N);
+        lit += evalPointLights(base * 1.18, vPos, N);
         lit = applyPastelFog(lit, vPos, ray, dist);
+        // Subtle filmic highlight rolloff keeps dusk embers & sunlit stone crisp
+        lit = lit / (vec3(1.0) + max(vec3(0.0), lit - vec3(0.78)) * 0.42);
 
         gl_FragColor = vec4(lit, 1.0);
         #include <colorspace_fragment>
@@ -324,6 +327,290 @@ export function createWildflowerMaterial(env: PastelEnvUniforms): THREE.ShaderMa
         col *= mix(uBounceWarm * 0.92, uKeyColor * 1.08, 0.48 + 0.52 * sunLit);
         col = applyPastelFog(col, vPos, ray, dist);
         gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+export function createPlazaDecalMaterial(
+  env: PastelEnvUniforms,
+  plazaTex: THREE.Texture,
+  hearthPos: THREE.Vector3,
+): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      ...env,
+      uPlazaMap: { value: plazaTex },
+      uHearthPos: { value: hearthPos.clone() },
+    },
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+    vertexShader: /* glsl */ `
+      uniform mat4 uShadowMatrix;
+      varying vec3 vPos, vShadow;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vPos = wp.xyz;
+        vShadow = (uShadowMatrix * wp).xyz * 0.5 + 0.5;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      ${PASTEL_COMMON_GLSL}
+      ${SHARED_POINT_LIGHTS_GLSL}
+      uniform sampler2D uPlazaMap;
+      uniform vec3 uHearthPos;
+      varying vec3 vPos, vShadow;
+      varying vec2 vUv;
+
+      void main() {
+        vec4 tex = texture2D(uPlazaMap, vUv);
+        if (tex.a < 0.03) discard;
+
+        vec3 delta = vPos - cameraPosition;
+        float dist = length(delta);
+        vec3 ray = delta / max(dist, 0.0001);
+        vec3 N = vec3(0.0, 1.0, 0.0);
+
+        // Soft feathered rim so stone circle hugs grass organically
+        float rFromCenter = length(vUv - vec2(0.5)) * 2.0;
+        float rimFade = smoothstep(1.0, 0.87, rFromCenter);
+        float alpha = tex.a * rimFade;
+        if (alpha < 0.02) discard;
+
+        float diff = dot(N, uKeyDir);
+        float sunLit = sampleSunShadow(vShadow, max(0.0, diff));
+        float lightBand = sunLit * smoothstep(-0.1, 0.6, diff);
+
+        // Stronger warm/cool mood contrast + campfire radial amber falloff
+        vec3 coolShadow = mix(uBounceCool * 0.54, uBounceWarm * 0.64, 0.45);
+        vec3 ambient = mix(coolShadow, vec3(0.56, 0.62, 0.72), 0.16 - 0.10 * uMood);
+        float baseFloor = mix(0.32, 0.10, uMood);
+        vec3 lit = tex.rgb * mix(ambient, uKeyColor * (1.02 + 0.08 * uMood), baseFloor + (1.0 - baseFloor) * lightBand);
+
+        // Dramatic radial campfire light pool + slight outer plaza vignette (like Stitch dusk art!)
+        float hearthDist = length(vPos.xz - uHearthPos.xz);
+        float flicker = 0.94 + 0.06 * sin(uTime * 6.5) * cos(uTime * 4.1);
+        float innerWarm = exp(-hearthDist * hearthDist * 0.036) * flicker;
+        lit += tex.rgb * vec3(1.25, 0.56, 0.16) * innerWarm * mix(0.36, 1.35, uMood);
+        lit *= mix(1.0, mix(0.64, 1.08, smoothstep(10.5, 1.8, hearthDist)), uMood * 0.68);
+
+        lit += evalPointLights(tex.rgb * 1.1, vPos, N) * 0.55;
+        lit = applyPastelFog(lit, vPos, ray, dist);
+        lit = lit / (vec3(1.0) + max(vec3(0.0), lit - vec3(0.84)) * 0.36);
+
+        gl_FragColor = vec4(lit, alpha);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+export function createDioramaSpriteMaterial(
+  env: PastelEnvUniforms,
+  map: THREE.Texture,
+  options: { sway?: number; glowBias?: number; instanced?: boolean; doubleSide?: boolean } = {},
+): THREE.ShaderMaterial {
+  const swayAmt = options.sway ?? 0;
+  const glowBias = options.glowBias ?? 0;
+  const isInstanced = Boolean(options.instanced);
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      ...env,
+      uSpriteMap: { value: map },
+      uSwayAmt: { value: swayAmt },
+      uGlowBias: { value: glowBias },
+    },
+    side: options.doubleSide === false ? THREE.FrontSide : THREE.DoubleSide,
+    alphaTest: 0.34,
+    transparent: false,
+    depthWrite: true,
+    vertexShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uSwayAmt;
+      varying vec2 vUv;
+      varying vec3 vPos;
+      varying float vShadeVar;
+
+      void main() {
+        vUv = uv;
+        vec3 localPos = position;
+        float heightFactor = sat(uv.y);
+        ${isInstanced ? 'mat4 worldMat = modelMatrix * instanceMatrix;' : 'mat4 worldMat = modelMatrix;'}
+        vec4 origin = worldMat * vec4(0.0, 0.0, 0.0, 1.0);
+        if (uSwayAmt > 0.001) {
+          float wave = 0.7 * sin(uTime * 1.7 + origin.x * 0.42 + origin.z * 0.37)
+                     + 0.3 * sin(uTime * 2.9 - origin.x * 0.7);
+          localPos.x += wave * uSwayAmt * heightFactor * heightFactor;
+        }
+        vec4 wp = worldMat * vec4(localPos, 1.0);
+        vPos = wp.xyz;
+        vShadeVar = 0.92 + 0.14 * fract(sin(dot(origin.xz, vec2(12.9898, 78.233))) * 43758.5453);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      ${PASTEL_COMMON_GLSL}
+      ${SHARED_POINT_LIGHTS_GLSL}
+      uniform sampler2D uSpriteMap;
+      uniform float uGlowBias;
+      varying vec2 vUv;
+      varying vec3 vPos;
+      varying float vShadeVar;
+
+      void main() {
+        vec4 tex = texture2D(uSpriteMap, vUv);
+        if (tex.a < 0.34) discard;
+
+        vec3 delta = vPos - cameraPosition;
+        float dist = length(delta);
+        vec3 ray = delta / max(dist, 0.0001);
+
+        // Preserve painterly hand-painted daylight beauty while honoring Dusk twilight & campfire glow
+        vec3 base = tex.rgb * vShadeVar;
+        float sunSide = sat(vUv.x * 0.55 + vUv.y * 0.55 - 0.15);
+        vec3 dayTint = mix(vec3(0.95, 0.98, 1.0), vec3(1.06, 1.02, 0.95), sunSide);
+        vec3 duskTint = mix(vec3(0.50, 0.39, 0.58), vec3(1.02, 0.73, 0.54), sunSide);
+        vec3 lit = base * mix(dayTint, duskTint, uMood);
+
+        // Warm emissive windows/lanterns/runes boost softly at dusk!
+        float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+        float warmGlow = sat((tex.r - tex.b * 0.85) * 1.6) * smoothstep(0.52, 0.92, luma);
+        float cyanGlow = sat((tex.b + tex.g * 0.65 - tex.r * 1.45) * 1.5) * smoothstep(0.42, 0.85, luma);
+        lit += tex.rgb * warmGlow * mix(0.18, 0.95, uMood) * (0.4 + uGlowBias);
+        lit += tex.rgb * cyanGlow * (0.28 + 0.55 * uMood) * uGlowBias;
+
+        // Campfire & lantern point-light spill onto painted wood, stone & foliage!
+        lit += evalPointLights(base * 0.95, vPos, vec3(0.0, 0.55, 0.83)) * mix(0.42, 1.15, uMood);
+        lit = applyPastelFog(lit, vPos, ray, dist);
+        lit = lit / (vec3(1.0) + max(vec3(0.0), lit - vec3(0.86)) * 0.32);
+
+        gl_FragColor = vec4(lit, 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+export function createContactShadowMaterial(env: PastelEnvUniforms): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...env },
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uMood;
+      varying vec2 vUv;
+      void main() {
+        float d = length((vUv - vec2(0.5)) * 2.0);
+        float a = smoothstep(1.0, 0.16, d);
+        vec3 col = mix(vec3(0.18, 0.25, 0.28), vec3(0.12, 0.08, 0.20), uMood);
+        gl_FragColor = vec4(col, a * a * mix(0.38, 0.58, uMood));
+      }
+    `,
+  });
+}
+
+export function createPortalVortexMaterial(env: PastelEnvUniforms): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...env },
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uMood;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = (vUv - vec2(0.5, 0.48)) * vec2(2.08, 2.0);
+        float r = length(p);
+        if (r > 1.0) discard;
+        float ang = atan(p.y, p.x);
+
+        float swirlA = sin(ang * 3.0 - uTime * 2.6 + r * 8.5);
+        float swirlB = cos(ang * 5.0 - uTime * 1.8 + r * 12.0 - swirlA * 0.8);
+        float bands = smoothstep(-0.2, 0.85, swirlA * 0.55 + swirlB * 0.45);
+        float core = exp(-r * r * 5.5);
+        float rim = smoothstep(0.62, 0.90, r) * smoothstep(1.0, 0.86, r);
+        float mask = smoothstep(1.0, 0.72, r);
+
+        vec3 deepIndigo = vec3(0.03, 0.20, 0.44);
+        vec3 cyanGlow = vec3(0.14, 0.82, 0.98);
+        vec3 aquaCore = vec3(0.76, 0.98, 1.0);
+
+        vec3 col = mix(deepIndigo, cyanGlow, bands * 0.78 + rim * 0.65);
+        col = mix(col, aquaCore, core * 0.72 + rim * 0.35);
+        float pulse = 0.92 + 0.08 * sin(uTime * 3.4);
+        col *= pulse * mix(1.0, 1.24, uMood);
+
+        gl_FragColor = vec4(col, mask * (0.86 + 0.14 * core));
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+export function createCampFlameMaterial(env: PastelEnvUniforms): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...env },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uMood;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv;
+        float sway = sin(uTime * 7.2 + p.y * 8.5) * 0.08 * p.y
+                   + sin(uTime * 11.4 + p.y * 13.0) * 0.035 * p.y;
+        float x = (p.x - 0.5 + sway) * (1.75 + p.y * 1.9);
+        float y = p.y;
+
+        float body = 1.0 - smoothstep(0.0, 0.62 * (1.0 - y * 0.82), abs(x));
+        float vert = smoothstep(0.0, 0.12, y) * smoothstep(1.0, 0.18, y + 0.14 * sin(uTime * 9.0 + x * 4.0));
+        float tongue = body * vert;
+        if (tongue < 0.02) discard;
+
+        vec3 outer = vec3(1.0, 0.30, 0.06);
+        vec3 mid = vec3(1.0, 0.72, 0.18);
+        vec3 core = vec3(1.0, 0.98, 0.76);
+        vec3 col = mix(outer, mid, smoothstep(0.18, 0.58, tongue));
+        col = mix(col, core, smoothstep(0.55, 0.92, tongue * (1.1 - y * 0.6)));
+        col *= mix(0.88, 1.32, uMood);
+
+        gl_FragColor = vec4(col * tongue, tongue * 0.92);
         #include <colorspace_fragment>
       }
     `,

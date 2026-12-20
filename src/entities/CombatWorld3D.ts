@@ -2198,17 +2198,17 @@ export class CombatWorld3D {
       });
     }
 
-    // Camp NPC Tags
+    // Camp NPC Tags (slim gilded badges without chunky emojis)
     for (const npc of this.npcs) {
       if (Math.hypot(npc.x - h.x, npc.z - h.z) <= 24) {
         this.worldTags.push({
           wx: npc.x,
-          wy: npc.y + 2.65,
+          wy: npc.y + 2.8,
           wz: npc.z,
-          text: npc.id === 'ellie' ? `💬 ${npc.name}` : `🤝 ${npc.name}`,
-          bgColor: 'rgba(15, 23, 42, 0.84)',
-          borderColor: npc.id === 'ellie' ? '#fde047' : '#5eead4',
-          textColor: '#fef9c3',
+          text: npc.id === 'ellie' ? `◆ ${npc.name}` : `◇ ${npc.name}`,
+          bgColor: 'rgba(30, 22, 34, 0.64)',
+          borderColor: npc.id === 'ellie' ? 'rgba(240, 185, 90, 0.78)' : 'rgba(110, 231, 210, 0.74)',
+          textColor: '#fff6e0',
         });
       }
     }
@@ -2220,8 +2220,8 @@ export class CombatWorld3D {
           wx: cr.x,
           wy: cr.y + 2.35,
           wz: cr.z,
-          text: cr.activated ? `✦ ${cr.label} 已共鳴` : `🔮 ${cr.label} (點擊/按F)`,
-          bgColor: cr.activated ? 'rgba(6, 78, 59, 0.82)' : 'rgba(59, 7, 100, 0.86)',
+          text: cr.activated ? `✦ ${cr.label} 已共鳴` : `◆ ${cr.label} (點擊/按F)`,
+          bgColor: cr.activated ? 'rgba(6, 78, 59, 0.72)' : 'rgba(59, 7, 100, 0.76)',
           borderColor: cr.activated ? '#4ade80' : '#c084fc',
           textColor: cr.activated ? '#bbf7d0' : '#f3e8ff',
         });
@@ -2229,15 +2229,15 @@ export class CombatWorld3D {
     }
 
     for (const portal of cfg.portals) {
-      if (Math.hypot(portal.x - h.x, portal.z - h.z) <= 22) {
+      if (Math.hypot(portal.x - h.x, portal.z - h.z) <= 24) {
         const py = getWalkableHeight(portal.x, portal.z);
         this.worldTags.push({
           wx: portal.x,
-          wy: py + 2.55,
+          wy: py + (cfg.id === 'southwind' ? 5.65 : 2.55),
           wz: portal.z,
-          text: `🌀 ${portal.label}`,
-          bgColor: 'rgba(15, 23, 42, 0.82)',
-          borderColor: '#7dd3fc',
+          text: `✦ ${portal.label}`,
+          bgColor: 'rgba(18, 30, 48, 0.68)',
+          borderColor: 'rgba(125, 211, 252, 0.85)',
           textColor: '#e0f2fe',
         });
       }

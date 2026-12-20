@@ -61,6 +61,7 @@ import {
   createZoneGroundTexture,
 } from '../shaders/PastelGroundPainter';
 import { SakuraPetalBatch, StarGlowBatch } from './ParticleBatches';
+import { SouthwindCamp25D } from './SouthwindCamp25D';
 import type { ZoneId } from '../types';
 
 interface DynamicLamp {
@@ -316,6 +317,13 @@ export class SouthwindHighlands {
     this.buildAnimatedLandmarks(cfg);
     this.buildVegetation(cfg);
 
+    if (cfg.id === 'southwind') {
+      const camp25d = new SouthwindCamp25D(this.env, cfg.portals);
+      this.scene.add(camp25d.group);
+      this.zoneObjects.push(camp25d.group);
+      this.zoneDisposables.push(camp25d);
+    }
+
     // 4. Update Seal & Particle Batch Theme
     (this.sealMesh.material as THREE.MeshBasicMaterial).color.setHex(cfg.arch.sealHex);
     this.petals.setTheme(cfg.vegetation.petalCols, cfg.particleRise);
@@ -483,94 +491,77 @@ export class SouthwindHighlands {
       const cx = CAMP_CENTER_X;
       const cz = CAMP_CENTER_Z;
       const cy = getTerrainHeight(cx, cz);
-
-      // Stone hearth ring & roaring orange embers campfire at (-32, 38)
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2;
-        b.box(cx + Math.cos(a) * 1.05, cy + 0.18, cz + Math.sin(a) * 1.05, 0.45, 0.34, 0.38, stoneMid, KIND_STONE, 0.05, a);
-      }
-      b.beam([cx - 0.65, cy + 0.18, cz - 0.35], [cx + 0.65, cy + 0.42, cz + 0.35], 0.14, 0.12, woodDark, 6, KIND_WOOD);
-      b.beam([cx + 0.65, cy + 0.18, cz - 0.35], [cx - 0.65, cy + 0.42, cz + 0.35], 0.14, 0.12, woodDark, 6, KIND_WOOD);
-      b.crystal(cx, cy + 0.85, cz, 0.34, 0.72, 0xff6b1a, 0xfff3a1, KIND_CRYSTAL, 6);
-
-      // 5 Carved timber log seats around campfire ring (inspired by Stitch concept art)
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 + 0.52;
-        const sx = cx + Math.cos(a) * 2.55;
-        const sz = cz + Math.sin(a) * 2.55;
-        const sy = getTerrainHeight(sx, sz);
-        b.cyl(sx, sy, sz, 0.34, 0.32, 0.46, woodDark, 8, KIND_WOOD);
-        b.cyl(sx, sy + 0.46, sz, 0.33, 0.33, 0.06, 0xecd0a8, 8, KIND_WOOD);
-      }
-
-      // Warm cozy Explorer Pavilion / Tent beside Recruiter (-39.5, 32.5)
-      const tx = cx - 7.5;
-      const tz = cz - 5.5;
+      const tx = cx - 8.4;
+      const tz = cz - 4.2;
       const ty = getTerrainHeight(tx, tz);
-      b.push(tx, ty, tz, 0.42);
-      b.box(0, 0.08, 0, 5.2, 0.2, 4.4, woodLight, KIND_WOOD, 0.04);
-      for (const px of [-2.2, 2.2]) {
-        for (const pz of [-1.8, 1.8]) {
-          b.cyl(px, 0.18, pz, 0.15, 0.13, 2.6, woodDark, 6, KIND_WOOD);
+
+      if (cfg.id !== 'southwind') {
+        // Stone hearth ring & roaring orange embers campfire at (-32, 38)
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2;
+          b.box(cx + Math.cos(a) * 1.05, cy + 0.18, cz + Math.sin(a) * 1.05, 0.45, 0.34, 0.38, stoneMid, KIND_STONE, 0.05, a);
         }
-      }
-      // Coral-rose warm pavilion canopy with gold finial
-      b.lathe(
-        0,
-        2.7,
-        0,
-        [
-          [0, 3.45, 3.05, 0, 0, 0xe87b76],
-          [0.95, 2.2, 1.95, 0, 0, 0xffc6b8],
-          [1.85, 0.16, 0.16, 0, 0, goldTrim],
-        ],
-        6,
-        0xf49d92,
-        KIND_STONE,
-      );
-      // Warm hanging string-light lanterns along the front eaves
-      for (let i = -2; i <= 2; i++) {
-        const lx = i * 0.88;
-        const sag = Math.abs(i) === 2 ? 0.12 : Math.abs(i) === 1 ? 0.05 : 0;
-        b.crystal(lx, 2.52 - sag, 1.96, 0.11, 0.14, 0xffb347, 0xfff5c0, KIND_RUNE, 5);
-        b.crystal(lx, 2.52 - sag, -1.96, 0.11, 0.14, 0xffb347, 0xfff5c0, KIND_RUNE, 5);
-      }
-      // Supply wooden crate & twin oak barrels with iron hoops beside pavilion
-      b.box(-3.2, 0.42, 0.9, 0.85, 0.84, 0.85, woodLight, KIND_WOOD, 0.03, 0.18);
-      b.box(-3.2, 0.42, 0.9, 0.89, 0.1, 0.89, woodDark, KIND_WOOD, 0.01, 0.18);
-      for (const [bx, bz, bh] of [
-        [3.15, 0.75, 0.92],
-        [3.35, -0.22, 0.78],
-      ] as const) {
-        b.cyl(bx, 0, bz, 0.36, 0.34, bh, woodDark, 8, KIND_WOOD);
-        b.cyl(bx, bh * 0.22, bz, 0.38, 0.38, 0.08, 0x5c6675, 8, KIND_STONE);
-        b.cyl(bx, bh * 0.72, bz, 0.38, 0.38, 0.08, 0x5c6675, 8, KIND_STONE);
-      }
-      b.pop();
+        b.beam([cx - 0.65, cy + 0.18, cz - 0.35], [cx + 0.65, cy + 0.42, cz + 0.35], 0.14, 0.12, woodDark, 6, KIND_WOOD);
+        b.beam([cx + 0.65, cy + 0.18, cz - 0.35], [cx - 0.65, cy + 0.42, cz + 0.35], 0.14, 0.12, woodDark, 6, KIND_WOOD);
+        b.crystal(cx, cy + 0.85, cz, 0.34, 0.72, 0xff6b1a, 0xfff3a1, KIND_CRYSTAL, 6);
 
-      // Bounty Notice Board beside Ellie (-24.5, 33.0)
-      const nx = cx + 7.5;
-      const nz = cz - 5.0;
-      const ny = getTerrainHeight(nx, nz);
-      b.push(nx, ny, nz, -0.45);
-      b.cyl(-1.05, 0, 0, 0.13, 0.11, 2.2, woodDark, 6, KIND_WOOD);
-      b.cyl(1.05, 0, 0, 0.13, 0.11, 2.2, woodDark, 6, KIND_WOOD);
-      b.box(0, 1.55, 0, 2.4, 1.3, 0.16, woodLight, KIND_WOOD, 0.03);
-      b.box(0, 2.32, 0, 2.75, 0.22, 0.45, 0x4ca6d8, KIND_STONE, 0.02);
-      b.box(-0.55, 1.58, 0.11, 0.72, 0.65, 0.04, 0xfef3c7, KIND_STONE, 0.01);
-      b.box(0.55, 1.52, 0.11, 0.72, 0.75, 0.04, 0xe0f2fe, KIND_STONE, 0.01);
-      b.pop();
+        // 5 Carved timber log seats around campfire ring
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * Math.PI * 2 + 0.52;
+          const sx = cx + Math.cos(a) * 2.55;
+          const sz = cz + Math.sin(a) * 2.55;
+          const sy = getTerrainHeight(sx, sz);
+          b.cyl(sx, sy, sz, 0.34, 0.32, 0.46, woodDark, 8, KIND_WOOD);
+          b.cyl(sx, sy + 0.46, sz, 0.33, 0.33, 0.06, 0xecd0a8, 8, KIND_WOOD);
+        }
 
-      // Perimeter Camp Fence Lantern Posts
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * Math.PI * 2 + 0.3;
-        const fx = cx + Math.cos(a) * (CAMP_SAFE_RADIUS - 0.8);
-        const fz = cz + Math.sin(a) * (CAMP_SAFE_RADIUS - 0.8);
-        if (Math.hypot(fx - (cx + 8), fz - (cz - 4)) < 4.5) continue; // Keep road entrance wide open!
-        const fy = getTerrainHeight(fx, fz);
-        b.cyl(fx, fy, fz, 0.14, 0.12, 1.35, woodDark, 6, KIND_WOOD);
-        if (i % 2 === 0) {
-          b.box(fx, fy + 1.48, fz, 0.36, 0.36, 0.36, 0xfbbf24, KIND_RUNE, 0.03);
+        // Warm cozy Explorer Pavilion / Tent beside Recruiter (-39.5, 32.5)
+        b.push(cx - 7.5, getTerrainHeight(cx - 7.5, cz - 5.5), cz - 5.5, 0.42);
+        b.box(0, 0.08, 0, 5.2, 0.2, 4.4, woodLight, KIND_WOOD, 0.04);
+        for (const px of [-2.2, 2.2]) {
+          for (const pz of [-1.8, 1.8]) {
+            b.cyl(px, 0.18, pz, 0.15, 0.13, 2.6, woodDark, 6, KIND_WOOD);
+          }
+        }
+        b.lathe(
+          0,
+          2.7,
+          0,
+          [
+            [0, 3.45, 3.05, 0, 0, 0xe87b76],
+            [0.95, 2.2, 1.95, 0, 0, 0xffc6b8],
+            [1.85, 0.16, 0.16, 0, 0, goldTrim],
+          ],
+          6,
+          0xf49d92,
+          KIND_STONE,
+        );
+        b.pop();
+
+        // Bounty Notice Board beside Ellie (-24.5, 33.0)
+        const nx = cx + 7.5;
+        const nz = cz - 5.0;
+        const ny = getTerrainHeight(nx, nz);
+        b.push(nx, ny, nz, -0.45);
+        b.cyl(-1.05, 0, 0, 0.13, 0.11, 2.2, woodDark, 6, KIND_WOOD);
+        b.cyl(1.05, 0, 0, 0.13, 0.11, 2.2, woodDark, 6, KIND_WOOD);
+        b.box(0, 1.55, 0, 2.4, 1.3, 0.16, woodLight, KIND_WOOD, 0.03);
+        b.box(0, 2.32, 0, 2.75, 0.22, 0.45, 0x4ca6d8, KIND_STONE, 0.02);
+        b.box(-0.55, 1.58, 0.11, 0.72, 0.65, 0.04, 0xfef3c7, KIND_STONE, 0.01);
+        b.box(0.55, 1.52, 0.11, 0.72, 0.75, 0.04, 0xe0f2fe, KIND_STONE, 0.01);
+        b.pop();
+
+        // Perimeter Camp Fence Lantern Posts
+        for (let i = 0; i < 8; i++) {
+          const a = (i / 8) * Math.PI * 2 + 0.3;
+          const fx = cx + Math.cos(a) * (CAMP_SAFE_RADIUS - 0.8);
+          const fz = cz + Math.sin(a) * (CAMP_SAFE_RADIUS - 0.8);
+          if (Math.hypot(fx - (cx + 8), fz - (cz - 4)) < 4.5) continue;
+          const fy = getTerrainHeight(fx, fz);
+          b.cyl(fx, fy, fz, 0.14, 0.12, 1.35, woodDark, 6, KIND_WOOD);
+          if (i % 2 === 0) {
+            b.box(fx, fy + 1.48, fz, 0.36, 0.36, 0.36, 0xfbbf24, KIND_RUNE, 0.03);
+          }
         }
       }
 
@@ -579,18 +570,18 @@ export class SouthwindHighlands {
         x: cx,
         y: cy + 1.75,
         z: cz,
-        r: 22.0,
-        color: [1.0, 0.62, 0.24],
-        power: 1.48,
+        r: 25.0,
+        color: [1.0, 0.56, 0.20],
+        power: 1.95,
         phase: 0.9,
       });
       this.dynamicLamps.push({
         x: tx,
-        y: ty + 2.5,
+        y: ty + 2.8,
         z: tz,
-        r: 14.5,
-        color: [1.0, 0.74, 0.36],
-        power: 0.95,
+        r: 16.0,
+        color: [1.0, 0.72, 0.34],
+        power: 1.15,
         phase: 2.1,
       });
     }
@@ -724,14 +715,26 @@ export class SouthwindHighlands {
     // --- 7. Warp Portal Pedestals ---
     for (const portal of cfg.portals) {
       const pY = getWalkableHeight(portal.x, portal.z);
-      b.push(portal.x, pY, portal.z);
-      b.cyl(0, 0, 0, 2.0, 1.8, 0.16, stoneMid, 12, KIND_STONE);
-      b.torus(0, 0.18, 0, 1.72, 0.08, goldTrim, KIND_GOLD, 24, 6, 'xz');
-      for (const side of [-1, 1]) {
-        b.box(side * 1.55, 0.85, -0.35, 0.36, 1.55, 0.36, stoneLight, KIND_STONE, 0.04);
-        b.crystal(side * 1.55, 1.88, -0.35, 0.2, 0.4, portal.colorHex, 0xffffff, KIND_CRYSTAL, 6);
+      if (cfg.id !== 'southwind') {
+        b.push(portal.x, pY, portal.z);
+        b.cyl(0, 0, 0, 2.0, 1.8, 0.16, stoneMid, 12, KIND_STONE);
+        b.torus(0, 0.18, 0, 1.72, 0.08, goldTrim, KIND_GOLD, 24, 6, 'xz');
+        for (const side of [-1, 1]) {
+          b.box(side * 1.55, 0.85, -0.35, 0.36, 1.55, 0.36, stoneLight, KIND_STONE, 0.04);
+          b.crystal(side * 1.55, 1.88, -0.35, 0.2, 0.4, portal.colorHex, 0xffffff, KIND_CRYSTAL, 6);
+        }
+        b.pop();
+      } else {
+        this.dynamicLamps.push({
+          x: portal.x,
+          y: pY + 2.4,
+          z: portal.z + 0.5,
+          r: 13.0,
+          color: [0.22, 0.86, 1.0],
+          power: 1.05,
+          phase: 3.3,
+        });
       }
-      b.pop();
     }
 
     // --- 8. Blessing Buff Shrine Pedestal ---
@@ -879,6 +882,7 @@ export class SouthwindHighlands {
       if (Math.hypot(tx - ALTAR_X, tz - ALTAR_Z) < ALTAR_ARENA_RADIUS + 2.0) continue;
       if (Math.hypot(tx - RUINS_CENTER_X, tz - RUINS_CENTER_Z) < RUINS_RADIUS - 1.5) continue;
       if (cfg.safeCampCenter && Math.hypot(tx - CAMP_CENTER_X, tz - CAMP_CENTER_Z) < CAMP_SAFE_RADIUS + 0.5) continue;
+      if (cfg.id === 'southwind' && tx > -54 && tx < 26 && tz > -12 && tz < 56) continue;
       if (Math.hypot(tx - LANDMARK_X, tz - LANDMARK_Z) < 6.5) continue;
       const [, ny] = getTerrainNormal(tx, tz);
       if (ny < 0.85) continue;

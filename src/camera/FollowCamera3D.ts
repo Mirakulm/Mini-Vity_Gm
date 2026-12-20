@@ -107,12 +107,12 @@ export class FollowCamera3D {
       focusSpeed = 3.6;
     } else {
       goalYaw = -0.20;
-      goalPitch = isPortrait ? 0.60 : 0.56;
-      goalDist = this.combatDist * (isPortrait ? 1.22 : 1.0);
-      goalFov = isPortrait ? 58 : 46;
+      goalPitch = isPortrait ? 0.48 : 0.40;
+      goalDist = (this.combatDist + 1.0) * (isPortrait ? 1.24 : 1.02);
+      goalFov = isPortrait ? 58 : 48;
       this.targetFocus.set(
         focusWorldPos.x + lookLeadX * 1.05,
-        focusWorldPos.y + 1.08,
+        focusWorldPos.y + 1.55,
         focusWorldPos.z + lookLeadZ * 1.05,
       );
       // < 0.85s crisp damped pull-in from Title Screen -> 2.5D combat framing
