@@ -365,69 +365,129 @@ export class SoundManager {
   }
 
   /**
-   * Dual-layer hit SFX: low-frequency thump + high-frequency transient crisp snap
-   * with slight random pitch variation (0.92~1.09) to eliminate listener fatigue.
+   * 4-layer juicy ARPG hit SFX: sub-bass chest thump + mid punch meat (phone-audible!)
+   * + weapon-flavored crisp transient + pentatonic combo escalation + crit metallic ring.
    */
-  playHit(heavy = false, crit = false): void {
+  playHit(
+    heavy = false,
+    crit = false,
+    combo = 0,
+    weapon: 'blade' | 'arrow' | 'magic' | 'dagger' | 'holy' = 'blade',
+  ): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const nowMs = performance.now();
-    if (nowMs - this.lastHitSfxAt < 26) return;
+    if (nowMs - this.lastHitSfxAt < 28) return;
     this.lastHitSfxAt = nowMs;
 
     const t = this.ctx.currentTime;
-    const pitch = 0.92 + Math.random() * 0.17;
+    const jitter = 0.94 + Math.random() * 0.13;
+    const pentSteps = [1.0, 1.122, 1.26, 1.498, 1.682, 2.0];
+    const comboMult = combo > 0 ? pentSteps[Math.min(combo, 25) % pentSteps.length] * (1 + Math.min(0.18, combo * 0.006)) : 1.0;
 
-    // Layer 1: Low-frequency impact punch
-    const low = this.ctx.createOscillator();
-    const lowGain = this.ctx.createGain();
-    low.type = heavy ? 'triangle' : 'sine';
-    low.frequency.setValueAtTime((heavy ? 185 : 150) * pitch, t);
-    low.frequency.exponentialRampToValueAtTime(40, t + (heavy ? 0.13 : 0.08));
-    lowGain.gain.setValueAtTime(heavy ? 0.42 : 0.28, t);
-    lowGain.gain.exponentialRampToValueAtTime(0.0001, t + (heavy ? 0.14 : 0.09));
-    low.connect(lowGain);
-    lowGain.connect(this.sfxGain);
-    low.start(t);
-    low.stop(t + 0.15);
+    // Layer 1: Sub-bass body thump (meaty weight)
+    const sub = this.ctx.createOscillator();
+    const subGain = this.ctx.createGain();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime((heavy || crit ? 195 : 158) * jitter, t);
+    sub.frequency.exponentialRampToValueAtTime(36, t + (heavy || crit ? 0.15 : 0.095));
+    subGain.gain.setValueAtTime(crit ? 0.56 : heavy ? 0.48 : 0.34, t);
+    subGain.gain.exponentialRampToValueAtTime(0.0001, t + (heavy || crit ? 0.16 : 0.105));
+    sub.connect(subGain);
+    subGain.connect(this.sfxGain);
+    sub.start(t);
+    sub.stop(t + 0.17);
 
-    // Layer 2: High-frequency crisp transient snap
-    this.playFilteredNoise(
-      this.sfxGain,
-      t,
-      heavy ? 0.08 : 0.045,
-      2600 * pitch,
-      'bandpass',
-      heavy ? 0.26 : 0.18
-    );
+    // Layer 2: Mid-range punch meat (cuts cleanly through phone speakers)
+    const punch = this.ctx.createOscillator();
+    const punchGain = this.ctx.createGain();
+    punch.type = weapon === 'magic' || weapon === 'holy' ? 'sine' : 'triangle';
+    punch.frequency.setValueAtTime((heavy ? 360 : 310) * jitter, t);
+    punch.frequency.exponentialRampToValueAtTime(92, t + 0.068);
+    punchGain.gain.setValueAtTime(crit ? 0.30 : 0.22, t);
+    punchGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
+    punch.connect(punchGain);
+    punchGain.connect(this.sfxGain);
+    punch.start(t);
+    punch.stop(t + 0.085);
 
-    if (crit || heavy) {
-      this.playTone(this.sfxGain, 'sine', (crit ? 1380 : 980) * pitch, t, 0.11, 0.14);
+    // Layer 3: Weapon-flavored crisp transient snap
+    if (weapon === 'arrow') {
+      this.playFilteredNoise(this.sfxGain, t, 0.055, 1900 * jitter, 'bandpass', 0.26);
+      this.playTone(this.sfxGain, 'triangle', 680 * jitter, t, 0.045, 0.14);
+    } else if (weapon === 'dagger') {
+      this.playFilteredNoise(this.sfxGain, t, 0.048, 4400 * jitter, 'highpass', 0.28);
+      this.playFilteredNoise(this.sfxGain, t + 0.018, 0.04, 3100 * jitter, 'bandpass', 0.18);
+    } else if (weapon === 'magic') {
+      this.playFilteredNoise(this.sfxGain, t, 0.09, 2800 * jitter, 'bandpass', 0.16);
+      this.playTone(this.sfxGain, 'sine', 784 * comboMult * jitter, t, 0.14, 0.12);
+    } else if (weapon === 'holy') {
+      this.playTone(this.sfxGain, 'triangle', 587.33 * jitter, t, 0.20, 0.14);
+      this.playTone(this.sfxGain, 'sine', 1174.66 * jitter, t + 0.01, 0.24, 0.11);
+    } else {
+      // Heavy steel blade crunch + faint sword ring
+      this.playFilteredNoise(this.sfxGain, t, heavy ? 0.085 : 0.055, 2600 * jitter, 'bandpass', heavy ? 0.32 : 0.24);
+      this.playTone(this.sfxGain, 'triangle', 1420 * jitter, t, 0.06, 0.09);
     }
+
+    // Layer 4: Juicy Crit / Combo shimmer ring!
+    if (crit) {
+      const fBase = 1046.5 * Math.min(1.45, 0.96 + Math.min(combo, 18) * 0.022);
+      this.playTone(this.sfxGain, 'triangle', fBase, t, 0.14, 0.20);
+      this.playTone(this.sfxGain, 'sine', fBase * 1.5, t + 0.018, 0.20, 0.16);
+      this.playFilteredNoise(this.sfxGain, t, 0.095, 5200, 'highpass', 0.18);
+    } else if (heavy) {
+      this.playTone(this.sfxGain, 'sine', 880 * jitter, t, 0.12, 0.12);
+    }
+  }
+
+  /** Crisp celebratory kill pop / pack clear bell harmonic */
+  playKill(isBoss = false): void {
+    if (!this.ctx || !this.sfxGain || this.muted) return;
+    const t = this.ctx.currentTime;
+    if (isBoss) {
+      this.playBossKillFanfare();
+      return;
+    }
+    this.playKick(this.sfxGain, t, 0.32);
+    this.playFilteredNoise(this.sfxGain, t, 0.09, 3400, 'highpass', 0.14);
+    this.playTone(this.sfxGain, 'sine', 987.77, t, 0.14, 0.11);
+    this.playTone(this.sfxGain, 'triangle', 1479.98, t + 0.045, 0.19, 0.10);
+  }
+
+  /** Subtle warm turf/leather footstep tap synced to running strides */
+  playFootstep(running = true): void {
+    if (!this.ctx || !this.sfxGain || this.muted) return;
+    const t = this.ctx.currentTime;
+    const p = 0.88 + Math.random() * 0.24;
+    this.playFilteredNoise(this.sfxGain, t, running ? 0.036 : 0.028, (running ? 760 : 580) * p, 'bandpass', running ? 0.065 : 0.04);
   }
 
   playSlash(comboStep: number): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    const pitch = 0.94 + comboStep * 0.07 + Math.random() * 0.05;
-    this.playFilteredNoise(this.sfxGain, t, 0.085, 1900 * pitch, 'bandpass', 0.16);
+    const pitch = 0.92 + comboStep * 0.09 + Math.random() * 0.05;
+    // Two-stage whistling air whoosh + sharp steel draw sheen
+    this.playFilteredNoise(this.sfxGain, t, 0.10, 1750 * pitch, 'bandpass', 0.22);
+    this.playFilteredNoise(this.sfxGain, t + 0.025, 0.065, 3800 * pitch, 'highpass', 0.14);
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(520 * pitch, t);
-    osc.frequency.exponentialRampToValueAtTime(210 * pitch, t + 0.08);
-    gain.gain.setValueAtTime(0.11, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(620 * pitch, t);
+    osc.frequency.exponentialRampToValueAtTime(195 * pitch, t + 0.09);
+    gain.gain.setValueAtTime(0.14, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
     osc.connect(gain);
     gain.connect(this.sfxGain);
     osc.start(t);
-    osc.stop(t + 0.09);
+    osc.stop(t + 0.10);
   }
 
   playDodge(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    this.playFilteredNoise(this.sfxGain, t, 0.11, 3000, 'highpass', 0.15);
-    this.playTone(this.sfxGain, 'sine', 660, t, 0.08, 0.09);
+    this.playFilteredNoise(this.sfxGain, t, 0.13, 2800, 'bandpass', 0.20);
+    this.playTone(this.sfxGain, 'sine', 680, t, 0.09, 0.11);
+    this.playTone(this.sfxGain, 'triangle', 1020, t + 0.03, 0.09, 0.06);
   }
 
   /** Skill 1: Wind dash + crisp crystalline "叮！" chime on impact */
