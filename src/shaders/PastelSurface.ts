@@ -94,16 +94,16 @@ export function createTerrainMaterial(
         float cloud = sampleCloudShadow(vPos.xz);
         float sunLit = sampleSunShadow(vShadow, ndl) * cloud;
 
-        // Rich cinematic RO warm/cool shading with subtle grounded contrast
-        float lightBand = sunLit * smoothstep(-0.14, 0.64, diff);
-        vec3 coolShadow = mix(uBounceCool * 0.66, uBounceWarm * 0.76, sat(N.y * 0.5 + 0.5));
-        vec3 ambient = mix(coolShadow, vec3(0.62, 0.74, 0.90), 0.30);
-        vec3 lit = base * mix(ambient, uKeyColor * 1.04, 0.18 + 0.82 * lightBand);
+        // Rich cinematic RO warm-sun / deep cool-shadow contrast for real 3D relief
+        float lightBand = sunLit * smoothstep(-0.18, 0.58, diff);
+        vec3 coolShadow = mix(uBounceCool * 0.44, uBounceWarm * 0.56, sat(N.y * 0.5 + 0.5));
+        vec3 ambient = mix(coolShadow, vec3(0.46, 0.56, 0.72), 0.28);
+        vec3 lit = base * mix(ambient, uKeyColor * 1.10, 0.10 + 0.90 * lightBand);
 
         // Micro specular sparkle on sunlit flagstones & dewy slopes
         vec3 halfVec = normalize(uKeyDir - ray);
-        float spec = pow(sat(dot(N, halfVec)), 22.0);
-        lit += uKeyColor * spec * 0.065 * sunLit;
+        float spec = pow(sat(dot(N, halfVec)), 26.0);
+        lit += uKeyColor * spec * 0.11 * sunLit;
 
         lit += evalPointLights(base, vPos, N);
         lit = applyPastelFog(lit, vPos, ray, dist);
@@ -204,29 +204,29 @@ export function createSculptMaterial(
             }
           }
 
-          // Gentle upward-facing hemisphere AO so bases sit solidly on terrain
-          float hemiAo = 0.84 + 0.16 * sat(N.y * 0.5 + 0.5);
-          float lightBand = sunLit * smoothstep(-0.14, 0.64, diff);
-          vec3 ambient = mix(uBounceCool * 0.62, uBounceWarm * 0.78, N.y * 0.45 + 0.55) * hemiAo;
+          // Rich upward-facing hemisphere AO so structures & trees ground heavily into terrain
+          float hemiAo = 0.70 + 0.30 * sat(N.y * 0.5 + 0.5);
+          float lightBand = sunLit * smoothstep(-0.18, 0.58, diff);
+          vec3 ambient = mix(uBounceCool * 0.44, uBounceWarm * 0.58, N.y * 0.45 + 0.55) * hemiAo;
           vec3 halfVec = normalize(uKeyDir - ray);
-          float spec = pow(sat(dot(N, halfVec)), 28.0);
+          float spec = pow(sat(dot(N, halfVec)), 30.0);
 
           if (kind == 2.0) {
-            // Sculpted Gold / Brass trim with sky sheen band
+            // Sculpted Antique Gold / Brass trim with crisp sheen band
             float refY = reflect(ray, N).y;
             float sheenBand = pow(sat(1.0 - abs(refY - 0.34)), 5.0);
-            lit = base * (0.52 + 0.38 * lightBand + 0.56 * sheenBand) + uKeyColor * spec * 0.78 + base * rim * 0.36;
+            lit = base * (0.42 + 0.44 * lightBand + 0.58 * sheenBand) + uKeyColor * spec * 0.85 + base * rim * 0.34;
           } else if (kind == 4.0 || kind == 5.0) {
-            // Fluffy Sakura blossoms & spring foliage with backlit translucency
-            float wrap = sat(diff * 0.48 + 0.52);
-            vec3 crownLift = mix(base * 0.72, base * 1.14, sat(N.y * 0.55 + 0.45));
-            lit = crownLift * mix(ambient * 0.86, uKeyColor * 1.04, wrap * (0.36 + 0.64 * sunLit));
-            lit += base * (rim * 0.24 + pow(sat(dot(ray, uKeyDir)), 4.0) * 0.18);
+            // Lush Sakura blossoms & foliage with deep underside shadow & sunlit rim translucency
+            float wrap = sat(diff * 0.52 + 0.48);
+            vec3 crownLift = mix(base * 0.56, base * 1.12, sat(N.y * 0.55 + 0.45));
+            lit = crownLift * mix(ambient * 0.76, uKeyColor * 1.08, wrap * (0.24 + 0.76 * sunLit));
+            lit += base * (rim * 0.24 + pow(sat(dot(ray, uKeyDir)), 4.0) * 0.20);
           } else {
             // Stone (0) & Wood (1): grounded sunlit relief & cool rim
-            lit = base * mix(ambient * 0.78, uKeyColor * 1.02, 0.18 + 0.82 * lightBand);
-            lit += uKeyColor * spec * 0.08 * sunLit;
-            lit += mix(uBounceCool, uKeyColor, sat(diff * 0.8 + 0.5)) * rim * 0.11;
+            lit = base * mix(ambient * 0.68, uKeyColor * 1.08, 0.10 + 0.90 * lightBand);
+            lit += uKeyColor * spec * 0.12 * sunLit;
+            lit += mix(uBounceCool, uKeyColor, sat(diff * 0.8 + 0.5)) * rim * 0.14;
           }
 
           lit += evalPointLights(base, vPos, N);
@@ -294,12 +294,12 @@ export function createWindGrassMaterial(env: PastelEnvUniforms): THREE.ShaderMat
         vec3 ray = delta / max(dist, 0.0001);
 
         float sunLit = sampleSunShadow(vShadow, 0.75) * sampleCloudShadow(vPos.xz);
-        vec3 rootCol = vCol * 0.66;
-        vec3 tipCol = mix(vCol * 1.24, vec3(0.88, 0.98, 0.56), 0.38);
+        vec3 rootCol = vCol * 0.48;
+        vec3 tipCol = mix(vCol * 1.16, vec3(0.84, 0.90, 0.56), 0.28);
         vec3 base = mix(rootCol, tipCol, vTip);
 
-        vec3 ambient = mix(uBounceCool * 0.76, uBounceWarm * 0.94, 0.62);
-        vec3 lit = base * mix(ambient, uKeyColor * 1.12, 0.36 + 0.64 * sunLit);
+        vec3 ambient = mix(uBounceCool * 0.52, uBounceWarm * 0.72, 0.58);
+        vec3 lit = base * mix(ambient, uKeyColor * 1.08, 0.22 + 0.78 * sunLit);
         // Translucent sunlit tip glow
         float sss = pow(sat(dot(ray, uSunDir)), 4.0) * vTip * sunLit;
         lit += uSunColor * sss * 0.22;

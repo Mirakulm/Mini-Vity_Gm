@@ -131,12 +131,12 @@ export class V3Renderer {
       uniforms: {
         tScene: { value: null },
         tBloom: { value: null },
-        uBloomStrength: { value: 0.28 },
-        uVignette: { value: 0.14 },
+        uBloomStrength: { value: 0.22 },
+        uVignette: { value: 0.24 },
         uTexel: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
-        uSaturation: { value: 1.24 },
-        uContrast: { value: 1.06 },
-        uSharpen: { value: 0.36 },
+        uSaturation: { value: 1.04 },
+        uContrast: { value: 1.13 },
+        uSharpen: { value: 0.34 },
       },
       depthTest: false,
       depthWrite: false,
@@ -153,7 +153,7 @@ export class V3Renderer {
         varying vec2 vUv;
         void main() {
           vec3 base = texture2D(tScene, vUv).rgb;
-          // Crisp 5-tap unsharp mask so zoomed-in characters, magic circles & terrain props stay razor sharp
+          // Crisp 5-tap unsharp mask so zoomed-in illustrated characters & terrain props stay ink-sharp
           vec3 blur4 = (
             texture2D(tScene, vUv + vec2(uTexel.x, 0.0)).rgb +
             texture2D(tScene, vUv - vec2(uTexel.x, 0.0)).rgb +
@@ -163,13 +163,18 @@ export class V3Renderer {
           vec3 sharp = clamp(base + (base - blur4) * uSharpen, 0.0, 1.0);
           vec3 bloom = texture2D(tBloom, vUv).rgb;
           vec3 col = sharp + bloom * uBloomStrength;
-          // High-saturation vibrant anime fantasy grading
+          // Soft ACES-inspired highlight roll-off so sunlit yellow ground never blows out
+          col = col / (col * 0.16 + 0.90);
+          // Warm parchment sunlit highlights + cool slate-sepia shadow split toning (classic RO depth)
           float luma = dot(col, vec3(0.299, 0.587, 0.114));
+          vec3 shTint = vec3(0.92, 0.94, 1.04);
+          vec3 hiTint = vec3(1.05, 1.01, 0.93);
+          col *= mix(shTint, hiTint, smoothstep(0.18, 0.80, luma));
           col = mix(vec3(luma), col, uSaturation);
-          col = (col - 0.5) * uContrast + 0.5;
-          // Soft warm/cool radial cinematic vignette
+          col = (col - 0.5) * uContrast + 0.49;
+          // Soft cinematic radial vignette anchoring attention on the party
           vec2 q = vUv - 0.5;
-          float vig = 1.0 - smoothstep(0.36, 0.88, dot(q, q) * 1.65) * uVignette;
+          float vig = 1.0 - smoothstep(0.32, 0.86, dot(q, q) * 1.72) * uVignette;
           col *= vig;
           gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
         }
@@ -374,7 +379,7 @@ export class V3Renderer {
     // 2. Extract bright magic circles, spell cores & crystals at 1/4 res (high threshold avoids smearing actors!)
     this.postQuad.material = this.brightMat;
     this.brightMat.uniforms.tScene.value = sRT.texture;
-    this.brightMat.uniforms.uThreshold.value = this.qualityTier === 2 ? 0.89 : 0.93;
+    this.brightMat.uniforms.uThreshold.value = this.qualityTier === 2 ? 1.02 : 1.06;
     this.gl.setRenderTarget(bA);
     this.gl.render(this.postScene, this.postCam);
 
@@ -396,7 +401,7 @@ export class V3Renderer {
     this.postQuad.material = this.compMat;
     this.compMat.uniforms.tScene.value = sRT.texture;
     this.compMat.uniforms.tBloom.value = bA.texture;
-    this.compMat.uniforms.uBloomStrength.value = this.qualityTier === 2 ? 0.30 : 0.22;
+    this.compMat.uniforms.uBloomStrength.value = this.qualityTier === 2 ? 0.22 : 0.16;
     this.gl.setRenderTarget(null);
     this.gl.render(this.postScene, this.postCam);
   }

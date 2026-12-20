@@ -59,12 +59,12 @@ export const EYE_COLOR_SWATCHES: Array<{ hex: string; label: string }> = [
 
 export function createDefaultAppearances(): Record<HeroClassId, HeroAppearance> {
   return {
-    knight: { gender: 'male', hairStyle: 'short', hairColor: '#f2b84b', skinTone: '#f5cfa9', eyeStyle: 'heroic', eyeColor: '#38bdf8' },
-    mage: { gender: 'female', hairStyle: 'long', hairColor: '#a855f7', skinTone: '#fde6d6', eyeStyle: 'gentle', eyeColor: '#8b5cf6' },
-    archer: { gender: 'female', hairStyle: 'ponytail', hairColor: '#34d399', skinTone: '#f5cfa9', eyeStyle: 'bright', eyeColor: '#10b981' },
-    assassin: { gender: 'male', hairStyle: 'spiky', hairColor: '#23293a', skinTone: '#eab78f', eyeStyle: 'sharp', eyeColor: '#e11d48' },
-    priest: { gender: 'female', hairStyle: 'wavy', hairColor: '#e2e8f0', skinTone: '#fde6d6', eyeStyle: 'gentle', eyeColor: '#f59e0b' },
-    ninja: { gender: 'male', hairStyle: 'ponytail', hairColor: '#38bdf8', skinTone: '#f5cfa9', eyeStyle: 'sharp', eyeColor: '#38bdf8' },
+    knight: { gender: 'male', hairStyle: 'short', hairColor: '#d8c08e', skinTone: '#f5cfa9', eyeStyle: 'heroic', eyeColor: '#5c4b3a' },
+    mage: { gender: 'female', hairStyle: 'long', hairColor: '#968da8', skinTone: '#f5cfa9', eyeStyle: 'gentle', eyeColor: '#6d5e7a' },
+    archer: { gender: 'female', hairStyle: 'ponytail', hairColor: '#d9be83', skinTone: '#f5cfa9', eyeStyle: 'bright', eyeColor: '#6a5338' },
+    assassin: { gender: 'male', hairStyle: 'spiky', hairColor: '#6e493a', skinTone: '#eab78f', eyeStyle: 'sharp', eyeColor: '#5e3d2e' },
+    priest: { gender: 'female', hairStyle: 'wavy', hairColor: '#bc8f69', skinTone: '#f5cfa9', eyeStyle: 'gentle', eyeColor: '#7a5a3a' },
+    ninja: { gender: 'female', hairStyle: 'ponytail', hairColor: '#453935', skinTone: '#f5cfa9', eyeStyle: 'sharp', eyeColor: '#4a362a' },
   };
 }
 
@@ -87,13 +87,13 @@ export function computeAppearanceShaderParams(appear: HeroAppearance): {
   const skin = hexToRgbTuple(appear.skinTone);
   // Relative to default peach skin (#f5cfa9)
   const skinMul: [number, number, number] = [
-    Math.max(0.62, Math.min(1.18, skin[0] / 0.96)),
-    Math.max(0.54, Math.min(1.18, skin[1] / 0.81)),
-    Math.max(0.45, Math.min(1.25, skin[2] / 0.66)),
+    Math.max(0.68, Math.min(1.12, skin[0] / 0.96)),
+    Math.max(0.62, Math.min(1.12, skin[1] / 0.81)),
+    Math.max(0.55, Math.min(1.18, skin[2] / 0.66)),
   ];
   const hairTint = hexToRgbTuple(appear.hairColor);
   const rimTint: [number, number, number] =
-    appear.gender === 'female' ? [1.0, 0.72, 0.92] : [0.55, 0.92, 1.0];
+    appear.gender === 'female' ? [0.98, 0.88, 0.72] : [0.82, 0.88, 0.96];
   return { skinMul, hairTint, rimTint };
 }
 

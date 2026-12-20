@@ -505,6 +505,19 @@ const BOSS_ELEM_VFX: Record<
   neutral: { hex: 0xf59e0b, coreHex: 0xffffff, color: '#fde68a', lightRgb: [1.0, 0.84, 0.42], chargeName: '王者破陣' },
 };
 
+/** Refined hand-painted classic RO palette per job (matches reference illustration — zero neon glare) */
+const RO_CLASS_VFX: Record<
+  HeroClassId,
+  { primary: number; secondary: number; accent: number; starPts: number; labelColor: string; rgb: [number, number, number] }
+> = {
+  knight:   { primary: 0xd4a857, secondary: 0x6b7c96, accent: 0xf5e6c8, starPts: 4, labelColor: '#f5dfb0', rgb: [0.92, 0.78, 0.46] },
+  mage:     { primary: 0x8f7fa8, secondary: 0xd4b26a, accent: 0xefe7d6, starPts: 8, labelColor: '#e2d5f0', rgb: [0.76, 0.66, 0.86] },
+  archer:   { primary: 0x7b9664, secondary: 0xd4b068, accent: 0xf4ebd6, starPts: 6, labelColor: '#cfe0b4', rgb: [0.68, 0.80, 0.56] },
+  priest:   { primary: 0xe2c06b, secondary: 0xc996a0, accent: 0xfff8ea, starPts: 8, labelColor: '#f7e5b4', rgb: [1.0, 0.92, 0.72] },
+  assassin: { primary: 0xb35247, secondary: 0x6e6560, accent: 0xd9c2a3, starPts: 6, labelColor: '#e6b2a6', rgb: [0.85, 0.46, 0.42] },
+  ninja:    { primary: 0xc86446, secondary: 0x5c6b82, accent: 0xf2e3c6, starPts: 5, labelColor: '#f0baa0', rgb: [0.88, 0.56, 0.42] },
+};
+
 export interface CombatEvents {
   onCameraImpulse: (power: number, fovKick?: number) => void;
   onZoneChanged?: (zoneId: ZoneId) => void;
@@ -867,9 +880,9 @@ export class CombatWorld3D {
       map: sprites.shadowTex,
       transparent: true,
       depthWrite: false,
-      opacity: 0.72,
+      opacity: 0.78,
     });
-    this.shadowMesh = new THREE.InstancedMesh(shadGeo, shadMat, 64);
+    this.shadowMesh = new THREE.InstancedMesh(shadGeo, shadMat, 160);
     this.shadowMesh.name = 'ActorContactShadows';
     this.shadowMesh.frustumCulled = false;
     this.shadowMesh.renderOrder = 1;
@@ -2736,19 +2749,19 @@ export class CombatWorld3D {
             ally.action = 'skill';
             ally.actionDuration = 0.48;
             ally.actionTimer = 0.48;
-            const elemHex = ELEMENT_META[getHeroClassDef(ally.classId).defaultElement].hex;
+            const aVfx = RO_CLASS_VFX[ally.classId];
             if (ally.classId === 'knight') {
-              this.spawnMagicCircle(ally.x, ally.z, 3.8, 0xfb923c, 0xfef08a, 0.75, 2.2, 6);
-              this.rings.push({ x: ally.x, z: ally.z, r0: 0.4, r1: 4.4, width: 0.6, hex: 0xfb923c, age: 0, duration: 0.38 });
-              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 怒爆!', color: '#fdba74' });
+              this.spawnMagicCircle(ally.x, ally.z, 3.8, aVfx.primary, aVfx.secondary, 0.78, 1.9, 4);
+              this.rings.push({ x: ally.x, z: ally.z, r0: 0.4, r1: 4.4, width: 0.62, hex: aVfx.primary, age: 0, duration: 0.38 });
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 怒爆!', color: aVfx.labelColor });
               for (const m of this.monsters) {
                 if (m.alive && Math.hypot(m.x - ally.x, m.z - ally.z) <= 4.8) {
                   this.damageMonster(m, allyPower * 1.4, true, (m.x - ally.x) / 3, (m.z - ally.z) / 3, 4.2, 2.2, 0, 'fire', true, false, 'fire', allyLv);
                 }
               }
             } else if (ally.classId === 'archer') {
-              this.spawnMagicCircle(ally.x, ally.z, 2.6, 0x34d399, 0xfef08a, 0.6, 2.4, 6);
-              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 散射箭雨!', color: '#6ee7b7' });
+              this.spawnMagicCircle(ally.x, ally.z, 2.6, aVfx.primary, aVfx.accent, 0.65, 2.1, 6);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 散射箭雨!', color: aVfx.labelColor });
               const baseAng = Math.atan2(ally.dirZ, ally.dirX);
               for (const off of [-0.16, 0, 0.16]) {
                 this.spawnProjectile({
@@ -2766,13 +2779,13 @@ export class CombatWorld3D {
                   heavy: off === 0,
                   elem: 'wind',
                   roElem: 'wind',
-                  hex: 0x34d399,
-                  coreHex: 0xfef08a,
+                  hex: aVfx.primary,
+                  coreHex: aVfx.accent,
                 });
               }
             } else if (ally.classId === 'mage') {
-              this.spawnMagicCircle(target.x, target.z, 3.3, 0xfb923c, 0xfef08a, 0.85, 2.6, 8);
-              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 星火爆炎!', color: '#fcd34d' });
+              this.spawnMagicCircle(target.x, target.z, 3.4, aVfx.primary, aVfx.secondary, 0.88, 2.0, 8);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 星火爆炎!', color: aVfx.labelColor });
               this.spawnProjectile({
                 kind: 'bolt',
                 fromAlly: true,
@@ -2789,14 +2802,14 @@ export class CombatWorld3D {
                 elem: 'fire',
                 roElem: 'fire',
                 isMagic: true,
-                hex: 0xfb923c,
-                coreHex: 0xfef08a,
+                hex: 0xd98a4a,
+                coreHex: aVfx.accent,
                 splashRadius: 2.9,
                 homingId: target.id,
               });
             } else if (ally.classId === 'priest') {
-              this.spawnMagicCircle(target.x, target.z, 3.0, 0xfef08a, 0x38bdf8, 0.8, 2.2, 8);
-              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 聖光審判!', color: '#fef08a' });
+              this.spawnMagicCircle(target.x, target.z, 3.1, aVfx.primary, aVfx.secondary, 0.85, 1.8, 8);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 聖光審判!', color: aVfx.labelColor });
               this.spawnProjectile({
                 kind: 'holy_spear',
                 fromAlly: true,
@@ -2814,14 +2827,14 @@ export class CombatWorld3D {
                 elem: 'thunder',
                 roElem: 'holy',
                 isMagic: true,
-                hex: 0xfef08a,
-                coreHex: 0xffffff,
+                hex: aVfx.primary,
+                coreHex: aVfx.accent,
                 splashRadius: 2.2,
                 homingId: target.id,
               });
             } else if (ally.classId === 'ninja') {
-              this.spawnMagicCircle(ally.x, ally.z, 2.6, 0x38bdf8, 0xc084fc, 0.65, 2.8, 6);
-              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 風魔雙鏢!', color: '#7dd3fc' });
+              this.spawnMagicCircle(ally.x, ally.z, 2.7, aVfx.primary, aVfx.secondary, 0.72, 2.4, 5);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 風魔雙鏢!', color: aVfx.labelColor });
               const baseAng = Math.atan2(ally.dirZ, ally.dirX);
               for (const off of [-0.18, 0.18]) {
                 this.spawnProjectile({
@@ -2838,14 +2851,14 @@ export class CombatWorld3D {
                   dmg: allyPower * 0.95,
                   elem: 'water',
                   roElem: 'water',
-                  hex: 0x38bdf8,
-                  coreHex: 0xe0f2fe,
+                  hex: aVfx.primary,
+                  coreHex: aVfx.accent,
                   piercing: true,
                 });
               }
             } else {
-              this.spawnMagicCircle(target.x, target.z, 2.8, elemHex, 0xf43f5e, 0.65, 3.0, 6);
-              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 音速十字斬!', color: '#fda4af' });
+              this.spawnMagicCircle(target.x, target.z, 2.8, aVfx.primary, aVfx.secondary, 0.72, 2.6, 6);
+              this.overlay.spawnDamage(ally.x, ally.y + 2.4, ally.z, 0, { label: '✦ 音速十字斬!', color: aVfx.labelColor });
               const aimAng = Math.atan2(ally.dirZ, ally.dirX);
               this.slashes.push({
                 cx: ally.x + ally.dirX * 0.9,
@@ -2857,8 +2870,8 @@ export class CombatWorld3D {
                 sweepAng: 2.8,
                 tiltX: 0.35,
                 tiltZ: -0.35,
-                innerHex: 0xffffff,
-                outerHex: elemHex,
+                innerHex: aVfx.accent,
+                outerHex: aVfx.primary,
                 age: 0,
                 duration: 0.26,
               });
@@ -4047,6 +4060,7 @@ export class CombatWorld3D {
     const sweep = step === 3 && h.classId === 'knight' ? Math.PI * 1.98 : Math.PI * 1.12;
     const startAng = step === 3 && h.classId === 'knight' ? aimAng : aimAng - sweep * 0.5;
 
+    const mVfx = RO_CLASS_VFX[h.classId];
     if (isDualCross) {
       // Twin-dagger / Kunai X-cross diagonal slashes!
       this.slashes.push({
@@ -4059,8 +4073,8 @@ export class CombatWorld3D {
         sweepAng: 2.3,
         tiltX: 0.62,
         tiltZ: -0.52,
-        innerHex: step === 3 ? 0xf5d0fe : 0x67e8f9,
-        outerHex: h.classId === 'assassin' ? 0xa855f7 : elemMeta.hex,
+        innerHex: mVfx.accent,
+        outerHex: mVfx.primary,
         age: 0,
         duration: step === 3 ? 0.28 : 0.2,
       });
@@ -4074,16 +4088,16 @@ export class CombatWorld3D {
         sweepAng: 2.3,
         tiltX: -0.62,
         tiltZ: 0.52,
-        innerHex: 0xffffff,
-        outerHex: elemMeta.hex,
+        innerHex: 0xfff8ea,
+        outerHex: mVfx.secondary,
         age: 0,
         duration: step === 3 ? 0.3 : 0.22,
       });
       if (step === 3) {
-        this.spawnAfterimage(h.classId === 'assassin' ? [0.76, 0.45, 1.0] : [0.35, 0.92, 1.0], 0.34, 'attack');
+        this.spawnAfterimage(mVfx.rgb, 0.34, 'attack');
       }
     } else {
-      // Heavy Knight Sweeping Crescent Blade!
+      // Heavy Knight Sweeping Brass-Steel Crescent Blade!
       const tiltX = step === 1 ? 0.34 : step === 2 ? -0.34 : 0.1;
       const tiltZ = step === 1 ? -0.24 : step === 2 ? 0.24 : -0.1;
       this.slashes.push({
@@ -4096,8 +4110,8 @@ export class CombatWorld3D {
         sweepAng: sweep,
         tiltX,
         tiltZ,
-        innerHex: step === 3 ? 0xfff3a6 : 0x76f6ff,
-        outerHex: elemMeta.hex,
+        innerHex: mVfx.accent,
+        outerHex: mVfx.primary,
         age: 0,
         duration: step === 3 ? 0.34 : 0.24,
       });
@@ -4112,8 +4126,8 @@ export class CombatWorld3D {
           sweepAng: sweep * 0.86,
           tiltX: -tiltX * 0.6,
           tiltZ: -tiltZ * 0.6,
-          innerHex: 0xffffff,
-          outerHex: 0xfde047,
+          innerHex: 0xfff8ea,
+          outerHex: mVfx.secondary,
           age: 0,
           duration: 0.22,
         });
@@ -4492,10 +4506,11 @@ export class CombatWorld3D {
       });
     }
 
-    this.world.addTransientLight(h.x, h.y + 1.5, h.z, 13.5, elemMeta.lightRgb, 1.3);
-    const mcOuter = id === 5 ? 0xffdf00 : elemMeta.hex;
-    const mcInner = id === 5 ? elemMeta.hex : 0x00e5ff;
-    this.spawnMagicCircle(h.x, h.z, id === 5 ? 6.4 : 4.2, mcOuter, mcInner, id === 5 ? 2.1 : 1.15, id === 5 ? 2.4 : 1.6, id === 5 ? 12 : 8);
+    const clsVfx = RO_CLASS_VFX[h.classId];
+    this.world.addTransientLight(h.x, h.y + 1.5, h.z, 13.0, clsVfx.rgb, 1.15);
+    const mcOuter = id === 5 ? clsVfx.accent : clsVfx.primary;
+    const mcInner = id === 5 ? clsVfx.primary : clsVfx.secondary;
+    this.spawnMagicCircle(h.x, h.z, id === 5 ? 6.2 : 4.1, mcOuter, mcInner, id === 5 ? 2.0 : 1.15, id === 5 ? 2.0 : 1.4, clsVfx.starPts);
 
     if (sk.type === 'buff') {
       h.actionKey = 'skill';
@@ -4508,7 +4523,7 @@ export class CombatWorld3D {
         label: sk.name,
         remaining: duration,
         duration,
-        color: elemMeta.color,
+        color: clsVfx.labelColor,
         atkPct: sk.damageKind === 'physical' ? 0.16 + skLv * 0.02 : 0.08,
         matkPct: sk.damageKind === 'magical' ? 0.18 + skLv * 0.02 : 0.08,
         aspdPct: 0.22 + skLv * 0.015,
@@ -4518,9 +4533,9 @@ export class CombatWorld3D {
         kyrieShield: isShield ? Math.round(h.maxHp * 0.35) : 0,
         cdRateBonus: 0.12,
       });
-      this.rings.push({ x: h.x, z: h.z, r0: 0.4, r1: 3.9, width: 0.56, hex: elemMeta.hex, age: 0, duration: 0.44 });
-      this.emitSparkBurst(h.x, h.y + 1.2, h.z, 26, elemMeta.hex, 0xffffff);
-      this.overlay.spawnDamage(h.x, h.y + 2.9, h.z, 0, { label: `${sk.icon} ${sk.name} Lv.${skLv}!`, color: elemMeta.color });
+      this.rings.push({ x: h.x, z: h.z, r0: 0.4, r1: 3.9, width: 0.56, hex: clsVfx.primary, age: 0, duration: 0.44 });
+      this.emitSparkBurst(h.x, h.y + 1.2, h.z, 24, clsVfx.primary, clsVfx.accent);
+      this.overlay.spawnDamage(h.x, h.y + 2.9, h.z, 0, { label: `${sk.icon} ${sk.name} Lv.${skLv}!`, color: clsVfx.labelColor });
       return;
     }
 
@@ -4528,7 +4543,7 @@ export class CombatWorld3D {
       h.state = 'skill2';
       h.actionKey = 'skill';
       h.stateTimer = 0;
-      h.stateDuration = 0.42;
+      h.stateDuration = 0.44;
       this.sound.playLevelUp();
       const target = this.findNearestEnemy(h.x, h.z, 10);
       const sx = target ? target.x : h.x;
@@ -4536,6 +4551,9 @@ export class CombatWorld3D {
       const hasEternal = p.affixSet.has('pr_eternal_sanct');
       const healVal = Math.max(85, Math.round(h.maxHp * (0.14 + skLv * 0.015) * p.potionHealBonus));
       h.hp = Math.min(h.maxHp, h.hp + healVal);
+      for (const ally of this.companions) {
+        if (!ally.downed) ally.hp = Math.min(ally.maxHp, ally.hp + Math.round(healVal * 0.85));
+      }
       this.overlay.spawnDamage(h.x, h.y + 2.6, h.z, healVal, { heal: true });
       this.sanctuaries.push({
         x: sx,
@@ -4547,7 +4565,8 @@ export class CombatWorld3D {
         healAmt: Math.round(healVal * 0.42),
         dmg: powerBase * 0.55,
       });
-      this.rings.push({ x: sx, z: sz, r0: 0.5, r1: hasEternal ? 6.2 : 4.8, width: 0.65, hex: 0xfef08a, age: 0, duration: 0.48 });
+      this.pillars.push({ x: h.x, y: h.y, z: h.z, height: 11, radius: 1.05, hex: clsVfx.primary, age: 0, duration: 0.52 });
+      this.rings.push({ x: sx, z: sz, r0: 0.5, r1: hasEternal ? 6.2 : 4.8, width: 0.65, hex: clsVfx.primary, age: 0, duration: 0.5 });
       return;
     }
 
@@ -4565,7 +4584,7 @@ export class CombatWorld3D {
       this.activeDashIsMagic = isMagic;
       this.skill1TrailAccum = 0.04;
       this.sound.playSkill1Dash();
-      this.rings.push({ x: h.x, z: h.z, r0: 0.5, r1: 3.1, width: 0.5, hex: elemMeta.hex, age: 0, duration: 0.35 });
+      this.rings.push({ x: h.x, z: h.z, r0: 0.5, r1: 3.1, width: 0.5, hex: clsVfx.primary, age: 0, duration: 0.35 });
       return;
     }
 
@@ -4574,21 +4593,160 @@ export class CombatWorld3D {
       h.actionKey = 'skill';
       h.stateTimer = 0;
       h.stateDuration = 0.46;
-      this.sound.playSkill2Charge();
       const target = this.findNearestEnemy(h.x, h.z, 13);
-      if (sk.id.includes('shower') || sk.id.includes('storm') || p.affixSet.has('ar_star_rain')) {
-        const ax = target ? target.x : h.x + h.dirX * 4.5;
-        const az = target ? target.z : h.z + h.dirZ * 4.5;
-        this.arrowRains.push({
-          x: ax,
-          z: az,
-          radius: p.affixSet.has('ar_star_rain') ? 5.6 : 4.4,
-          timer: 2.8,
-          tickTimer: 0.14,
-          dmg: powerBase * 0.44,
-          roElem: sk.element,
+      const aimAng = Math.atan2(target ? target.z - h.z : h.dirZ, target ? target.x - h.x : h.dirX);
+      const tx = target ? target.x : h.x + Math.cos(aimAng) * 5.0;
+      const tz = target ? target.z : h.z + Math.sin(aimAng) * 5.0;
+
+      if (h.classId === 'knight') {
+        // Knight: Heavy Brass-Gold Broadsword Cleave Arcs + Ground Breaker Shockwave!
+        this.sound.playSlash(3);
+        this.events.onCameraImpulse(0.22, 0.45);
+        this.slashes.push({
+          cx: h.x + h.dirX * 1.1,
+          cy: h.y + 1.18,
+          cz: h.z + h.dirZ * 1.1,
+          radius: 4.5,
+          width: 1.38,
+          startAng: aimAng - 1.55,
+          sweepAng: 3.1,
+          tiltX: 0.28,
+          tiltZ: -0.22,
+          innerHex: clsVfx.accent,
+          outerHex: clsVfx.primary,
+          age: 0,
+          duration: 0.34,
         });
+        this.slashes.push({
+          cx: h.x + h.dirX * 0.9,
+          cy: h.y + 1.0,
+          cz: h.z + h.dirZ * 0.9,
+          radius: 3.8,
+          width: 0.9,
+          startAng: aimAng - 1.25,
+          sweepAng: 2.5,
+          tiltX: -0.22,
+          tiltZ: 0.18,
+          innerHex: 0xffffff,
+          outerHex: clsVfx.secondary,
+          age: 0,
+          duration: 0.28,
+        });
+        this.rings.push({ x: tx, z: tz, r0: 0.4, r1: 4.9, width: 0.72, hex: clsVfx.primary, age: 0, duration: 0.42 });
+        this.emitSparkBurst(tx, getWalkableHeight(tx, tz) + 0.9, tz, 28, clsVfx.primary, clsVfx.accent);
+        for (const m of this.monsters) {
+          if (!m.alive) continue;
+          const d = Math.hypot(m.x - h.x, m.z - h.z);
+          if (d <= 5.6) {
+            this.damageMonster(m, powerBase, true, (m.x - h.x) / (d || 1), (m.z - h.z) / (d || 1), 5.6, 2.8, 0.05, visElem, false, false, sk.element);
+          }
+        }
+        return;
       }
+
+      if (h.classId === 'archer') {
+        // Archer: 5-Arrow Feathered Volley Fan + Arrow Rain + Falcon Dive!
+        this.sound.playSlash(1);
+        for (const off of [-0.30, -0.15, 0, 0.15, 0.30]) {
+          this.spawnProjectile({
+            kind: 'arrow',
+            x: h.x + Math.cos(aimAng + off) * 0.85,
+            y: h.y + 1.25,
+            z: h.z + Math.sin(aimAng + off) * 0.85,
+            dirX: Math.cos(aimAng + off),
+            dirZ: Math.sin(aimAng + off),
+            speed: 31,
+            maxAge: 0.92,
+            dmg: powerBase * 0.56,
+            heavy: off === 0,
+            elem: 'wind',
+            roElem: sk.element,
+            hex: clsVfx.primary,
+            coreHex: clsVfx.accent,
+            piercing: off === 0,
+          });
+        }
+        this.arrowRains.push({ x: tx, z: tz, radius: 4.4, timer: 2.6, tickTimer: 0.15, dmg: powerBase * 0.42, roElem: sk.element });
+        this.falconStrikes.push({ x: h.x, y: h.y + 3.5, z: h.z, tx, tz, age: 0, duration: 0.44, hit: false, dmg: powerBase * 0.95 });
+        return;
+      }
+
+      if (h.classId === 'ninja') {
+        // Ninja: 5 Spinning Iron-Vermilion Huuma Shuriken Fan!
+        this.sound.playSlash(2);
+        for (const off of [-0.36, -0.18, 0, 0.18, 0.36]) {
+          this.spawnProjectile({
+            kind: 'shuriken',
+            x: h.x + Math.cos(aimAng + off) * 0.8,
+            y: h.y + 1.15,
+            z: h.z + Math.sin(aimAng + off) * 0.8,
+            dirX: Math.cos(aimAng + off),
+            dirZ: Math.sin(aimAng + off),
+            speed: 25,
+            maxAge: 0.88,
+            dmg: powerBase * 0.58,
+            heavy: off === 0,
+            elem: visElem,
+            roElem: sk.element,
+            hex: clsVfx.primary,
+            coreHex: clsVfx.accent,
+            piercing: true,
+          });
+        }
+        return;
+      }
+
+      if (h.classId === 'priest') {
+        // Priest: Descending Cathedral Gold Pillar + Holy Cross Shockwave!
+        this.sound.playSkill4PillarBoom();
+        const py = getWalkableHeight(tx, tz);
+        this.pillars.push({ x: tx, y: py, z: tz, height: 15, radius: 1.45, hex: clsVfx.primary, age: 0, duration: 0.56 });
+        this.rings.push({ x: tx, z: tz, r0: 0.3, r1: 4.5, width: 0.65, hex: clsVfx.accent, age: 0, duration: 0.44 });
+        this.emitSparkBurst(tx, py + 1.0, tz, 26, clsVfx.primary, clsVfx.accent);
+        this.spawnMagicCircle(tx, tz, 4.0, clsVfx.primary, clsVfx.secondary, 1.35, 1.6, 8);
+        for (const m of this.monsters) {
+          if (m.alive && Math.hypot(m.x - tx, m.z - tz) <= 4.6) {
+            this.damageMonster(m, powerBase * 1.18, true, (m.x - tx) / 3, (m.z - tz) / 3, 4.2, 2.2, 0.05, 'thunder', true, true, 'holy');
+          }
+        }
+        return;
+      }
+
+      if (h.classId === 'assassin') {
+        // Assassin: Instant X-Cross Twin Katar Rend at Target!
+        this.sound.playSlash(3);
+        this.spawnAfterimage([0.72, 0.42, 0.38], 0.38, 'attack');
+        const ty = getWalkableHeight(tx, tz);
+        for (const sgn of [-1, 1]) {
+          this.slashes.push({
+            cx: tx,
+            cy: ty + 1.12,
+            cz: tz,
+            radius: 3.4,
+            width: 1.02,
+            startAng: aimAng - 1.35,
+            sweepAng: 2.7,
+            tiltX: 0.65 * sgn,
+            tiltZ: -0.55 * sgn,
+            innerHex: clsVfx.accent,
+            outerHex: clsVfx.primary,
+            age: 0,
+            duration: 0.28,
+          });
+        }
+        this.rings.push({ x: tx, z: tz, r0: 0.35, r1: 3.9, width: 0.52, hex: clsVfx.primary, age: 0, duration: 0.34 });
+        this.emitSparkBurst(tx, ty + 1.0, tz, 22, clsVfx.primary, clsVfx.accent);
+        for (const m of this.monsters) {
+          if (m.alive && Math.hypot(m.x - tx, m.z - tz) <= 4.2) {
+            if (sk.element === 'poison') m.poisonTimer = Math.max(m.poisonTimer, 6.0);
+            this.damageMonster(m, powerBase * 1.24, true, h.dirX, h.dirZ, 3.8, 1.8, 0.06, visElem, true, false, sk.element);
+          }
+        }
+        return;
+      }
+
+      // Mage: Astrolabe Spell Orb + Falling Sky Meteor!
+      this.sound.playSkill2Charge();
       this.orbs.push({
         x: h.x + h.dirX * 1.1,
         y: h.y + 1.35,
@@ -4608,6 +4766,9 @@ export class CombatWorld3D {
         ashSec: sk.element === 'fire' ? 5.0 : 0,
         poisonSec: sk.element === 'poison' ? 6.0 : 0,
       });
+      if (sk.element === 'fire' || sk.archetype === 'aoe_burst') {
+        this.skyMeteors.push({ x: tx, y: getWalkableHeight(tx, tz) + 12.5, z: tz, vy: -18.0, radius: 4.1, hit: false, dmg: powerBase * 0.82, roElem: sk.element });
+      }
       return;
     }
 
@@ -4641,7 +4802,7 @@ export class CombatWorld3D {
       return;
     }
 
-    // Default / Ultimate ('vortex_pillar')
+    // Ultimate ('vortex_pillar') — Completely distinct grand finale per job!
     h.state = 'skill4';
     h.actionKey = 'ultimate';
     h.stateTimer = 0;
@@ -4650,34 +4811,130 @@ export class CombatWorld3D {
     const target = this.findNearestEnemy(h.x, h.z, 12);
     const cx = target ? target.x : h.x + h.dirX * 2.5;
     const cz = target ? target.z : h.z + h.dirZ * 2.5;
+    const cy = getWalkableHeight(cx, cz);
+
+    if (h.classId === 'knight') {
+      // Knight Ultimate: Royal Bladefall Judgment (Giant Brass-Gold Pillar + Twin 360° Cleaves!)
+      this.sound.playSkill4PillarBoom();
+      this.events.onCameraImpulse(0.45, 1.1);
+      this.pillars.push({ x: cx, y: cy, z: cz, height: 18, radius: 2.35, hex: clsVfx.primary, age: 0, duration: 0.85 });
+      this.rings.push({ x: cx, z: cz, r0: 0.6, r1: 8.6, width: 1.15, hex: clsVfx.primary, age: 0, duration: 0.62 });
+      this.rings.push({ x: cx, z: cz, r0: 0.4, r1: 6.2, width: 0.85, hex: clsVfx.accent, age: 0, duration: 0.5 });
+      for (const tilt of [0.22, -0.22]) {
+        this.slashes.push({ cx, cy: cy + 1.4, cz, radius: 6.6, width: 1.65, startAng: 0, sweepAng: Math.PI * 1.98, tiltX: tilt, tiltZ: -tilt * 0.6, innerHex: clsVfx.accent, outerHex: clsVfx.primary, age: 0, duration: 0.46 });
+      }
+      this.emitSparkBurst(cx, cy + 1.3, cz, 56, clsVfx.primary, clsVfx.accent);
+      for (const m of this.monsters) {
+        if (!m.alive) continue;
+        const d = Math.hypot(m.x - cx, m.z - cz);
+        if (d <= 8.2) {
+          this.damageMonster(m, powerBase * 1.45, true, (m.x - cx) / (d || 1), (m.z - cz) / (d || 1), 7.2, 5.2, 0.09, visElem, true, false, sk.element);
+        }
+      }
+      return;
+    }
+
+    if (h.classId === 'archer') {
+      // Archer Ultimate: Sylvan Arrow Tempest + 3 Diving Golden Falcons!
+      this.sound.playSkill4Vortex();
+      this.arrowRains.push({ x: cx, z: cz, radius: 6.8, timer: 4.5, tickTimer: 0.12, dmg: powerBase * 0.52, roElem: sk.element });
+      for (let fIdx = 0; fIdx < 3; fIdx++) {
+        const a = (fIdx / 3) * Math.PI * 2;
+        this.falconStrikes.push({
+          x: cx + Math.cos(a) * 6.5,
+          y: cy + 8.5,
+          z: cz + Math.sin(a) * 6.5,
+          tx: cx + Math.cos(a + 1.1) * 1.8,
+          tz: cz + Math.sin(a + 1.1) * 1.8,
+          age: 0,
+          duration: 0.48 + fIdx * 0.14,
+          hit: false,
+          dmg: powerBase * 0.95,
+        });
+      }
+      this.rings.push({ x: cx, z: cz, r0: 0.5, r1: 7.4, width: 0.85, hex: clsVfx.primary, age: 0, duration: 0.58 });
+      return;
+    }
+
+    if (h.classId === 'priest') {
+      // Priest Ultimate: Grand Cathedral Sanctuary + Full Squad Heal + Descending Light Column!
+      this.sound.playLevelUp();
+      this.sound.playSkill4PillarBoom();
+      const healVal = Math.round(h.maxHp * 0.42);
+      h.hp = Math.min(h.maxHp, h.hp + healVal);
+      for (const ally of this.companions) {
+        if (!ally.downed) ally.hp = Math.min(ally.maxHp, ally.hp + Math.round(ally.maxHp * 0.45));
+      }
+      this.sanctuaries.push({ x: cx, z: cz, radius: 7.2, timer: 7.5, maxTimer: 7.5, tickTimer: 0.4, healAmt: Math.round(healVal * 0.35), dmg: powerBase * 0.72 });
+      this.pillars.push({ x: cx, y: cy, z: cz, height: 20, radius: 2.2, hex: clsVfx.primary, age: 0, duration: 0.9 });
+      this.rings.push({ x: cx, z: cz, r0: 0.6, r1: 8.0, width: 1.0, hex: clsVfx.accent, age: 0, duration: 0.62 });
+      this.overlay.spawnDamage(h.x, h.y + 3.0, h.z, healVal, { label: '✦ 聖堂大聖域!', heal: true });
+      return;
+    }
+
+    if (h.classId === 'assassin') {
+      // Assassin Ultimate: Crimson Katar Flurry (5-clone storm + lethal shockwave!)
+      this.sound.playSkill3Cast();
+      this.cloneStages.push({ cx, cy, cz, timer: 0, step: 0, totalSteps: 10, cloneCount: 5, finished: false, dmgMult: skillRatio * 1.15, roElem: sk.element, isMagic: false });
+      this.rings.push({ x: cx, z: cz, r0: 0.5, r1: 6.4, width: 0.78, hex: clsVfx.primary, age: 0, duration: 0.54 });
+      return;
+    }
+
+    if (h.classId === 'ninja') {
+      // Ninja Ultimate: 8-Direction Giant Huuma Shuriken Nova + Twin Vermilion Dragons!
+      this.sound.playSkill4PillarBoom();
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        this.spawnProjectile({
+          kind: 'shuriken',
+          x: h.x + Math.cos(a) * 0.9,
+          y: h.y + 1.25,
+          z: h.z + Math.sin(a) * 0.9,
+          dirX: Math.cos(a),
+          dirZ: Math.sin(a),
+          speed: 22,
+          maxAge: 1.1,
+          dmg: powerBase * 0.86,
+          heavy: true,
+          elem: visElem,
+          roElem: sk.element,
+          hex: clsVfx.primary,
+          coreHex: clsVfx.accent,
+          piercing: true,
+        });
+      }
+      this.pillars.push({ x: cx, y: cy, z: cz, height: 15, radius: 1.85, hex: clsVfx.primary, age: 0, duration: 0.72 });
+      this.rings.push({ x: cx, z: cz, r0: 0.5, r1: 7.4, width: 0.85, hex: clsVfx.secondary, age: 0, duration: 0.55 });
+      return;
+    }
+
+    // Mage Ultimate: Astrolabe Meteor Cataclysm + Celestial Vortex!
     this.sound.playSkill4Vortex();
     const expanded = p.affixSet.has('mg_gravity_abyss') || p.affixSet.has('mg_chain_meteor') || p.affixSet.has('mg_frost_shatter') || sk.tier === 3;
     this.vortexes.push({
       cx,
       cz,
-      scaleMult: expanded ? 1.35 : 1.05,
+      scaleMult: expanded ? 1.32 : 1.05,
       timer: 0,
       tickIdx: 0,
       slammed: false,
       dmgMult: skillRatio,
       roElem: sk.element,
-      isMagic,
-      lingeringField: expanded || p.affixSet.has('pr_eternal_sanct'),
+      isMagic: true,
+      lingeringField: expanded,
     });
-    if (p.affixSet.has('mg_chain_meteor')) {
-      for (let mIdx = 0; mIdx < 3; mIdx++) {
-        const a = (mIdx / 3) * Math.PI * 2;
-        this.skyMeteors.push({
-          x: cx + Math.cos(a) * 3.2,
-          y: getWalkableHeight(cx, cz) + 12 + mIdx * 2.5,
-          z: cz + Math.sin(a) * 3.2,
-          vy: -17.5,
-          radius: 4.5,
-          hit: false,
-          dmg: matkBase * 1.85,
-          roElem: 'fire',
-        });
-      }
+    for (let mIdx = 0; mIdx < 3; mIdx++) {
+      const a = (mIdx / 3) * Math.PI * 2;
+      this.skyMeteors.push({
+        x: cx + Math.cos(a) * 3.2,
+        y: cy + 12 + mIdx * 2.5,
+        z: cz + Math.sin(a) * 3.2,
+        vy: -17.5,
+        radius: 4.5,
+        hit: false,
+        dmg: matkBase * 1.65,
+        roElem: sk.element === 'water' ? 'water' : 'fire',
+      });
     }
   }
 
@@ -6510,14 +6767,31 @@ export class CombatWorld3D {
     const groundSeatOffset = -0.03;
     let shadowCount = 0;
 
+    const keyDir = this.world.env.uKeyDir.value;
+    const shLen = Math.hypot(keyDir.x, keyDir.z) || 1;
+    const shDirX = -keyDir.x / shLen;
+    const shDirZ = -keyDir.z / shLen;
+    const shYaw = Math.atan2(shDirX, shDirZ);
+
     const putShadow = (sx: number, sy: number, sz: number, jumpY: number, rad: number, alpha = 1) => {
-      if (shadowCount >= 64) return;
-      const shrink = Math.max(0.35, 1 - jumpY * 0.14);
-      d.position.set(sx, sy + 0.035, sz);
+      if (shadowCount >= 160) return;
+      const shrink = Math.max(0.32, 1 - jumpY * 0.14);
+      // 1) Crisp tight foot contact AO directly under boots
+      d.position.set(sx, sy + 0.032, sz);
       d.rotation.set(0, 0, 0);
-      d.scale.set(rad * shrink, 1, rad * 0.8 * shrink * alpha);
+      d.scale.set(rad * 0.92 * shrink, 1, rad * 0.62 * shrink * alpha);
       d.updateMatrix();
       this.shadowMesh.setMatrixAt(shadowCount++, d.matrix);
+      // 2) Elongated directional sun-projected cast shadow
+      if (shadowCount < 160 && rad >= 1.1) {
+        const stretch = rad * 1.48 * shrink;
+        const off = stretch * 0.42 + jumpY * 0.35;
+        d.position.set(sx + shDirX * off, sy + 0.026, sz + shDirZ * off);
+        d.rotation.set(0, shYaw, 0);
+        d.scale.set(rad * 0.68 * shrink, 1, stretch * alpha);
+        d.updateMatrix();
+        this.shadowMesh.setMatrixAt(shadowCount++, d.matrix);
+      }
     };
 
     // 1. Hero Animated 6-Action Sprite Sheet Playback
@@ -7299,21 +7573,21 @@ export class CombatWorld3D {
     }
 
     // 7B. Clean Segmented Role Emblems (Hero Compass Crest & 3 AI Companion Triad Wings)
-    const heroRingHex = this.perfectCounterTimer > 0 ? 0x67e8f9 : 0xfde047;
+    const heroRingHex = this.perfectCounterTimer > 0 ? 0xf5e6c8 : RO_CLASS_VFX[this.hero.classId].primary;
     this.addStream.roleAura3D(
       this.hero.x,
       this.hero.z,
       this.perfectCounterTimer > 0 ? 1.18 : 0.96,
       heroRingHex,
-      0xffffff,
+      0xfff8ea,
       this.elapsed * (this.perfectCounterTimer > 0 ? 2.4 : 0.55),
-      this.perfectCounterTimer > 0 ? 0.95 : 0.74,
+      this.perfectCounterTimer > 0 ? 0.94 : 0.72,
       'hero',
       0.065,
     );
     for (const ally of this.companions) {
-      const aHex = ally.classId === 'priest' ? 0x4ade80 : ally.classId === 'knight' ? 0xfbbf24 : 0x38bdf8;
-      this.addStream.roleAura3D(ally.x, ally.z, 0.86, aHex, 0xffffff, -this.elapsed * 0.5 + ally.slot * 1.2, 0.64, 'ally', 0.058);
+      const aVfx = RO_CLASS_VFX[ally.classId];
+      this.addStream.roleAura3D(ally.x, ally.z, 0.86, aVfx.primary, aVfx.accent, -this.elapsed * 0.5 + ally.slot * 1.2, 0.66, 'ally', 0.058);
     }
 
     // 7C. Active 3D Projectiles (Arrows, Arcane Bolts, Holy Spears, Spinning Shurikens)

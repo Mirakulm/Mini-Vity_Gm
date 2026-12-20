@@ -101,29 +101,30 @@ export function createActorMaterial(
           albedo = mix(albedo, crimson, blueMask * 0.96);
         }
 
-        // Live character appearance tinting (skin tone + subtle hair/head accent for personal identity!)
+        // Subtle appearance tinting that preserves crisp hand-inked RO shading & ivory garments
         if (uHasAppear > 0.5) {
           float lumaA = dot(albedo, vec3(0.299, 0.587, 0.114));
-          // Skin tone mask: warm bright mid-high peach range
-          float skinMask = smoothstep(0.04, 0.16, albedo.r - albedo.b) * smoothstep(0.32, 0.62, lumaA) * smoothstep(0.01, 0.12, albedo.r - albedo.g * 0.92);
-          albedo = mix(albedo, clamp(albedo * uSkinMul, 0.0, 1.0), skinMask * 0.72);
-          // Hair / top-silhouette personal color blend
-          float topMask = smoothstep(0.55, 0.85, fract(vUv.y));
-          float midSat = smoothstep(0.10, 0.55, lumaA) * (1.0 - skinMask) * (1.0 - smoothstep(0.84, 0.97, lumaA));
-          albedo = mix(albedo, clamp(mix(albedo, uHairTint * (0.45 + lumaA * 1.15), 0.52), 0.0, 1.0), topMask * midSat * 0.58);
+          float skinMask = smoothstep(0.06, 0.18, albedo.r - albedo.b) * smoothstep(0.38, 0.66, lumaA) * smoothstep(0.03, 0.14, albedo.r - albedo.g * 0.92);
+          albedo = mix(albedo, clamp(albedo * uSkinMul, 0.0, 1.0), skinMask * 0.42);
+          float topMask = smoothstep(0.68, 0.92, fract(vUv.y));
+          float midSat = smoothstep(0.14, 0.52, lumaA) * (1.0 - skinMask) * (1.0 - smoothstep(0.80, 0.94, lumaA));
+          albedo = mix(albedo, clamp(mix(albedo, uHairTint * (0.55 + lumaA * 0.95), 0.36), 0.0, 1.0), topMask * midSat * 0.22);
         }
 
-        // Vivid saturation punch so sprites pop vividly off bright fantasy terrain
+        // Preserve refined hand-inked RO palette without blowing out warm earth/ivory tones
         float aLuma = dot(albedo, vec3(0.299, 0.587, 0.114));
-        albedo = clamp(mix(vec3(aLuma), albedo, 1.18), 0.0, 1.0);
+        albedo = clamp(mix(vec3(aLuma), albedo, 1.02), 0.0, 1.0);
 
+        // Rich directional sunlight vs cool shaded depth + grounded boot ambient occlusion
         float sunLit = sampleSunShadow(vShadow, 0.85) * sampleCloudShadow(vPos.xz);
-        vec3 envLight = mix(vec3(0.84, 0.88, 0.98), vec3(1.08, 1.04, 0.98), sunLit);
+        float footAo = mix(0.76, 1.0, smoothstep(0.0, 0.28, vUv.y));
+        float sideShade = 0.88 + 0.16 * smoothstep(0.15, 0.85, fract(vUv.x * uSheetFrames));
+        vec3 envLight = mix(vec3(0.56, 0.54, 0.64), vec3(1.10, 1.04, 0.94), sunLit) * footAo * sideShade;
 
         for (int i = 0; i < 4; i++) {
           vec3 l = uPointLights[i].xyz - vPos;
           float f = sat(1.0 - dot(l, l) * uPointLights[i].w);
-          envLight += uPointColors[i] * (f * f) * 0.72;
+          envLight += uPointColors[i] * (f * f) * 0.82;
         }
 
         float aL = texture2D(uActorMap, vUv + vec2(-duv.x * 1.1, 0.0)).a;
@@ -132,13 +133,13 @@ export function createActorMaterial(
         float edge = sat(1.0 - min(min(aL, aR), aU)) * step(0.24, tex.a);
 
         vec3 col = albedo * vTint * envLight;
-        vec3 rimCol = uHasAppear > 0.5 ? mix(uSkyHorizon, uRimTint, 0.55) : mix(uSkyHorizon, uSunColor, 0.55);
-        col += rimCol * edge * 0.28 * (0.45 + 0.55 * sunLit);
-        col += vTint * vData.w * 0.52;
-        col = mix(col, vec3(1.0, 0.98, 0.95), sat(vData.y));
+        vec3 rimCol = uHasAppear > 0.5 ? mix(uSkyHorizon, uRimTint, 0.35) : mix(vec3(0.78, 0.86, 0.98), uSunColor, 0.68);
+        col += rimCol * edge * (0.20 + 0.34 * sunLit);
+        col += vTint * vData.w * 0.42;
+        col = mix(col, vec3(1.0, 0.98, 0.94), sat(vData.y));
 
         // Keep foreground characters crisp by reducing fog wash near camera
-        col = applyPastelFog(col, vPos, ray, max(0.0, dist - 22.0));
+        col = applyPastelFog(col, vPos, ray, max(0.0, dist - 26.0));
         float outAlpha = uTranslucent < 0.5 ? sat((alpha - uAlphaCut) / (1.0 - uAlphaCut) * 0.85 + 0.15) : alpha;
         gl_FragColor = vec4(col, outAlpha);
         #include <colorspace_fragment>

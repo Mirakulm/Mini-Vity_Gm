@@ -245,7 +245,7 @@ export class SouthwindHighlands {
   private hasSafeCampInZone = true;
 
   constructor(
-    private readonly env: PastelEnvUniforms,
+    public readonly env: PastelEnvUniforms,
     initialZone: ZoneId = 'southwind',
   ) {
     this.staticShadowGroup.name = 'StaticShadowCasters';
