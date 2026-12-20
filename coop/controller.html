@@ -2,74 +2,1094 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+<meta name="description" content="蒼嵐物語 3D 區域網路手機無線手把控制器，支援三人同步共鬥（P2–P4）、高解析戰術雷達、多點觸控虛擬搖桿與斷線自動重連。" />
+<meta name="theme-color" content="#101613" />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b2420'/%3E%3Crect x='4' y='9' width='24' height='14' rx='5' fill='none' stroke='%23e9c983' stroke-width='2.2'/%3E%3Cpath d='M9 16h5M11.5 13.5v5' stroke='%23e9c983' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='14.5' r='1.4' fill='%23e9c983'/%3E%3Ccircle cx='23' cy='17.5' r='1.4' fill='%237cc4e8'/%3E%3C/svg%3E" />
 <title>蒼嵐物語｜隊員控制器</title>
 <style>
-  * { box-sizing: border-box; touch-action: manipulation; }
-  body { margin: 0; background: #0e1b19; color: #f8eacc; font: 16px "Noto Sans TC", system-ui, sans-serif; text-align: center; overscroll-behavior: none; }
-  h2 { color: #eac881; margin: 0 0 8px; }
-  form { padding: 10vh 6vw; max-width: 460px; margin: 0 auto; }
-  input, button { font: inherit; font-weight: 700; background: #29453b; color: #fff1d4; border: 1px solid #ba9d68; border-radius: 12px; padding: 12px 16px; max-width: 95vw; }
-  input { text-transform: uppercase; width: 11em; text-align: center; letter-spacing: 0.14em; }
-  button:active, .active { background: #e4bd7a; color: #142420; }
-  main { height: 100dvh; display: flex; flex-direction: column; justify-content: center; user-select: none; padding: env(safe-area-inset-top, 8px) env(safe-area-inset-right, 12px) env(safe-area-inset-bottom, 8px) env(safe-area-inset-left, 12px); }
-  main[hidden], form[hidden] { display: none; }
-  .top-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
-  .leave-btn { padding: 4px 10px; font-size: 12px; border-radius: 8px; background: rgba(127, 29, 29, 0.72); border-color: #f87171; }
-  section { display: flex; align-items: center; justify-content: space-evenly; gap: 12px; flex-wrap: wrap; flex: 1; }
-  canvas { background: #142824; border: 1.5px solid #ba9d68; border-radius: 50%; width: min(56vh, 42vw, 320px); aspect-ratio: 1; }
-  #pad { border: 2px solid #72a286; background: #1e352f; border-radius: 50%; width: min(32vw, 46vh, 210px); aspect-ratio: 1; display: grid; place-items: center; touch-action: none; }
-  #pad i { border-radius: 50%; width: 40%; aspect-ratio: 1; background: #99c5a1; pointer-events: none; transition: transform 0.03s linear; }
-  article { display: grid; gap: 10px; }
-  article button { border-radius: 50%; width: min(19vw, 30vh, 112px); aspect-ratio: 1; touch-action: none; padding: 0; font-size: 15px; }
-  #skill { border-color: #38bdf8; }
-  #attack { border-color: #fde047; }
-  small { color: #b4cbb9; font-size: 12px; }
-  p { margin: 6px; font-size: 13.5px; }
-  #err { color: #fca5a5; min-height: 1.2em; }
+  :root {
+    --bg-deep: #0d1311;
+    --bg-mid: #151d1a;
+    --surface: #1b2420;
+    --surface-recessed: #0f1613;
+    --surface-warm: #241c14;
+    --brass: #c9a35d;
+    --brass-bright: #e9c983;
+    --brass-dim: rgba(201, 163, 93, 0.36);
+    --brass-line: rgba(201, 163, 93, 0.55);
+    --moss: #72a988;
+    --moss-soft: #9ed4b1;
+    --ivory: #f5ebd4;
+    --muted: #b0bea9;
+    --hp-ok: #59c487;
+    --hp-mid: #e6b34d;
+    --hp-low: #e06155;
+    --danger: #fca5a5;
+    --sky: #7cc4e8;
+    --font-sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+    --safe-t: env(safe-area-inset-top, 8px);
+    --safe-r: env(safe-area-inset-right, 12px);
+    --safe-b: env(safe-area-inset-bottom, 8px);
+    --safe-l: env(safe-area-inset-left, 12px);
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html,
+  body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background:
+      radial-gradient(ellipse 80% 70% at 50% 10%, rgba(201, 163, 93, 0.08), transparent 62%),
+      radial-gradient(ellipse 90% 60% at 50% 100%, rgba(44, 72, 58, 0.22), transparent 68%),
+      linear-gradient(180deg, var(--bg-mid) 0%, var(--bg-deep) 100%);
+    color: var(--ivory);
+    font: 15px/1.4 var(--font-sans);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  /* Subtle woven leather/metal grain overlay for hardware depth */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.04;
+    background-image: radial-gradient(rgba(255, 240, 200, 0.85) 0.55px, transparent 0.55px);
+    background-size: 6px 6px;
+    z-index: 0;
+  }
+
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+
+  button:focus-visible,
+  input:focus-visible {
+    outline: 2px solid var(--brass-bright);
+    outline-offset: 2px;
+  }
+
+  /* ===== Join Screen ===== */
+  .join-shell {
+    position: relative;
+    z-index: 1;
+    height: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: calc(var(--safe-t) + 12px) calc(var(--safe-r) + 14px) calc(var(--safe-b) + 12px) calc(var(--safe-l) + 14px);
+    overflow-y: auto;
+  }
+
+  .join-panel {
+    width: min(440px, 100%);
+    background: linear-gradient(165deg, rgba(36, 28, 20, 0.94), rgba(18, 25, 22, 0.96));
+    border: 1.5px solid var(--brass-line);
+    border-radius: 20px;
+    padding: 26px 22px 20px;
+    box-shadow:
+      0 22px 50px rgba(0, 0, 0, 0.52),
+      inset 0 1px 0 rgba(255, 232, 180, 0.16);
+    text-align: center;
+  }
+
+  .join-emblem {
+    width: 48px;
+    height: 48px;
+    margin: 0 auto 10px;
+    display: grid;
+    place-items: center;
+    border-radius: 14px;
+    background: radial-gradient(circle at 35% 30%, #3a2e1f, #1a1611);
+    border: 1px solid var(--brass-dim);
+    color: var(--brass-bright);
+    box-shadow: inset 0 1px 0 rgba(255, 235, 185, 0.25);
+  }
+
+  .join-title {
+    margin: 0;
+    font-size: clamp(21px, 5vw, 25px);
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: var(--brass-bright);
+  }
+
+  .join-subtitle {
+    margin: 6px 0 18px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .code-field-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+  }
+
+  .room-input {
+    flex: 1;
+    min-width: 0;
+    background: var(--surface-recessed);
+    border: 1.5px solid var(--brass-dim);
+    border-radius: 13px;
+    padding: 13px 14px;
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: 0.22em;
+    text-align: center;
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    color: #fff6de;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .room-input::placeholder {
+    letter-spacing: 0.08em;
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(176, 190, 169, 0.5);
+  }
+
+  .room-input:focus {
+    outline: none;
+    border-color: var(--brass-bright);
+    box-shadow: 0 0 0 3px rgba(233, 201, 131, 0.18);
+  }
+
+  .paste-btn {
+    flex-shrink: 0;
+    min-width: 60px;
+    padding: 0 12px;
+    border-radius: 13px;
+    border: 1px solid var(--brass-dim);
+    background: var(--surface);
+    color: var(--ivory);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: transform 0.08s ease, background 0.12s ease;
+  }
+
+  .paste-btn:active {
+    transform: scale(0.95);
+    background: #283630;
+  }
+
+  .join-submit {
+    width: 100%;
+    margin-top: 12px;
+    padding: 13px 18px;
+    border: 1px solid var(--brass-bright);
+    border-radius: 13px;
+    background: linear-gradient(180deg, #dfbe78 0%, #b58d46 100%);
+    color: #1e160d;
+    font-size: 16px;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    cursor: pointer;
+    touch-action: manipulation;
+    box-shadow:
+      0 6px 18px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 248, 224, 0.55);
+    transition: transform 0.08s ease, filter 0.12s ease, opacity 0.15s ease;
+  }
+
+  .join-submit:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+
+  .join-submit:active:not(:disabled) {
+    transform: translateY(1px) scale(0.98);
+  }
+
+  .join-submit:disabled {
+    opacity: 0.65;
+    cursor: wait;
+  }
+
+  .join-err {
+    min-height: 1.4em;
+    margin: 10px 0 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--danger);
+  }
+
+  .seat-strip {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin: 10px 0 12px;
+  }
+
+  .seat-chip {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+    background: rgba(15, 22, 19, 0.8);
+    border: 1px solid rgba(201, 163, 93, 0.24);
+  }
+
+  .join-note {
+    margin: 0;
+    font-size: 11.5px;
+    color: rgba(176, 190, 169, 0.78);
+  }
+
+  /* ===== Active Handheld Controller ===== */
+  .pad-shell {
+    position: relative;
+    z-index: 1;
+    height: 100dvh;
+    width: 100%;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+    gap: 4px;
+    touch-action: none;
+  }
+
+  /* Top Telemetry Bar */
+  .hud-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 6px 10px;
+    border-radius: 14px;
+    background: linear-gradient(180deg, rgba(36, 28, 20, 0.9), rgba(20, 26, 23, 0.88));
+    border: 1px solid var(--brass-dim);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+    min-height: 46px;
+  }
+
+  .player-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .slot-badge {
+    flex-shrink: 0;
+    min-width: 34px;
+    height: 30px;
+    padding: 0 8px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: linear-gradient(180deg, #b88f46, #81602a);
+    color: #fff8e6;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    box-shadow: inset 0 1px 0 rgba(255, 240, 198, 0.45);
+  }
+
+  .slot-badge.is-downed {
+    background: #475569;
+    color: #e2e8f0;
+  }
+
+  .player-vitals {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1 1 auto;
+    max-width: 240px;
+  }
+
+  .player-name-line {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--ivory);
+  }
+
+  .player-name-line span {
+    color: var(--brass-bright);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hp-track {
+    position: relative;
+    height: 8px;
+    width: 100%;
+    border-radius: 999px;
+    background: var(--surface-recessed);
+    border: 1px solid rgba(201, 163, 93, 0.28);
+    overflow: hidden;
+  }
+
+  .hp-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #3ea86d, var(--hp-ok));
+    transition: width 0.14s ease-out, background 0.2s ease;
+  }
+
+  .hp-fill.is-mid {
+    background: linear-gradient(90deg, #c79331, var(--hp-mid));
+  }
+
+  .hp-fill.is-low {
+    background: linear-gradient(90deg, #b83b30, var(--hp-low));
+  }
+
+  .hp-num {
+    font-size: 10.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .status-pill {
+    flex-shrink: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: rgba(15, 22, 19, 0.85);
+    border: 1px solid rgba(201, 163, 93, 0.24);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ivory);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 38vw;
+  }
+
+  .conn-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: #94a3b8;
+  }
+
+  .conn-dot.is-ok {
+    background: #59c487;
+  }
+
+  .conn-dot.is-wait {
+    background: #e6b34d;
+  }
+
+  .conn-dot.is-err {
+    background: #e06155;
+  }
+
+  .ping-tag {
+    font-size: 10.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .header-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .tool-btn {
+    height: 32px;
+    min-width: 36px;
+    padding: 0 9px;
+    border-radius: 9px;
+    border: 1px solid var(--brass-dim);
+    background: rgba(25, 34, 30, 0.92);
+    color: var(--ivory);
+    font-size: 12px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background 0.12s ease, transform 0.08s ease, border-color 0.12s ease;
+  }
+
+  .tool-btn:active {
+    transform: scale(0.94);
+  }
+
+  .tool-btn.is-on {
+    border-color: var(--moss-soft);
+    background: rgba(45, 76, 61, 0.92);
+    color: #e4f7ea;
+  }
+
+  .tool-btn.is-leave {
+    border-color: rgba(224, 97, 85, 0.45);
+    color: #fecaca;
+    background: rgba(74, 26, 22, 0.65);
+  }
+
+  .tool-btn.is-leave.is-confirming {
+    border-color: #f87171;
+    background: #b91c1c;
+    color: #fff;
+  }
+
+  /* Main 3-Zone Handheld Control Deck */
+  .deck {
+    display: grid;
+    grid-template-columns: minmax(150px, 1fr) auto minmax(168px, 1fr);
+    align-items: center;
+    justify-items: center;
+    gap: clamp(8px, 2vw, 22px);
+    min-height: 0;
+    padding: 4px 2px;
+  }
+
+  /* Left Virtual Joystick */
+  .stick-zone {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+  }
+
+  .pad-outer {
+    position: relative;
+    width: min(32vw, 56vh, 226px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 50% 42%, #22302b 0%, #131c18 68%, #0e1412 100%);
+    border: 2px solid var(--brass-dim);
+    box-shadow:
+      inset 0 8px 20px rgba(0, 0, 0, 0.55),
+      inset 0 0 0 1px rgba(255, 232, 180, 0.08),
+      0 10px 26px rgba(0, 0, 0, 0.42);
+    display: grid;
+    place-items: center;
+    touch-action: none;
+    transition: border-color 0.12s ease;
+  }
+
+  .pad-outer.is-active {
+    border-color: var(--brass-bright);
+  }
+
+  /* Generous invisible thumb capture ring */
+  .pad-outer::before {
+    content: "";
+    position: absolute;
+    inset: -16px;
+    border-radius: 50%;
+  }
+
+  /* Engraved compass tick marks */
+  .pad-guides {
+    position: absolute;
+    inset: 12%;
+    border-radius: 50%;
+    border: 1px dashed rgba(201, 163, 93, 0.22);
+    pointer-events: none;
+  }
+
+  .pad-guides::before,
+  .pad-guides::after {
+    content: "";
+    position: absolute;
+    background: rgba(201, 163, 93, 0.2);
+  }
+
+  .pad-guides::before {
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    transform: translateX(-50%);
+  }
+
+  .pad-guides::after {
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+    transform: translateY(-50%);
+  }
+
+  .pad-dir-arrow {
+    position: absolute;
+    font-size: 11px;
+    color: rgba(233, 201, 131, 0.45);
+    pointer-events: none;
+    line-height: 1;
+  }
+  .pad-dir-n { top: 6px; left: 50%; transform: translateX(-50%); }
+  .pad-dir-s { bottom: 6px; left: 50%; transform: translateX(-50%); }
+  .pad-dir-w { left: 7px; top: 50%; transform: translateY(-50%); }
+  .pad-dir-e { right: 7px; top: 50%; transform: translateY(-50%); }
+
+  .pad-knob {
+    position: relative;
+    z-index: 2;
+    width: 40%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 35% 30%, #f1d99f 0%, #c8a159 46%, #7f612d 100%);
+    border: 1.5px solid #f7e4b2;
+    box-shadow:
+      0 8px 18px rgba(0, 0, 0, 0.52),
+      inset 0 2px 4px rgba(255, 250, 232, 0.65);
+    pointer-events: none;
+    transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .pad-outer.is-active .pad-knob {
+    transition: none;
+  }
+
+  /* Center Tactical Radar */
+  .radar-stage {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .radar-bezel {
+    position: relative;
+    padding: 5px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #3c2e1f, #1a1510);
+    border: 1.5px solid var(--brass-line);
+    box-shadow:
+      0 12px 28px rgba(0, 0, 0, 0.48),
+      inset 0 1px 0 rgba(255, 234, 180, 0.25);
+  }
+
+  #radar {
+    display: block;
+    width: min(50vh, 33vw, 248px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(circle at 50% 50%, #1a2d27 0%, #0f1b17 75%, #0b1411 100%);
+  }
+
+  .state-banner {
+    position: absolute;
+    inset: 12px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    padding: 14px;
+    background: rgba(12, 17, 15, 0.78);
+    color: var(--brass-bright);
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 1.4;
+    white-space: pre-line;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    pointer-events: none;
+  }
+
+  .state-banner.is-downed {
+    color: #fecaca;
+    background: rgba(38, 16, 16, 0.8);
+  }
+
+  .radar-zone {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    max-width: 240px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Right Action Cluster (Natural Thumb Arc) */
+  .action-zone {
+    width: 100%;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    touch-action: none;
+  }
+
+  .action-arc {
+    position: relative;
+    width: min(36vw, 60vh, 250px);
+    aspect-ratio: 1;
+    touch-action: none;
+  }
+
+  .act-btn {
+    position: absolute;
+    border-radius: 50%;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    touch-action: none;
+    transition: transform 0.07s ease, filter 0.12s ease, opacity 0.15s ease;
+  }
+
+  .act-btn::before {
+    content: "";
+    position: absolute;
+    inset: -10px;
+    border-radius: 50%;
+  }
+
+  .act-btn.active {
+    transform: scale(0.92);
+    filter: brightness(1.16);
+  }
+
+  .act-btn.is-downed {
+    opacity: 0.45;
+    filter: grayscale(0.8);
+  }
+
+  /* Primary Attack — Bottom Right Natural Thumb Anchor */
+  #attack {
+    right: 2%;
+    bottom: 6%;
+    width: 56%;
+    aspect-ratio: 1;
+    background:
+      radial-gradient(circle at 34% 28%, #f6df9e 0%, #cda04a 52%, #7d5b20 100%);
+    border: 2.5px solid #fff0c2;
+    color: #1f1609;
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.52),
+      inset 0 2px 5px rgba(255, 252, 236, 0.72);
+  }
+
+  /* Secondary Skill — Upper Left Arc with SVG Cooldown Ring */
+  #skill {
+    left: 2%;
+    top: 4%;
+    width: 48%;
+    aspect-ratio: 1;
+    background:
+      radial-gradient(circle at 34% 28%, #477867 0%, #24473c 55%, #162b24 100%);
+    border: 2px solid var(--sky);
+    color: #effaff;
+    box-shadow:
+      0 8px 22px rgba(0, 0, 0, 0.48),
+      inset 0 1px 4px rgba(196, 238, 255, 0.25);
+  }
+
+  #skill.is-cooling {
+    border-style: dashed;
+    border-color: rgba(176, 190, 169, 0.55);
+    filter: saturate(0.42);
+  }
+
+  .skill-ring {
+    position: absolute;
+    inset: -3px;
+    width: calc(100% + 6px);
+    height: calc(100% + 6px);
+    transform: rotate(-90deg);
+    pointer-events: none;
+  }
+
+  .skill-ring-bg {
+    fill: none;
+    stroke: rgba(10, 16, 14, 0.45);
+    stroke-width: 4.5;
+  }
+
+  .skill-ring-fg {
+    fill: none;
+    stroke: var(--sky);
+    stroke-width: 4.5;
+    stroke-linecap: round;
+    transition: stroke-dashoffset 0.09s linear;
+  }
+
+  #skill.is-cooling .skill-ring-fg {
+    stroke: #cbd5e1;
+  }
+
+  .btn-content {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    pointer-events: none;
+  }
+
+  .btn-label {
+    font-size: clamp(14px, 3vw, 18px);
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    line-height: 1.1;
+  }
+
+  #skill .btn-label {
+    font-size: clamp(12.5px, 2.5vw, 16px);
+  }
+
+  .btn-sub {
+    font-size: clamp(10.5px, 2vw, 12.5px);
+    font-weight: 800;
+    opacity: 0.9;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Bottom Compact Legend & Portrait Tip */
+  .hud-footer {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 2px 6px 0;
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .leg-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  .rotate-tip {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(36, 28, 20, 0.88);
+    border: 1px solid var(--brass-dim);
+    color: var(--brass-bright);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Portrait Phone Layout */
   @media (orientation: portrait) {
-    canvas { order: -1; width: 62vw; margin: 8px 16vw; }
-    #pad { width: 42vw; }
-    article button { width: 22vw; }
+    .hud-header {
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      padding: 7px 10px;
+    }
+
+    .status-pill {
+      order: 3;
+      width: 100%;
+      max-width: none;
+      justify-content: center;
+      padding: 4px 10px;
+    }
+
+    .deck {
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: auto 1fr;
+      align-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+    }
+
+    .radar-stage {
+      grid-column: 1 / -1;
+      order: -1;
+      margin-top: 4px;
+    }
+
+    #radar {
+      width: min(60vw, 38vh, 250px);
+    }
+
+    .pad-outer {
+      width: min(41vw, 24vh, 178px);
+    }
+
+    .action-arc {
+      width: min(43vw, 26vh, 190px);
+    }
+
+    .rotate-tip:not(.is-dismissed) {
+      display: inline-flex;
+    }
+  }
+
+  /* Very compact short landscape phones (e.g., 667x375 / 844x390) */
+  @media (max-height: 450px) and (orientation: landscape) {
+    .join-shell {
+      padding: calc(var(--safe-t) + 4px) calc(var(--safe-r) + 10px) calc(var(--safe-b) + 4px) calc(var(--safe-l) + 10px);
+    }
+    .join-panel {
+      width: min(460px, 100%);
+      padding: 14px 18px 12px;
+      border-radius: 16px;
+    }
+    .join-emblem { width: 34px; height: 34px; margin-bottom: 6px; border-radius: 10px; }
+    .join-emblem svg { width: 20px; height: 20px; }
+    .join-title { font-size: 19px; }
+    .join-subtitle { margin: 3px 0 10px; font-size: 12px; }
+    .room-input { padding: 9px 12px; font-size: 17px; }
+    .join-submit { margin-top: 8px; padding: 9px 14px; font-size: 15px; }
+    .join-err { min-height: 1.1em; margin: 6px 0 2px; font-size: 12px; }
+    .seat-strip { margin: 6px 0 7px; gap: 6px; }
+    .seat-chip { padding: 2px 8px; font-size: 11px; }
+    .join-note { font-size: 10.5px; }
+
+    .hud-header {
+      padding: 4px 8px;
+      min-height: 38px;
+      gap: 6px;
+    }
+    .slot-badge { height: 26px; font-size: 12px; }
+    .player-name-line { font-size: 11.5px; }
+    .hp-track { height: 6px; }
+    .tool-btn { height: 28px; padding: 0 7px; font-size: 11px; }
+    .pad-outer { width: min(30vw, 64vh, 210px); }
+    #radar { width: min(56vh, 29vw, 218px); }
+    .action-arc { width: min(34vw, 66vh, 232px); }
+    .hud-footer { font-size: 10px; gap: 9px; padding-top: 0; }
+    .radar-zone { font-size: 10px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition: none !important;
+      animation: none !important;
+    }
   }
 </style>
 </head>
 <body>
-<form id="join-form">
-  <h2>蒼嵐物語 · 隊員加入</h2>
-  <p>請輸入主機顯示的八碼房號（僅限可信同 Wi-Fi）</p>
-  <input id="room-input" maxlength="8" autocomplete="off" required aria-label="房號" placeholder="例如 A1B2C3D4" />
-  <button id="join-btn" type="submit">加入</button>
-  <p id="err"></p>
-</form>
-<main id="pad-main" hidden>
-  <div class="top-row">
-    <b id="who">等候同步...</b>
-    <button id="leave-btn" class="leave-btn" type="button">離開座位</button>
-  </div>
-  <p id="status"></p>
-  <section>
-    <div id="pad"><i></i></div>
-    <canvas id="radar" width="400" height="400"></canvas>
-    <article>
-      <button id="skill" type="button">技能</button>
-      <button id="attack" type="button">普攻</button>
-    </article>
+
+<section id="join-screen" class="join-shell" aria-label="加入隊伍">
+  <form id="join-form" class="join-panel">
+    <div class="join-emblem" aria-hidden="true">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="2" y="6" width="20" height="12" rx="4" />
+        <path d="M6 12h4M8 10v4" />
+        <circle cx="15.5" cy="11" r="1" fill="currentColor" stroke="none" />
+        <circle cx="17.8" cy="13.2" r="1" fill="currentColor" stroke="none" />
+      </svg>
+    </div>
+    <h1 class="join-title">蒼嵐物語 · 隊員手把</h1>
+    <p class="join-subtitle">輸入主機顯示的八碼房號，加入四人共鬥隊伍</p>
+
+    <div class="code-field-row">
+      <input
+        id="room-input"
+        class="room-input"
+        maxlength="8"
+        autocomplete="off"
+        autocapitalize="characters"
+        spellcheck="false"
+        inputmode="text"
+        required
+        aria-label="八碼房號"
+        placeholder="例如 A1B2C3D4"
+      />
+      <button id="paste-btn" class="paste-btn" type="button" aria-label="貼上房號">貼上</button>
+    </div>
+
+    <button id="join-btn" class="join-submit" type="submit">加入隊伍</button>
+    <p id="err" class="join-err" role="alert" aria-live="polite"></p>
+
+    <div class="seat-strip" aria-hidden="true">
+      <span class="seat-chip">P2 手機手把</span>
+      <span class="seat-chip">P3 手機手把</span>
+      <span class="seat-chip">P4 手機手把</span>
+    </div>
+    <p class="join-note">僅限可信同 Wi-Fi 區網使用 · 重整頁面將自動重連原座位</p>
+  </form>
+</section>
+
+<main id="pad-main" class="pad-shell" hidden aria-label="隊員遊戲控制器">
+  <header class="hud-header">
+    <div class="player-meta">
+      <span id="slot-badge" class="slot-badge">P?</span>
+      <div class="player-vitals">
+        <div class="player-name-line">
+          <strong id="hero-name">等候同步</strong>
+          <span id="hero-lv">Lv.--</span>
+          <small id="hp-num" class="hp-num">HP -- / --</small>
+        </div>
+        <div class="hp-track" role="progressbar" aria-label="生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <div id="hp-fill" class="hp-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="status-pill" aria-live="polite">
+      <span id="conn-dot" class="conn-dot is-wait"></span>
+      <span id="status">連線中...</span>
+      <span id="ping-tag" class="ping-tag"></span>
+    </div>
+
+    <div class="header-tools">
+      <button id="vibe-btn" class="tool-btn is-on" type="button" aria-label="切換震動回饋" aria-pressed="true">震動</button>
+      <button id="full-btn" class="tool-btn" type="button" aria-label="切換全螢幕">全螢幕</button>
+      <button id="leave-btn" class="tool-btn is-leave" type="button" aria-label="離開座位">離開</button>
+    </div>
+  </header>
+
+  <section class="deck" aria-label="手把操作區">
+    <div class="stick-zone">
+      <div id="pad" class="pad-outer" role="application" aria-label="移動搖桿">
+        <div class="pad-guides"></div>
+        <span class="pad-dir-arrow pad-dir-n" aria-hidden="true">▲</span>
+        <span class="pad-dir-arrow pad-dir-s" aria-hidden="true">▼</span>
+        <span class="pad-dir-arrow pad-dir-w" aria-hidden="true">◀</span>
+        <span class="pad-dir-arrow pad-dir-e" aria-hidden="true">▶</span>
+        <i id="pad-knob" class="pad-knob"></i>
+      </div>
+    </div>
+
+    <div class="radar-stage">
+      <div class="radar-bezel">
+        <canvas id="radar" width="440" height="440" aria-label="周圍戰術雷達"></canvas>
+        <div id="state-banner" class="state-banner" hidden></div>
+      </div>
+      <div id="radar-zone" class="radar-zone">等候主機戰場資訊</div>
+    </div>
+
+    <div class="action-zone">
+      <div class="action-arc">
+        <button id="skill" class="act-btn" type="button" aria-label="施放職業技能">
+          <svg class="skill-ring" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="skill-ring-bg" cx="50" cy="50" r="46" />
+            <circle id="skill-ring-fg" class="skill-ring-fg" cx="50" cy="50" r="46" stroke-dasharray="289.03" stroke-dashoffset="0" />
+          </svg>
+          <span class="btn-content">
+            <span class="btn-label">技能</span>
+            <span id="skill-sub" class="btn-sub">就緒</span>
+          </span>
+        </button>
+
+        <button id="attack" class="act-btn" type="button" aria-label="普通攻擊">
+          <span class="btn-content">
+            <span class="btn-label">普攻</span>
+            <span class="btn-sub">按住連打</span>
+          </span>
+        </button>
+      </div>
+    </div>
   </section>
-  <small>金色：自己 · 綠色：隊友 · 灰：倒地 · 紅色：怪物｜重整頁面將自動嘗試重連原座位</small>
+
+  <footer class="hud-footer">
+    <span class="legend-item"><i class="leg-dot" style="background:#ffcf75"></i>自己</span>
+    <span class="legend-item"><i class="leg-dot" style="background:#8dd9a9"></i>隊友</span>
+    <span class="legend-item"><i class="leg-dot" style="background:#64748b"></i>倒地</span>
+    <span class="legend-item"><i class="leg-dot" style="background:#ec745b"></i>魔物</span>
+    <span class="legend-item"><i class="leg-dot" style="background:#f5c542;border:1px solid #fff"></i>首領</span>
+    <button id="rotate-tip" class="rotate-tip" type="button">橫放手機操作更順手 ✕</button>
+  </footer>
 </main>
+
 <script>
 const $ = (s) => document.querySelector(s);
-const ctx = $('#radar').getContext('2d');
+const radarEl = $('#radar');
+const ctx = radarEl.getContext('2d');
 const pad = $('#pad');
+const padKnob = $('#pad-knob');
+const skillBtn = $('#skill');
+const attackBtn = $('#attack');
+const skillRingFg = $('#skill-ring-fg');
+const RING_LEN = 2 * Math.PI * 46;
+
 const SESSION_KEY = 'southwind_coop_seat_v1';
+const VIBE_KEY = 'southwind_coop_vibe_v1';
+const ZONE_NAMES = {
+  southwind: '南風高地',
+  emerald_lake: '翡翠水境',
+  flame_canyon: '烈焰赤谷',
+  frost_citadel: '霜星古堡',
+  thunder_altar: '星霆祭壇',
+};
 
 let slot = 0;
 let key = '';
 let roomCode = '';
 let busy = false;
 let timer = null;
+let lastMaxSkillCd = 4.2;
+let leaveConfirmTimer = null;
+let stickPointerId = null;
+let stickDeadzoneEngaged = false;
+let wakeLock = null;
+let vibeEnabled = true;
+
+try {
+  const savedVibe = localStorage.getItem(VIBE_KEY);
+  if (savedVibe === '0') vibeEnabled = false;
+} catch {}
+
 const command = { x: 0, y: 0, attack: false, skill: false };
+const btnPointers = { attack: null, skill: null };
+
+function syncVibeUi() {
+  const btn = $('#vibe-btn');
+  btn.classList.toggle('is-on', vibeEnabled);
+  btn.setAttribute('aria-pressed', String(vibeEnabled));
+  btn.textContent = vibeEnabled ? '震動' : '靜音';
+}
+syncVibeUi();
+
+function buzz(ms) {
+  if (!vibeEnabled) return;
+  try { navigator.vibrate?.(ms); } catch {}
+}
 
 function saveSeat() {
   try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ slot, key, roomCode })); } catch {}
@@ -81,7 +1101,37 @@ function loadSeat() {
   try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; }
 }
 
+async function requestWakeLock() {
+  try {
+    if ('wakeLock' in navigator && !wakeLock) {
+      wakeLock = await navigator.wakeLock.request('screen');
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+    }
+  } catch {}
+}
+
+function releaseWakeLock() {
+  try { wakeLock?.release(); } catch {}
+  wakeLock = null;
+}
+
+function resetControls() {
+  command.x = 0;
+  command.y = 0;
+  command.attack = false;
+  command.skill = false;
+  stickPointerId = null;
+  stickDeadzoneEngaged = false;
+  btnPointers.attack = null;
+  btnPointers.skill = null;
+  pad.classList.remove('is-active');
+  padKnob.style.transform = '';
+  attackBtn.classList.remove('active');
+  skillBtn.classList.remove('active');
+}
+
 async function post(route, data) {
+  const t0 = performance.now();
   const res = await fetch('/room/' + route, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
@@ -89,23 +1139,41 @@ async function post(route, data) {
     signal: AbortSignal.timeout(1800),
   });
   const json = await res.json().catch(() => ({}));
+  const rtt = Math.round(performance.now() - t0);
   if (!res.ok) throw new Error(json.error || ('主機回應錯誤 ' + res.status));
-  return json;
+  return { ...json, _rtt: rtt };
+}
+
+function setConnVisual(mode, label, rtt) {
+  const dot = $('#conn-dot');
+  dot.className = 'conn-dot is-' + mode;
+  $('#status').textContent = label;
+  $('#ping-tag').textContent = Number.isFinite(rtt) ? `${rtt}ms` : '';
 }
 
 function enterPad() {
-  $('#join-form').hidden = true;
+  $('#join-screen').hidden = true;
   $('#pad-main').hidden = false;
-  $('#who').textContent = 'P' + slot + '（已連線）';
+  $('#slot-badge').textContent = 'P' + slot;
+  $('#hero-name').textContent = '已入座';
+  setConnVisual('wait', '等待主機同步...');
+  void requestWakeLock();
+  sizeRadar();
   if (timer) clearInterval(timer);
   timer = setInterval(tick, 90);
 }
 
 function returnToJoin(msg) {
   if (timer) { clearInterval(timer); timer = null; }
+  clearTimeout(leaveConfirmTimer);
+  leaveConfirmTimer = null;
+  $('#leave-btn').classList.remove('is-confirming');
+  $('#leave-btn').textContent = '離開';
+  resetControls();
+  releaseWakeLock();
   clearSeat();
   $('#pad-main').hidden = true;
-  $('#join-form').hidden = false;
+  $('#join-screen').hidden = false;
   $('#err').textContent = msg || '';
 }
 
@@ -118,6 +1186,7 @@ async function joinRoom(code, reconnectKey = '') {
     key = res.key;
     roomCode = code;
     saveSeat();
+    buzz(16);
     enterPad();
   } catch (err) {
     $('#err').textContent = err.message;
@@ -129,86 +1198,351 @@ async function joinRoom(code, reconnectKey = '') {
 
 $('#join-form').onsubmit = (e) => {
   e.preventDefault();
-  const code = $('#room-input').value.trim().toUpperCase();
+  const code = $('#room-input').value.replace(/\s+/g, '').toUpperCase();
   if (!code) return;
   void joinRoom(code);
 };
 
+$('#room-input').oninput = (e) => {
+  e.target.value = e.target.value.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8);
+};
+
+$('#paste-btn').onclick = async () => {
+  try {
+    const txt = (await navigator.clipboard.readText()).replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 8);
+    if (txt) {
+      $('#room-input').value = txt;
+      $('#err').textContent = '';
+      buzz(8);
+    }
+  } catch {
+    $('#room-input').focus();
+    $('#err').textContent = '請長按輸入框手動貼上房號';
+  }
+};
+
+$('#vibe-btn').onclick = () => {
+  vibeEnabled = !vibeEnabled;
+  try { localStorage.setItem(VIBE_KEY, vibeEnabled ? '1' : '0'); } catch {}
+  syncVibeUi();
+  if (vibeEnabled) buzz(12);
+};
+
+$('#full-btn').onclick = async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen?.();
+      try { await screen.orientation?.lock?.('landscape'); } catch {}
+    } else {
+      await document.exitFullscreen?.();
+    }
+  } catch {}
+};
+
+document.addEventListener('fullscreenchange', () => {
+  $('#full-btn').classList.toggle('is-on', Boolean(document.fullscreenElement));
+  $('#full-btn').textContent = document.fullscreenElement ? '退出全屏' : '全螢幕';
+});
+
+$('#rotate-tip').onclick = () => {
+  $('#rotate-tip').classList.add('is-dismissed');
+};
+
 $('#leave-btn').onclick = async () => {
+  const btn = $('#leave-btn');
+  if (!btn.classList.contains('is-confirming')) {
+    btn.classList.add('is-confirming');
+    btn.textContent = '確認離開?';
+    clearTimeout(leaveConfirmTimer);
+    leaveConfirmTimer = setTimeout(() => {
+      btn.classList.remove('is-confirming');
+      btn.textContent = '離開';
+    }, 3000);
+    return;
+  }
+  btn.disabled = true;
   try { await post('leave', {}); } catch {}
+  btn.disabled = false;
   returnToJoin('已釋出座位並離開房間');
 };
 
+/* ===== Multi-touch safe Virtual Analog Stick ===== */
 function updateStick(e) {
   const r = pad.getBoundingClientRect();
-  const d = r.width * 0.32;
-  const x = (e.clientX - r.left - r.width / 2) / d;
-  const y = (e.clientY - r.top - r.height / 2) / d;
-  const l = Math.max(1, Math.hypot(x, y));
-  command.x = x / l;
-  command.y = y / l;
-  pad.firstElementChild.style.transform = `translate(${(x / l) * d}px, ${(y / l) * d}px)`;
+  const maxTravel = r.width * 0.31;
+  const rawX = (e.clientX - (r.left + r.width / 2)) / maxTravel;
+  const rawY = (e.clientY - (r.top + r.height / 2)) / maxTravel;
+  const mag = Math.hypot(rawX, rawY);
+  const clamped = Math.min(1, mag);
+  const normX = mag > 0.001 ? rawX / mag : 0;
+  const normY = mag > 0.001 ? rawY / mag : 0;
+
+  if (clamped < 0.08) {
+    command.x = 0;
+    command.y = 0;
+    stickDeadzoneEngaged = false;
+  } else {
+    if (!stickDeadzoneEngaged) {
+      stickDeadzoneEngaged = true;
+      buzz(6);
+    }
+    command.x = normX * clamped;
+    command.y = normY * clamped;
+  }
+  padKnob.style.transform = `translate3d(${(normX * clamped * maxTravel).toFixed(1)}px, ${(normY * clamped * maxTravel).toFixed(1)}px, 0)`;
 }
 
-pad.onpointerdown = (e) => { pad.setPointerCapture(e.pointerId); updateStick(e); };
-pad.onpointermove = (e) => { if (pad.hasPointerCapture(e.pointerId)) updateStick(e); };
-pad.onlostpointercapture = () => { command.x = 0; command.y = 0; pad.firstElementChild.style.transform = ''; };
-
-for (const k of ['attack', 'skill']) {
-  const btn = $('#' + k);
-  btn.onpointerdown = (e) => { btn.setPointerCapture(e.pointerId); command[k] = true; btn.classList.add('active'); };
-  btn.onlostpointercapture = () => { command[k] = false; btn.classList.remove('active'); };
-}
-
-document.oncontextmenu = (e) => e.preventDefault();
-window.onblur = () => Object.assign(command, { attack: false, skill: false, x: 0, y: 0 });
-window.addEventListener('pagehide', () => {
-  Object.assign(command, { attack: false, skill: false, x: 0, y: 0 });
+pad.addEventListener('pointerdown', (e) => {
+  if (stickPointerId !== null) return;
+  stickPointerId = e.pointerId;
+  pad.setPointerCapture(e.pointerId);
+  pad.classList.add('is-active');
+  updateStick(e);
 });
+pad.addEventListener('pointermove', (e) => {
+  if (e.pointerId === stickPointerId) updateStick(e);
+});
+function releaseStick(e) {
+  if (e.pointerId !== stickPointerId) return;
+  stickPointerId = null;
+  stickDeadzoneEngaged = false;
+  command.x = 0;
+  command.y = 0;
+  pad.classList.remove('is-active');
+  padKnob.style.transform = '';
+}
+pad.addEventListener('pointerup', releaseStick);
+pad.addEventListener('pointercancel', releaseStick);
+pad.addEventListener('lostpointercapture', releaseStick);
+
+/* ===== Multi-touch safe Action Buttons ===== */
+for (const k of ['attack', 'skill']) {
+  const btn = k === 'attack' ? attackBtn : skillBtn;
+  btn.addEventListener('pointerdown', (e) => {
+    if (btnPointers[k] !== null) return;
+    btnPointers[k] = e.pointerId;
+    btn.setPointerCapture(e.pointerId);
+    command[k] = true;
+    btn.classList.add('active');
+    buzz(k === 'skill' ? 18 : 11);
+  });
+  const endBtn = (e) => {
+    if (e.pointerId !== btnPointers[k]) return;
+    btnPointers[k] = null;
+    command[k] = false;
+    btn.classList.remove('active');
+  };
+  btn.addEventListener('pointerup', endBtn);
+  btn.addEventListener('pointercancel', endBtn);
+  btn.addEventListener('lostpointercapture', endBtn);
+}
+
+document.addEventListener('contextmenu', (e) => e.preventDefault());
+window.addEventListener('blur', resetControls);
+window.addEventListener('pagehide', resetControls);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    resetControls();
+  } else if (!$('#pad-main').hidden) {
+    void requestWakeLock();
+  }
+});
+
+/* ===== High-DPI Tactical Radar ===== */
+let radarLogical = 440;
+function sizeRadar() {
+  const rect = radarEl.getBoundingClientRect();
+  if (!rect.width) return;
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const px = Math.round(rect.width * dpr);
+  if (radarEl.width !== px || radarEl.height !== px) {
+    radarEl.width = px;
+    radarEl.height = px;
+  }
+  radarLogical = px;
+}
+window.addEventListener('resize', sizeRadar);
+
+function drawRadar(state, me) {
+  sizeRadar();
+  const s = radarLogical;
+  const half = s / 2;
+  const scale = s / 42; // ~21m visible radius from self
+  ctx.clearRect(0, 0, s, s);
+
+  // Subtle concentric distance rings & compass crosshairs
+  ctx.save();
+  ctx.strokeStyle = 'rgba(201, 163, 93, 0.16)';
+  ctx.lineWidth = Math.max(1, s * 0.004);
+  for (const rFrac of [0.36, 0.68, 0.94]) {
+    ctx.beginPath();
+    ctx.arc(half, half, half * rFrac, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(half, half * 0.08);
+  ctx.lineTo(half, s - half * 0.08);
+  ctx.moveTo(half * 0.08, half);
+  ctx.lineTo(s - half * 0.08, half);
+  ctx.stroke();
+
+  // Clip dots neatly within bezel
+  ctx.beginPath();
+  ctx.arc(half, half, half * 0.97, 0, Math.PI * 2);
+  ctx.clip();
+
+  const cos = Math.cos(-0.2);
+  const sin = Math.sin(-0.2);
+  const toScreen = (wx, wz) => {
+    const dx = wx - me.x;
+    const dz = wz - me.z;
+    return [
+      half + scale * (dx * cos - dz * sin),
+      half + scale * (dx * sin + dz * cos),
+    ];
+  };
+
+  // Monsters & Bosses
+  for (const f of state.foes || []) {
+    const [u, v] = toScreen(f.x, f.z);
+    if (f.boss) {
+      ctx.fillStyle = '#f5c542';
+      ctx.strokeStyle = '#fff9db';
+      ctx.lineWidth = Math.max(1.5, s * 0.006);
+      const r = s * 0.036;
+      ctx.beginPath();
+      ctx.moveTo(u, v - r);
+      ctx.lineTo(u + r, v);
+      ctx.lineTo(u, v + r);
+      ctx.lineTo(u - r, v);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = '#ec745b';
+      ctx.beginPath();
+      ctx.arc(u, v, s * 0.017, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Players P1-P4
+  (state.players || []).forEach((p, i) => {
+    const [u, v] = toScreen(p.x, p.z);
+    const isMe = p === me;
+    const r = s * (isMe ? 0.03 : 0.024);
+
+    if (isMe && Math.hypot(command.x, command.y) > 0.12) {
+      const ang = Math.atan2(command.y, command.x);
+      ctx.fillStyle = 'rgba(255, 207, 117, 0.35)';
+      ctx.beginPath();
+      ctx.moveTo(u, v);
+      ctx.arc(u, v, r * 2.1, ang - 0.45, ang + 0.45);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.fillStyle = p.downed ? '#64748b' : isMe ? '#ffcf75' : '#8dd9a9';
+    ctx.strokeStyle = isMe ? '#fff9e6' : 'rgba(12, 18, 16, 0.85)';
+    ctx.lineWidth = Math.max(1.4, s * 0.005);
+    ctx.beginPath();
+    ctx.arc(u, v, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    ctx.font = `800 ${Math.round(s * 0.044)}px ${getComputedStyle(document.body).fontFamily}`;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(3, s * 0.012);
+    ctx.strokeStyle = 'rgba(10, 16, 14, 0.92)';
+    ctx.strokeText('P' + (i + 1), u, v - r - s * 0.012);
+    ctx.fillStyle = '#fff9db';
+    ctx.fillText('P' + (i + 1), u, v - r - s * 0.012);
+  });
+
+  ctx.restore();
+}
+
+function updateSkillRing(cd) {
+  const safeCd = Math.max(0, Number(cd) || 0);
+  if (safeCd > lastMaxSkillCd) lastMaxSkillCd = safeCd;
+  const cooling = safeCd > 0.05;
+  skillBtn.classList.toggle('is-cooling', cooling);
+  if (cooling) {
+    const frac = Math.min(1, safeCd / Math.max(0.1, lastMaxSkillCd));
+    skillRingFg.style.strokeDashoffset = String((RING_LEN * frac).toFixed(2));
+    $('#skill-sub').textContent = safeCd.toFixed(1) + 's';
+  } else {
+    skillRingFg.style.strokeDashoffset = '0';
+    $('#skill-sub').textContent = '就緒';
+  }
+}
 
 async function tick() {
   if (busy) return;
   busy = true;
+  const banner = $('#state-banner');
   try {
-    const { state, hostAlive } = await post('pad', command);
+    const { state, hostAlive, _rtt } = await post('pad', command);
     if (!hostAlive || !state) {
-      $('#status').textContent = '等候主機開啟 GM 測試模式並回到戰場...';
+      setConnVisual('wait', '等待主機開戰場', _rtt);
+      banner.hidden = false;
+      banner.className = 'state-banner';
+      banner.textContent = '等候主機開啟 GM 測試模式\n並回到戰場...';
+      $('#radar-zone').textContent = '尚未收到戰場同步';
       return;
     }
     const me = state.players?.[slot - 1];
     if (!me) {
-      $('#status').textContent = '等候主機補滿四人隊伍';
+      setConnVisual('wait', '等待補滿四人', _rtt);
+      banner.hidden = false;
+      banner.className = 'state-banner';
+      banner.textContent = '等候主機在 GM 補滿四人隊伍';
       return;
     }
-    $('#who').textContent = `P${slot} · ${me.name} Lv.${me.level}　HP ${Math.round(me.hp)} / ${me.maxHp}${me.downed ? '（倒地）' : ''}`;
-    $('#status').textContent = state.paused
-      ? '⏸ 主機開啟 GM 調整中，遊戲暫停'
-      : me.downed
-        ? '☠ 已倒地，等待祭司復活或回營地'
-        : `技能 ${me.cd > 0 ? me.cd.toFixed(1) + ' 秒' : '就緒'}`;
 
-    ctx.clearRect(0, 0, 400, 400);
-    const dot = (p, col, r, txt) => {
-      const x = p.x - me.x;
-      const z = p.z - me.z;
-      const u = 200 + 10 * (x * Math.cos(-0.2) - z * Math.sin(-0.2));
-      const v = 200 + 10 * (x * Math.sin(-0.2) + z * Math.cos(-0.2));
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.arc(u, v, r, 0, Math.PI * 2);
-      ctx.fill();
-      if (txt) {
-        ctx.fillStyle = '#fff9db';
-        ctx.textAlign = 'center';
-        ctx.font = 'bold 16px system-ui';
-        ctx.fillText(txt, u, v - 15);
-      }
-    };
-    for (const f of state.foes || []) dot(f, '#f17d61', f.boss ? 13 : 6);
-    (state.players || []).forEach((p, i) => dot(p, p.downed ? '#64748b' : p === me ? '#ffcf75' : '#99daaf', 10, 'P' + (i + 1)));
+    const hp = Math.max(0, Math.round(me.hp));
+    const maxHp = Math.max(1, Math.round(me.maxHp));
+    const hpPct = Math.max(0, Math.min(100, (hp / maxHp) * 100));
+    const fill = $('#hp-fill');
+    fill.style.width = hpPct.toFixed(1) + '%';
+    fill.classList.toggle('is-mid', hpPct < 60 && hpPct >= 30);
+    fill.classList.toggle('is-low', hpPct < 30);
+    fill.parentElement.setAttribute('aria-valuenow', String(Math.round(hpPct)));
+
+    $('#slot-badge').classList.toggle('is-downed', Boolean(me.downed));
+    $('#hero-name').textContent = me.name;
+    $('#hero-lv').textContent = 'Lv.' + me.level;
+    $('#hp-num').textContent = `${hp} / ${maxHp}`;
+    $('#radar-zone').textContent = ZONE_NAMES[state.zone] || state.zone || '未知戰場';
+
+    attackBtn.classList.toggle('is-downed', Boolean(me.downed));
+    skillBtn.classList.toggle('is-downed', Boolean(me.downed));
+    updateSkillRing(me.cd);
+
+    if (state.paused) {
+      setConnVisual('wait', '主機暫停中', _rtt);
+      banner.hidden = false;
+      banner.className = 'state-banner';
+      banner.textContent = '⏸ 主機開啟 GM 調整中\n遊戲暫停';
+    } else if (me.downed) {
+      setConnVisual('err', '角色已倒地', _rtt);
+      banner.hidden = false;
+      banner.className = 'state-banner is-downed';
+      banner.textContent = '已倒地\n等待祭司復活或回營地';
+    } else {
+      setConnVisual('ok', me.cd > 0.05 ? `冷卻 ${me.cd.toFixed(1)}s` : '同步良好', _rtt);
+      banner.hidden = true;
+    }
+
+    drawRadar(state, me);
   } catch (err) {
-    $('#status').textContent = err.message;
-    if (/失效|重新加入/.test(err.message)) {
+    setConnVisual('err', '連線中斷');
+    banner.hidden = false;
+    banner.className = 'state-banner';
+    banner.textContent = err.message || '連線異常，重試中...';
+    if (/失效|重新加入/.test(err.message || '')) {
       returnToJoin(err.message);
     }
   } finally {
