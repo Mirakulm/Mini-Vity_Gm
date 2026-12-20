@@ -537,7 +537,7 @@ const MAX_SPECIES_SLOTS = 7;
 const MAX_INSTANCES_PER_SPECIES = 28;
 
 function makeActorQuadGeo(): THREE.BufferGeometry {
-  const geo = new THREE.PlaneGeometry(1, 1);
+  const geo = new THREE.PlaneGeometry(1, 1, 2, 6);
   geo.translate(0, 0.5, 0);
   return geo;
 }
@@ -6824,7 +6824,7 @@ export class CombatWorld3D {
     const isHeroRunning = h.state === 'run' || h.actionKey === 'move';
     if (heroSheet.frames > 1) {
       if (heroSheet.loop) {
-        const rateMult = h.state === 'dodge' ? 1.35 : isHeroRunning ? 1.05 : 0.72;
+        const rateMult = h.state === 'dodge' ? 1.35 : isHeroRunning ? 0.96 : 0.72;
         heroFrame = Math.floor((this.elapsed * heroSheet.fps * rateMult) % heroSheet.frames);
       } else {
         const prog = h.stateDuration > 0 ? Math.min(0.999, h.stateTimer / h.stateDuration) : 0;
@@ -6833,51 +6833,46 @@ export class CombatWorld3D {
     }
     this.currentHeroFrame = heroFrame;
 
-    // Procedural 2.5D skeletal motion so characters breathe, stride, bounce, lean, and lunge organically
+    // Grounded, realistic 2.5D motion (no jelly squash/stretch, no cardboard rocking!)
     let hBobY = 0;
-    let hTiltZ = 0;
+    let hLungeX = 0;
+    let hLungeZ = 0;
     let hDynSX = 1;
     let hDynSY = 1;
     if (isHeroRunning && h.state !== 'dodge') {
-      const stridePhase = this.elapsed * Math.PI * heroSheet.fps * 1.05;
-      const bounce = Math.abs(Math.sin(stridePhase));
-      hBobY = bounce * 0.21;
-      const landSquash = bounce < 0.35 ? (0.35 - bounce) * 0.16 : 0;
-      hDynSX = 1 + landSquash - bounce * 0.03;
-      hDynSY = 1 - landSquash + bounce * 0.055;
-      hTiltZ = -0.075 * h.facing + Math.sin(stridePhase) * 0.042;
+      // Subtle natural vertical passing lift synced directly to the 4-phase hand-drawn frames (1 & 3 are passing!)
+      hBobY = heroFrame === 1 || heroFrame === 3 ? 0.032 : 0.0;
       if (heroFrame !== this.lastHeroRunFrame) {
         this.lastHeroRunFrame = heroFrame;
-        this.sound.playFootstep(true);
-        this.world.glows.put(h.x - h.dirX * 0.35, h.y + 0.18, h.z - h.dirZ * 0.35, 0.42, 0xd8c8a8, 0.46, 0, 1);
+        if (heroFrame === 0 || heroFrame === 2) {
+          this.sound.playFootstep(true);
+          this.world.glows.put(h.x - h.dirX * 0.35, h.y + 0.14, h.z - h.dirZ * 0.35, 0.32, 0xd8c8a8, 0.34, 0, 1);
+        }
       }
     } else {
       this.lastHeroRunFrame = -1;
       if (h.state === 'idle') {
-        const br = Math.sin(this.elapsed * 2.8);
-        hDynSY = 1 + br * 0.022;
-        hDynSX = 1 - br * 0.015;
-        hTiltZ = Math.sin(this.elapsed * 1.55) * 0.018;
+        // Whisper-light chest breath only (secondary cape/hair sway comes smoothly from ActorShader!)
+        hDynSY = 1 + Math.sin(this.elapsed * 2.15) * 0.007;
       } else if (h.state === 'attack' || h.state.startsWith('skill')) {
         const prog = h.stateDuration > 0 ? Math.min(1, h.stateTimer / h.stateDuration) : 0;
-        const punch = Math.sin(prog * Math.PI);
-        hBobY = punch * (h.state === 'skill4' ? 0.34 : h.state.startsWith('skill') ? 0.20 : 0.09);
-        hDynSX = 1 + punch * 0.085;
-        hDynSY = 1 - punch * 0.045;
-        hTiltZ = -0.10 * h.facing * Math.sin(prog * Math.PI * 1.15);
+        const stepEnv = Math.sin(prog * Math.PI);
+        const reach = h.state === 'skill4' ? 0.28 : h.state.startsWith('skill') ? 0.22 : 0.16;
+        hLungeX = h.dirX * reach * stepEnv;
+        hLungeZ = h.dirZ * reach * stepEnv;
+        hBobY = h.state === 'skill4' ? stepEnv * 0.22 : 0;
       } else if (h.state === 'hurt') {
         const prog = h.stateDuration > 0 ? Math.min(1, h.stateTimer / h.stateDuration) : 0;
-        hTiltZ = 0.14 * h.facing * (1 - prog);
-        hDynSY = 1 - 0.08 * (1 - prog);
-        hDynSX = 1 + 0.07 * (1 - prog);
+        hLungeX = -h.dirX * 0.18 * (1 - prog);
+        hLungeZ = -h.dirZ * 0.18 * (1 - prog);
       }
     }
 
     const heroVisible = !(h.state === 'skill3' && h.stateTimer < h.stateDuration * 0.7);
     if (heroVisible) {
-      this.euler.set(tiltBack, camYaw, h.rollZ + hTiltZ, 'YXZ');
+      this.euler.set(tiltBack, camYaw, h.rollZ, 'YXZ');
       d.quaternion.setFromEuler(this.euler);
-      d.position.set(h.x, h.y + h.jumpY + hBobY + groundSeatOffset, h.z);
+      d.position.set(h.x + hLungeX, h.y + h.jumpY + hBobY + groundSeatOffset, h.z + hLungeZ);
       d.scale.set(heroSheet.worldWidth * h.squashX * hDynSX, heroSheet.worldHeight * h.squashY * hDynSY, 1);
       d.updateMatrix();
       this.heroBody.mesh.setMatrixAt(0, d.matrix);
@@ -6896,7 +6891,7 @@ export class CombatWorld3D {
       this.heroBody.dataAttr.needsUpdate = true;
       this.heroBody.tintAttr.needsUpdate = true;
       this.heroBody.frameAttr.needsUpdate = true;
-      putShadow(h.x, h.y, h.z, h.jumpY + hBobY * 0.6, 1.9);
+      putShadow(h.x + hLungeX, h.y, h.z + hLungeZ, h.jumpY + hBobY, 1.9);
     } else {
       this.heroBody.mesh.count = 0;
       this.heroBody.mesh.visible = false;
@@ -6958,44 +6953,33 @@ export class CombatWorld3D {
       const isAllyRun = ally.action === 'move' && !ally.downed;
       if (allySheet.frames > 1) {
         if (allySheet.loop) {
-          aFrame = Math.floor((this.elapsed * allySheet.fps * (isAllyRun ? 1.0 : 0.72) + i) % allySheet.frames);
+          aFrame = Math.floor((this.elapsed * allySheet.fps * (isAllyRun ? 0.94 : 0.72) + i) % allySheet.frames);
         } else {
           const prog = ally.actionDuration > 0 ? Math.min(0.999, 1 - ally.actionTimer / ally.actionDuration) : 0;
           aFrame = Math.floor(Math.max(0, prog) * allySheet.frames);
         }
       }
       let aBobY = 0;
-      let aTiltZ = ally.downed ? -0.35 : 0;
-      let aSX = 1;
+      let aLungeX = 0;
+      let aLungeZ = 0;
       let aSY = 1;
       if (!ally.downed) {
         if (isAllyRun) {
-          const ap = this.elapsed * Math.PI * allySheet.fps + i * 1.9;
-          const ab = Math.abs(Math.sin(ap));
-          aBobY = ab * 0.18;
-          const sq = ab < 0.35 ? (0.35 - ab) * 0.14 : 0;
-          aSX = 1 + sq - ab * 0.025;
-          aSY = 1 - sq + ab * 0.05;
-          aTiltZ = -0.065 * ally.facing + Math.sin(ap) * 0.038;
+          aBobY = aFrame === 1 || aFrame === 3 ? 0.028 : 0.0;
         } else if (ally.action === 'attack' || ally.action === 'skill') {
           const prog = ally.actionDuration > 0 ? Math.min(1, 1 - ally.actionTimer / ally.actionDuration) : 0;
-          const punch = Math.sin(prog * Math.PI);
-          aBobY = punch * (ally.action === 'skill' ? 0.16 : 0.07);
-          aSX = 1 + punch * 0.07;
-          aSY = 1 - punch * 0.04;
-          aTiltZ = -0.08 * ally.facing * punch;
+          const stepEnv = Math.sin(prog * Math.PI);
+          aLungeX = ally.dirX * (ally.action === 'skill' ? 0.18 : 0.12) * stepEnv;
+          aLungeZ = ally.dirZ * (ally.action === 'skill' ? 0.18 : 0.12) * stepEnv;
         } else {
-          const br = Math.sin(this.elapsed * 2.5 + i * 1.4);
-          aSY = 1 + br * 0.02;
-          aSX = 1 - br * 0.014;
-          aTiltZ = Math.sin(this.elapsed * 1.4 + i) * 0.015;
+          aSY = 1 + Math.sin(this.elapsed * 2.1 + i * 1.4) * 0.007;
         }
       }
-      this.euler.set(tiltBack, camYaw, aTiltZ, 'YXZ');
+      this.euler.set(tiltBack, camYaw, ally.downed ? -0.35 : 0, 'YXZ');
       d.quaternion.setFromEuler(this.euler);
       const downDrop = ally.downed ? -0.22 : 0;
-      d.position.set(ally.x, ally.y + ally.jumpY + aBobY + groundSeatOffset + downDrop, ally.z);
-      d.scale.set(allySheet.worldWidth * 0.94 * aSX, allySheet.worldHeight * (ally.downed ? 0.72 : 0.94) * aSY, 1);
+      d.position.set(ally.x + aLungeX, ally.y + ally.jumpY + aBobY + groundSeatOffset + downDrop, ally.z + aLungeZ);
+      d.scale.set(allySheet.worldWidth * 0.94, allySheet.worldHeight * (ally.downed ? 0.72 : 0.94) * aSY, 1);
       d.updateMatrix();
       batch.mesh.setMatrixAt(0, d.matrix);
       batch.dataAttr.setXYZW(
@@ -7017,7 +7001,7 @@ export class CombatWorld3D {
       batch.dataAttr.needsUpdate = true;
       batch.tintAttr.needsUpdate = true;
       batch.frameAttr.needsUpdate = true;
-      putShadow(ally.x, ally.y, ally.z, ally.jumpY + aBobY * 0.6, ally.downed ? 1.25 : 1.72);
+      putShadow(ally.x + aLungeX, ally.y, ally.z + aLungeZ, ally.jumpY + aBobY, ally.downed ? 1.25 : 1.72);
     }
 
     // 2C. Camp & Portal Sanctuary NPCs (0..6, distance-culled > 48m)

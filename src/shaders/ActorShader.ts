@@ -35,6 +35,7 @@ export function createActorMaterial(
       attribute float instanceFrame;
       uniform mat4 uShadowMatrix;
       uniform float uSheetFrames;
+      uniform float uTime;
       varying vec2 vUv;
       varying vec3 vPos, vShadow, vTint;
       varying vec4 vData;
@@ -50,7 +51,15 @@ export function createActorMaterial(
         float fIdx = clamp(floor(instanceFrame + 0.5), 0.0, totalF - 1.0);
         vUv = vec2((fIdx + localU) / totalF, uv.y);
 
-        vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+        // Gentle foot-pinned breeze ripple (boots at uv.y = 0 stay 100% planted; hair/capes sway softly)
+        vec3 posed = position;
+        vec4 baseW = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        float phase = uTime * 2.15 + baseW.x * 0.45 + baseW.z * 0.35;
+        float pin = pow(clamp(uv.y, 0.0, 1.0), 2.1);
+        float windX = (sin(phase + uv.y * 1.4) * 0.016 + sin(phase * 1.9 + uv.x * 2.2) * 0.008) * pin;
+        posed.x += windX;
+
+        vec4 wp = modelMatrix * instanceMatrix * vec4(posed, 1.0);
         vPos = wp.xyz;
         vShadow = (uShadowMatrix * wp).xyz * 0.5 + 0.5;
         gl_Position = projectionMatrix * viewMatrix * wp;
