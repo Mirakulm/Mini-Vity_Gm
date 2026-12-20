@@ -166,7 +166,7 @@ export class Stream3D {
     }
   }
 
-  /** Terrain-conforming 3D magic circle / shockwave ring / Boss warning border */
+  /** Feathered double-bevel terrain-conforming 3D energy ring (soft outer/inner fade + bright core ridge) */
   public groundRing3D(
     cx: number,
     cz: number,
@@ -179,33 +179,46 @@ export class Stream3D {
     sweepAng = Math.PI * 2,
     steps = 30,
   ): void {
-    const col = lerpColor(hex, hex, 0);
-    const rOut = radius + width * 0.5;
-    const rIn = Math.max(0.05, radius - width * 0.5);
+    if (radius <= 0.04 || width <= 0.005 || alpha <= 0.004) return;
+    const edgeCol = lerpColor(hex, hex, 0);
+    const coreCol = lerpColor(hex, 0xffffff, 0.36);
+    const rOut = radius + width * 0.55;
+    const rMid = radius;
+    const rIn = Math.max(0.03, radius - width * 0.55);
+    const taperEnds = Math.abs(sweepAng) < Math.PI * 1.98;
     let prevOut: [number, number, number] = [0, 0, 0];
+    let prevMid: [number, number, number] = [0, 0, 0];
     let prevIn: [number, number, number] = [0, 0, 0];
+    let prevA = 0;
 
     for (let i = 0; i <= steps; i++) {
-      const a = startAng + (i / steps) * sweepAng;
+      const k = i / steps;
+      const a = startAng + k * sweepAng;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
       const ox = cx + ca * rOut;
       const oz = cz + sa * rOut;
+      const mx = cx + ca * rMid;
+      const mz = cz + sa * rMid;
       const ix = cx + ca * rIn;
       const iz = cz + sa * rIn;
-      const oy = getWalkableHeight(ox, oz) + yOffset;
-      const iy = getWalkableHeight(ix, iz) + yOffset;
-      const curOut: [number, number, number] = [ox, oy, oz];
-      const curIn: [number, number, number] = [ix, iy, iz];
+      const curOut: [number, number, number] = [ox, getWalkableHeight(ox, oz) + yOffset, oz];
+      const curMid: [number, number, number] = [mx, getWalkableHeight(mx, mz) + yOffset + 0.008, mz];
+      const curIn: [number, number, number] = [ix, getWalkableHeight(ix, iz) + yOffset, iz];
+      const curA = taperEnds ? alpha * Math.sin(k * Math.PI) : alpha;
       if (i > 0) {
-        this.quad(prevOut, curOut, curIn, prevIn, col, alpha, col, alpha * 0.72);
+        const segA = (prevA + curA) * 0.5;
+        this.quad(prevOut, curOut, curMid, prevMid, edgeCol, 0, coreCol, segA);
+        this.quad(prevMid, curMid, curIn, prevIn, coreCol, segA, edgeCol, 0);
       }
       prevOut = curOut;
+      prevMid = curMid;
       prevIn = curIn;
+      prevA = curA;
     }
   }
 
-  /** Terrain-conforming filled telegraph disc for Boss AoE progress */
+  /** Terrain-conforming feathered radial glow pad (smooth center-to-rim falloff, no harsh pizza edge) */
   public groundDisc3D(
     cx: number,
     cz: number,
@@ -215,24 +228,106 @@ export class Stream3D {
     yOffset = 0.06,
     steps = 26,
   ): void {
-    if (radius <= 0.02 || alpha <= 0.005) return;
-    const col = lerpColor(hex, hex, 0);
+    if (radius <= 0.04 || alpha <= 0.004) return;
+    const innerCol = lerpColor(hex, 0xffffff, 0.25);
+    const outerCol = lerpColor(hex, hex, 0);
     const cy = getWalkableHeight(cx, cz) + yOffset;
-    const center: [number, number, number] = [cx, cy, cz];
-    let prev: [number, number, number] = [0, 0, 0];
+    const center: [number, number, number] = [cx, cy + 0.008, cz];
+    const rInner = radius * 0.58;
+    let prevIn: [number, number, number] = [0, 0, 0];
+    let prevOut: [number, number, number] = [0, 0, 0];
     for (let i = 0; i <= steps; i++) {
       const a = (i / steps) * Math.PI * 2;
-      const px = cx + Math.cos(a) * radius;
-      const pz = cz + Math.sin(a) * radius;
-      const cur: [number, number, number] = [px, getWalkableHeight(px, pz) + yOffset, pz];
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const ix = cx + ca * rInner;
+      const iz = cz + sa * rInner;
+      const ox = cx + ca * radius;
+      const oz = cz + sa * radius;
+      const curIn: [number, number, number] = [ix, getWalkableHeight(ix, iz) + yOffset + 0.004, iz];
+      const curOut: [number, number, number] = [ox, getWalkableHeight(ox, oz) + yOffset, oz];
       if (i > 0) {
-        this.tri(center, prev, cur, col, alpha * 0.65, col, alpha);
+        this.tri(center, prevIn, curIn, innerCol, alpha * 0.78, outerCol, alpha * 0.56);
+        this.quad(prevIn, curIn, curOut, prevOut, outerCol, alpha * 0.56, outerCol, 0);
       }
-      prev = cur;
+      prevIn = curIn;
+      prevOut = curOut;
     }
   }
 
-  /** Multi-ring Sacred Mandala / Dharma / Arcane Floor Magic Circle (0 extra draw calls!) */
+  /** Helper: tapered diamond spear/petal blade lying flat on terrain */
+  private groundDiamond(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    halfW: number,
+    yOffset: number,
+    colCore: [number, number, number],
+    colEdge: [number, number, number],
+    alpha: number,
+    peakT = 0.42,
+  ): void {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dz) || 1;
+    const px = (-dz / len) * halfW;
+    const pz = (dx / len) * halfW;
+    const mx = ax + dx * peakT;
+    const mz = az + dz * peakT;
+    const ay = getWalkableHeight(ax, az) + yOffset;
+    const by = getWalkableHeight(bx, bz) + yOffset;
+    const my = getWalkableHeight(mx, mz) + yOffset + 0.01;
+    const pA: [number, number, number] = [ax, ay, az];
+    const pB: [number, number, number] = [bx, by, bz];
+    const pL: [number, number, number] = [mx + px, my, mz + pz];
+    const pR: [number, number, number] = [mx - px, my, mz - pz];
+    this.tri(pA, pL, pB, colCore, alpha, colEdge, alpha * 0.45);
+    this.tri(pA, pB, pR, colCore, alpha, colEdge, alpha * 0.45);
+  }
+
+  /** Helper: tapered feathered bar lying flat on terrain */
+  private groundFeatheredBar(
+    ax: number,
+    az: number,
+    bx: number,
+    bz: number,
+    halfW: number,
+    yOffset: number,
+    colCore: [number, number, number],
+    colEdge: [number, number, number],
+    alpha: number,
+  ): void {
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dz) || 1;
+    const px = (-dz / len) * halfW;
+    const pz = (dx / len) * halfW;
+    const ay = getWalkableHeight(ax, az) + yOffset;
+    const by = getWalkableHeight(bx, bz) + yOffset;
+    this.quad(
+      [ax - px, ay, az - pz],
+      [ax, ay + 0.008, az],
+      [bx, by + 0.008, bz],
+      [bx - px, by, bz - pz],
+      colEdge,
+      0,
+      colCore,
+      alpha,
+    );
+    this.quad(
+      [ax, ay + 0.008, az],
+      [ax + px, ay, az + pz],
+      [bx + px, by, bz + pz],
+      [bx, by + 0.008, bz],
+      colCore,
+      alpha,
+      colEdge,
+      0,
+    );
+  }
+
+  /** Multi-layer Sacred Mandala / Lotus Seal (feathered rings, petal arcs, diamond spokes, zero draw calls added) */
   public magicCircle3D(
     cx: number,
     cz: number,
@@ -245,67 +340,677 @@ export class Stream3D {
     starPoints = 6,
   ): void {
     if (radius <= 0.25 || alpha <= 0.01) return;
-    // Outer twin runic rings
-    this.groundRing3D(cx, cz, radius, Math.max(0.14, radius * 0.065), outerHex, alpha * 0.96, yOffset, 0, Math.PI * 2, 32);
-    this.groundRing3D(cx, cz, radius * 0.84, Math.max(0.08, radius * 0.032), innerHex, alpha * 0.85, yOffset + 0.01, 0, Math.PI * 2, 28);
-    this.groundRing3D(cx, cz, radius * 0.42, Math.max(0.07, radius * 0.028), outerHex, alpha * 0.78, yOffset + 0.015, 0, Math.PI * 2, 22);
-    // Soft glowing center seal
-    this.groundDisc3D(cx, cz, radius * 0.36, innerHex, alpha * 0.26, yOffset, 18);
-
     const colOut = lerpColor(outerHex, 0xffffff, 0.28);
-    const colIn = lerpColor(innerHex, 0xffffff, 0.42);
-    const cy = getWalkableHeight(cx, cz) + yOffset + 0.02;
+    const colOutEdge = lerpColor(outerHex, outerHex, 0);
+    const colIn = lerpColor(innerHex, 0xffffff, 0.45);
+    const colInEdge = lerpColor(innerHex, innerHex, 0);
 
-    const addGroundBar = (ax: number, az: number, bx: number, bz: number, halfW: number, col: [number, number, number], al: number) => {
-      const dx = bx - ax;
-      const dz = bz - az;
-      const len = Math.hypot(dx, dz) || 1;
-      const px = (-dz / len) * halfW;
-      const pz = (dx / len) * halfW;
-      this.quad(
-        [ax - px, cy, az - pz],
-        [ax + px, cy, az + pz],
-        [bx + px, cy, bz + pz],
-        [bx - px, cy, bz - pz],
-        col,
-        al,
-      );
-    };
+    // Outer segmented feathered arcs + bright bevel inner seal
+    const arcCount = Math.max(4, starPoints);
+    const arcSpan = ((Math.PI * 2) / arcCount) * 0.72;
+    for (let i = 0; i < arcCount; i++) {
+      const a0 = spin * 0.55 + (i / arcCount) * Math.PI * 2;
+      this.groundRing3D(cx, cz, radius, Math.max(0.18, radius * 0.085), outerHex, alpha * 0.94, yOffset, a0, arcSpan, 8);
+    }
+    this.groundRing3D(cx, cz, radius * 0.84, Math.max(0.11, radius * 0.044), innerHex, alpha * 0.82, yOffset + 0.012, 0, Math.PI * 2, 28);
+    this.groundRing3D(cx, cz, radius * 0.42, Math.max(0.09, radius * 0.036), outerHex, alpha * 0.72, yOffset + 0.015, 0, Math.PI * 2, 20);
+    this.groundDisc3D(cx, cz, radius * 0.46, innerHex, alpha * 0.28, yOffset, 18);
 
-    // Inscribed twin rotated sacred star polygons (6-point hexagram or 8-point lotus mandala!)
-    const starR = radius * 0.82;
-    const barW = Math.max(0.045, radius * 0.026);
+    // Feathered star polygon (6-point hexagram or 8-point lotus mandala)
+    const starR = radius * 0.83;
+    const barW = Math.max(0.055, radius * 0.032);
     const halfStep = starPoints === 8 ? 3 : 2;
     for (let i = 0; i < starPoints; i++) {
       const a0 = spin + (i / starPoints) * Math.PI * 2;
       const a1 = spin + ((i + halfStep) / starPoints) * Math.PI * 2;
-      addGroundBar(
+      this.groundFeatheredBar(
         cx + Math.cos(a0) * starR,
         cz + Math.sin(a0) * starR,
         cx + Math.cos(a1) * starR,
         cz + Math.sin(a1) * starR,
         barW,
+        yOffset + 0.02,
         colIn,
-        alpha * 0.92,
+        colInEdge,
+        alpha * 0.9,
       );
     }
 
-    // Outer rune compass ticks (12 or 16 sacred script dashes between double rings)
-    const ticks = starPoints * 2;
-    for (let i = 0; i < ticks; i++) {
-      const a = -spin * 0.65 + (i / ticks) * Math.PI * 2;
-      const r0 = radius * 0.85;
-      const r1 = radius * 0.99;
-      addGroundBar(
-        cx + Math.cos(a) * r0,
-        cz + Math.sin(a) * r0,
-        cx + Math.cos(a) * r1,
-        cz + Math.sin(a) * r1,
-        barW * (i % 2 === 0 ? 1.35 : 0.72),
+    // Radiating diamond lotus petals around rim
+    for (let i = 0; i < starPoints; i++) {
+      const a = -spin * 0.65 + (i / starPoints) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      this.groundDiamond(
+        cx + ca * radius * 0.78,
+        cz + sa * radius * 0.78,
+        cx + ca * radius * 1.12,
+        cz + sa * radius * 1.12,
+        radius * 0.11,
+        yOffset + 0.025,
         colOut,
-        alpha * (i % 2 === 0 ? 0.95 : 0.68),
+        colOutEdge,
+        alpha * 0.9,
+        0.38,
+      );
+      // Secondary micro-node ticks
+      const ab = a + Math.PI / starPoints;
+      this.groundDiamond(
+        cx + Math.cos(ab) * radius * 0.84,
+        cz + Math.sin(ab) * radius * 0.84,
+        cx + Math.cos(ab) * radius * 1.0,
+        cz + Math.sin(ab) * radius * 1.0,
+        radius * 0.055,
+        yOffset + 0.022,
+        colIn,
+        colInEdge,
+        alpha * 0.72,
+        0.5,
       );
     }
+  }
+
+  /** Ornate segmented role/prop halo replacing ugly solid rings underfoot */
+  public roleAura3D(
+    cx: number,
+    cz: number,
+    radius: number,
+    hex: number,
+    accentHex: number,
+    spin: number,
+    alpha: number,
+    style: 'hero' | 'ally' | 'npc' | 'elite' | 'chest' | 'crystal' | 'auto' | 'portal',
+    yOffset = 0.065,
+  ): void {
+    if (radius <= 0.1 || alpha <= 0.006) return;
+    const core = lerpColor(hex, 0xffffff, 0.42);
+    const edge = lerpColor(hex, hex, 0);
+    const accCore = lerpColor(accentHex, 0xffffff, 0.35);
+    const accEdge = lerpColor(accentHex, accentHex, 0);
+
+    if (style === 'hero') {
+      // 4 sleek cardinal compass arcs + 4 glowing diamond points (clean, unmistakable Hero emblem)
+      for (let i = 0; i < 4; i++) {
+        const a = spin + i * Math.PI * 0.5;
+        this.groundRing3D(cx, cz, radius, 0.22, hex, alpha * 0.88, yOffset, a + 0.24, Math.PI * 0.5 - 0.48, 8);
+        this.groundDiamond(
+          cx + Math.cos(a) * (radius * 0.74),
+          cz + Math.sin(a) * (radius * 0.74),
+          cx + Math.cos(a) * (radius * 1.24),
+          cz + Math.sin(a) * (radius * 1.24),
+          radius * 0.14,
+          yOffset + 0.015,
+          accCore,
+          accEdge,
+          alpha * 0.96,
+          0.42,
+        );
+      }
+      this.groundDisc3D(cx, cz, radius * 0.82, hex, alpha * 0.14, yOffset - 0.01, 16);
+      return;
+    }
+
+    if (style === 'ally') {
+      // Delicate 3-wing triad crest
+      for (let i = 0; i < 3; i++) {
+        const a = spin + (i / 3) * Math.PI * 2;
+        this.groundRing3D(cx, cz, radius, 0.16, hex, alpha * 0.78, yOffset, a + 0.28, (Math.PI * 2) / 3 - 0.56, 7);
+        this.groundDiamond(
+          cx + Math.cos(a) * (radius * 0.8),
+          cz + Math.sin(a) * (radius * 0.8),
+          cx + Math.cos(a) * (radius * 1.18),
+          cz + Math.sin(a) * (radius * 1.18),
+          radius * 0.12,
+          yOffset + 0.012,
+          core,
+          edge,
+          alpha * 0.85,
+          0.45,
+        );
+      }
+      return;
+    }
+
+    if (style === 'elite') {
+      // Crowned sunburst octagon w/ sharp outer flares
+      for (let i = 0; i < 8; i++) {
+        const a = spin + (i / 8) * Math.PI * 2;
+        const isMajor = i % 2 === 0;
+        this.groundDiamond(
+          cx + Math.cos(a) * (radius * (isMajor ? 0.68 : 0.82)),
+          cz + Math.sin(a) * (radius * (isMajor ? 0.68 : 0.82)),
+          cx + Math.cos(a) * (radius * (isMajor ? 1.28 : 1.06)),
+          cz + Math.sin(a) * (radius * (isMajor ? 1.28 : 1.06)),
+          radius * (isMajor ? 0.16 : 0.09),
+          yOffset + 0.015,
+          isMajor ? accCore : core,
+          isMajor ? accEdge : edge,
+          alpha * (isMajor ? 0.96 : 0.74),
+          0.35,
+        );
+      }
+      this.groundRing3D(cx, cz, radius * 0.86, 0.18, hex, alpha * 0.72, yOffset, 0, Math.PI * 2, 24);
+      this.groundDisc3D(cx, cz, radius * 0.78, hex, alpha * 0.18, yOffset - 0.01, 16);
+      return;
+    }
+
+    if (style === 'npc') {
+      // Gentle warm 6-petal lotus badge
+      for (let i = 0; i < 6; i++) {
+        const a = spin + (i / 6) * Math.PI * 2;
+        this.groundDiamond(
+          cx + Math.cos(a) * (radius * 0.76),
+          cz + Math.sin(a) * (radius * 0.76),
+          cx + Math.cos(a) * (radius * 1.12),
+          cz + Math.sin(a) * (radius * 1.12),
+          radius * 0.11,
+          yOffset + 0.01,
+          core,
+          edge,
+          alpha * 0.82,
+          0.48,
+        );
+      }
+      this.groundRing3D(cx, cz, radius * 0.86, 0.14, hex, alpha * 0.62, yOffset, 0, Math.PI * 2, 20);
+      return;
+    }
+
+    if (style === 'chest' || style === 'portal') {
+      // 4-point royal glint star + twin swirling crescent arcs
+      const count = style === 'portal' ? 6 : 4;
+      const span = ((Math.PI * 2) / count) * 0.62;
+      for (let i = 0; i < count; i++) {
+        const a = spin + (i / count) * Math.PI * 2;
+        this.groundRing3D(cx, cz, radius, style === 'portal' ? 0.24 : 0.18, hex, alpha * 0.9, yOffset, a, span, 8);
+        this.groundDiamond(
+          cx + Math.cos(a) * (radius * 0.7),
+          cz + Math.sin(a) * (radius * 0.7),
+          cx + Math.cos(a) * (radius * 1.28),
+          cz + Math.sin(a) * (radius * 1.28),
+          radius * 0.13,
+          yOffset + 0.02,
+          accCore,
+          accEdge,
+          alpha * 0.96,
+          0.4,
+        );
+      }
+      this.groundDisc3D(cx, cz, radius * 0.68, accentHex, alpha * 0.22, yOffset - 0.01, 16);
+      return;
+    }
+
+    if (style === 'crystal') {
+      // Hexagonal carved rune socket
+      for (let i = 0; i < 6; i++) {
+        const a0 = spin + (i / 6) * Math.PI * 2;
+        const a1 = spin + ((i + 1) / 6) * Math.PI * 2;
+        this.groundFeatheredBar(
+          cx + Math.cos(a0) * radius,
+          cz + Math.sin(a0) * radius,
+          cx + Math.cos(a1) * radius,
+          cz + Math.sin(a1) * radius,
+          0.11,
+          yOffset + 0.01,
+          core,
+          edge,
+          alpha * 0.92,
+        );
+        this.groundDiamond(
+          cx + Math.cos(a0) * (radius * 0.85),
+          cz + Math.sin(a0) * (radius * 0.85),
+          cx + Math.cos(a0) * (radius * 1.26),
+          cz + Math.sin(a0) * (radius * 1.26),
+          0.12,
+          yOffset + 0.016,
+          accCore,
+          accEdge,
+          alpha * 0.88,
+          0.45,
+        );
+      }
+      this.groundDisc3D(cx, cz, radius * 0.72, hex, alpha * 0.18, yOffset - 0.01, 14);
+      return;
+    }
+
+    // 'auto' — clean tactical dashed compass brackets
+    for (let i = 0; i < 8; i++) {
+      const a = spin * 0.18 + (i / 8) * Math.PI * 2;
+      this.groundRing3D(cx, cz, radius, 0.2, hex, alpha * 0.65, yOffset, a, Math.PI / 8, 5);
+      if (i % 2 === 0) {
+        this.groundDiamond(
+          cx + Math.cos(a) * (radius - 0.35),
+          cz + Math.sin(a) * (radius - 0.35),
+          cx + Math.cos(a) * (radius + 0.52),
+          cz + Math.sin(a) * (radius + 0.52),
+          0.16,
+          yOffset + 0.01,
+          accCore,
+          accEdge,
+          alpha * 0.78,
+          0.42,
+        );
+      }
+    }
+  }
+
+  /** Ornate expanding shockwave burst with feathered ridge + trailing curved flare crescents + cardinal spikes */
+  public shockwaveBurst3D(
+    cx: number,
+    cz: number,
+    radius: number,
+    width: number,
+    hex: number,
+    alpha: number,
+    spin = 0,
+    yOffset = 0.11,
+  ): void {
+    if (radius <= 0.12 || alpha <= 0.01) return;
+    const core = lerpColor(hex, 0xffffff, 0.52);
+    const edge = lerpColor(hex, hex, 0);
+    const segs = radius > 4.5 ? 6 : 4;
+    const span = ((Math.PI * 2) / segs) * 0.78;
+    for (let i = 0; i < segs; i++) {
+      const a = spin + (i / segs) * Math.PI * 2;
+      this.groundRing3D(cx, cz, radius, Math.max(0.24, width * 1.4), hex, alpha * 0.94, yOffset, a, span, 7);
+      // Trailing inward flare ribbon
+      this.groundRing3D(
+        cx,
+        cz,
+        Math.max(0.15, radius - width * 0.85),
+        Math.max(0.18, width * 0.9),
+        hex,
+        alpha * 0.42,
+        yOffset - 0.01,
+        a + 0.18,
+        span * 0.65,
+        5,
+      );
+      // Radiating pointed spark diamond
+      const tipR = radius + width * 1.1;
+      const baseR = Math.max(0.08, radius - width * 0.8);
+      this.groundDiamond(
+        cx + Math.cos(a) * baseR,
+        cz + Math.sin(a) * baseR,
+        cx + Math.cos(a) * tipR,
+        cz + Math.sin(a) * tipR,
+        Math.max(0.1, width * 0.34),
+        yOffset + 0.016,
+        core,
+        edge,
+        alpha * 0.9,
+        0.36,
+      );
+    }
+  }
+
+  /** Distinct silhouette elemental sigil for Boss AoEs, Elites, Fields & Windups */
+  public elementalSigil3D(
+    cx: number,
+    cz: number,
+    radius: number,
+    elem: string,
+    hex: number,
+    coreHex: number,
+    alpha: number,
+    progress: number,
+    spin: number,
+    yOffset = 0.075,
+  ): void {
+    if (radius <= 0.15 || alpha <= 0.01) return;
+    const prog = Math.max(0, Math.min(1, progress));
+    const core = lerpColor(coreHex, 0xffffff, 0.38);
+    const edge = lerpColor(hex, hex, 0);
+    const fillR = radius * Math.max(0.08, prog);
+
+    if (elem === 'fire') {
+      // 8-point solar flame star + pulsing molten inner core + jagged rim arcs
+      this.groundDisc3D(cx, cz, fillR, hex, alpha * 0.34, yOffset - 0.01, 18);
+      for (let i = 0; i < 8; i++) {
+        const a = spin + (i / 8) * Math.PI * 2;
+        const longR = i % 2 === 0 ? 1.18 : 0.94;
+        this.groundDiamond(
+          cx + Math.cos(a) * radius * 0.25,
+          cz + Math.sin(a) * radius * 0.25,
+          cx + Math.cos(a) * radius * longR,
+          cz + Math.sin(a) * radius * longR,
+          radius * (i % 2 === 0 ? 0.18 : 0.11),
+          yOffset + 0.018,
+          core,
+          edge,
+          alpha * (i % 2 === 0 ? 0.95 : 0.72),
+          0.56,
+        );
+      }
+      this.groundRing3D(cx, cz, radius * 0.92, Math.max(0.2, radius * 0.11), hex, alpha * 0.92, yOffset, 0, Math.PI * 2, 24);
+      this.groundRing3D(cx, cz, fillR, Math.max(0.16, radius * 0.08), coreHex, alpha * 0.85, yOffset + 0.01, 0, Math.PI * 2, 20);
+      return;
+    }
+
+    if (elem === 'water') {
+      // 6-point crystalline snowflake hexagram w/ forked frost prongs
+      this.groundDisc3D(cx, cz, fillR, hex, alpha * 0.28, yOffset - 0.01, 18);
+      for (let i = 0; i < 6; i++) {
+        const a = spin + (i / 6) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        this.groundDiamond(
+          cx,
+          cz,
+          cx + ca * radius * 1.16,
+          cz + sa * radius * 1.16,
+          radius * 0.095,
+          yOffset + 0.018,
+          core,
+          edge,
+          alpha * 0.94,
+          0.62,
+        );
+        // Side crystal barbs
+        const bx = cx + ca * radius * 0.62;
+        const bz = cz + sa * radius * 0.62;
+        for (const sgn of [-1, 1]) {
+          const ba = a + sgn * 0.62;
+          this.groundFeatheredBar(
+            bx,
+            bz,
+            bx + Math.cos(ba) * radius * 0.34,
+            bz + Math.sin(ba) * radius * 0.34,
+            Math.max(0.05, radius * 0.045),
+            yOffset + 0.018,
+            core,
+            edge,
+            alpha * 0.86,
+          );
+        }
+        // Hexagonal outer crystal edges
+        const aNext = spin + ((i + 1) / 6) * Math.PI * 2;
+        this.groundFeatheredBar(
+          cx + ca * radius * 0.92,
+          cz + sa * radius * 0.92,
+          cx + Math.cos(aNext) * radius * 0.92,
+          cz + Math.sin(aNext) * radius * 0.92,
+          Math.max(0.08, radius * 0.055),
+          yOffset + 0.012,
+          core,
+          edge,
+          alpha * 0.86,
+        );
+      }
+      this.groundRing3D(cx, cz, fillR * 0.92, Math.max(0.14, radius * 0.07), coreHex, alpha * 0.78, yOffset + 0.01, 0, Math.PI * 2, 18);
+      return;
+    }
+
+    if (elem === 'wind') {
+      // 3 swept sickle cyclone spiral arcs + swirling tail ribbons
+      this.groundDisc3D(cx, cz, fillR, hex, alpha * 0.24, yOffset - 0.01, 16);
+      for (let i = 0; i < 3; i++) {
+        const a = spin * 2.1 + (i / 3) * Math.PI * 2;
+        this.groundRing3D(cx, cz, radius * 0.96, Math.max(0.22, radius * 0.13), hex, alpha * 0.92, yOffset + 0.01, a, Math.PI * 0.48, 8);
+        this.groundRing3D(cx, cz, radius * 0.62, Math.max(0.16, radius * 0.095), coreHex, alpha * 0.82, yOffset + 0.015, a + 0.45, Math.PI * 0.56, 7);
+        this.groundDiamond(
+          cx + Math.cos(a + 0.12) * radius * 0.75,
+          cz + Math.sin(a + 0.12) * radius * 0.75,
+          cx + Math.cos(a + 0.75) * radius * 1.12,
+          cz + Math.sin(a + 0.75) * radius * 1.12,
+          radius * 0.09,
+          yOffset + 0.02,
+          core,
+          edge,
+          alpha * 0.9,
+          0.3,
+        );
+      }
+      return;
+    }
+
+    if (elem === 'earth') {
+      // Heavy octagonal carved stone seal + jagged radial tectonic crack rays
+      this.groundDisc3D(cx, cz, fillR, hex, alpha * 0.34, yOffset - 0.01, 16);
+      for (let i = 0; i < 8; i++) {
+        const a0 = spin * 0.15 + (i / 8) * Math.PI * 2;
+        const a1 = spin * 0.15 + ((i + 1) / 8) * Math.PI * 2;
+        this.groundFeatheredBar(
+          cx + Math.cos(a0) * radius,
+          cz + Math.sin(a0) * radius,
+          cx + Math.cos(a1) * radius,
+          cz + Math.sin(a1) * radius,
+          Math.max(0.12, radius * 0.085),
+          yOffset + 0.012,
+          core,
+          edge,
+          alpha * 0.94,
+        );
+        // Crack spike pointing inward/outward
+        const rCrack = radius * (0.28 + prog * 0.78);
+        this.groundDiamond(
+          cx + Math.cos(a0) * radius * 0.18,
+          cz + Math.sin(a0) * radius * 0.18,
+          cx + Math.cos(a0 + 0.12) * rCrack,
+          cz + Math.sin(a0 + 0.12) * rCrack,
+          radius * 0.075,
+          yOffset + 0.018,
+          core,
+          edge,
+          alpha * 0.85,
+          0.66,
+        );
+      }
+      return;
+    }
+
+    if (elem === 'holy') {
+      // 8-petal radiant lotus halo + cathedral cross rays
+      this.groundDisc3D(cx, cz, fillR, coreHex, alpha * 0.28, yOffset - 0.01, 18);
+      for (let i = 0; i < 4; i++) {
+        const a = spin * 0.5 + i * Math.PI * 0.5;
+        this.groundDiamond(
+          cx + Math.cos(a) * radius * 0.12,
+          cz + Math.sin(a) * radius * 0.12,
+          cx + Math.cos(a) * radius * 1.28,
+          cz + Math.sin(a) * radius * 1.28,
+          radius * 0.15,
+          yOffset + 0.02,
+          core,
+          edge,
+          alpha * 0.96,
+          0.45,
+        );
+        const ab = a + Math.PI * 0.25;
+        this.groundDiamond(
+          cx + Math.cos(ab) * radius * 0.35,
+          cz + Math.sin(ab) * radius * 0.35,
+          cx + Math.cos(ab) * radius * 1.04,
+          cz + Math.sin(ab) * radius * 1.04,
+          radius * 0.19,
+          yOffset + 0.015,
+          core,
+          edge,
+          alpha * 0.82,
+          0.55,
+        );
+      }
+      this.groundRing3D(cx, cz, radius * 0.86, Math.max(0.16, radius * 0.08), hex, alpha * 0.88, yOffset, 0, Math.PI * 2, 24);
+      return;
+    }
+
+    if (elem === 'shadow' || elem === 'undead') {
+      // Eclipse crescent + inverted thorn spokes + sharp outer runic brackets
+      this.groundDisc3D(cx, cz, fillR, hex, alpha * 0.32, yOffset - 0.01, 18);
+      const count = elem === 'shadow' ? 6 : 8;
+      for (let i = 0; i < count; i++) {
+        const a = -spin * 0.85 + (i / count) * Math.PI * 2;
+        this.groundRing3D(cx, cz, radius * 0.95, Math.max(0.2, radius * 0.1), hex, alpha * 0.92, yOffset, a, ((Math.PI * 2) / count) * 0.56, 6);
+        // Hooked thorn pointing inward/outward
+        const rBase = radius * 1.06;
+        const rTip = radius * 0.54;
+        this.groundDiamond(
+          cx + Math.cos(a) * rBase,
+          cz + Math.sin(a) * rBase,
+          cx + Math.cos(a + 0.18) * rTip,
+          cz + Math.sin(a + 0.18) * rTip,
+          radius * 0.11,
+          yOffset + 0.02,
+          core,
+          edge,
+          alpha * 0.92,
+          0.35,
+        );
+      }
+      this.groundRing3D(cx, cz, fillR * 0.96, Math.max(0.18, radius * 0.09), coreHex, alpha * 0.84, yOffset + 0.015, spin, Math.PI * 1.55, 16);
+      return;
+    }
+
+    if (elem === 'poison') {
+      // Bubbling triple-lobe toxic bio-miasma sigil
+      this.groundDisc3D(cx, cz, fillR, hex, alpha * 0.3, yOffset - 0.01, 16);
+      for (let i = 0; i < 3; i++) {
+        const a = spin * 0.75 + (i / 3) * Math.PI * 2;
+        const lx = cx + Math.cos(a) * radius * 0.36;
+        const lz = cz + Math.sin(a) * radius * 0.36;
+        this.groundDisc3D(lx, lz, radius * (0.48 + 0.08 * Math.sin(spin * 4 + i * 2.1)), coreHex, alpha * 0.28, yOffset + 0.005, 12);
+        this.groundRing3D(lx, lz, radius * 0.52, Math.max(0.14, radius * 0.08), hex, alpha * 0.78, yOffset + 0.01, a, Math.PI * 1.35, 10);
+      }
+      this.groundRing3D(cx, cz, radius * 0.95, Math.max(0.18, radius * 0.09), coreHex, alpha * 0.85, yOffset + 0.012, -spin * 0.4, Math.PI * 2, 22);
+      return;
+    }
+
+    if (elem === 'ghost') {
+      // Phantasmal double-wave counter-rotating diamond orbit arcs
+      this.groundDisc3D(cx, cz, fillR * 0.88, hex, alpha * 0.26, yOffset - 0.01, 16);
+      for (let i = 0; i < 4; i++) {
+        const a1 = spin * 1.3 + i * Math.PI * 0.5;
+        const a2 = -spin * 1.1 + i * Math.PI * 0.5 + 0.38;
+        this.groundRing3D(cx, cz, radius * 0.96, Math.max(0.18, radius * 0.1), hex, alpha * 0.88, yOffset, a1, Math.PI * 0.34, 7);
+        this.groundRing3D(cx, cz, radius * 0.68, Math.max(0.14, radius * 0.08), coreHex, alpha * 0.8, yOffset + 0.012, a2, Math.PI * 0.36, 6);
+        this.groundDiamond(
+          cx + Math.cos(a1) * radius * 0.72,
+          cz + Math.sin(a1) * radius * 0.72,
+          cx + Math.cos(a1) * radius * 1.18,
+          cz + Math.sin(a1) * radius * 1.18,
+          radius * 0.11,
+          yOffset + 0.02,
+          core,
+          edge,
+          alpha * 0.92,
+          0.45,
+        );
+      }
+      return;
+    }
+
+    // 'neutral' — royal 4-point star compass emblem
+    this.groundDisc3D(cx, cz, fillR, hex, alpha * 0.28, yOffset - 0.01, 16);
+    this.magicCircle3D(cx, cz, radius * 0.98, hex, coreHex, alpha * 0.88, spin, yOffset + 0.01, 6);
+  }
+
+  /** Directional Boss charge lane with feathered side rails & animated chevron arrows (no flat red box!) */
+  public lineTelegraph3D(
+    x0: number,
+    z0: number,
+    dx: number,
+    dz: number,
+    length: number,
+    halfW: number,
+    hex: number,
+    coreHex: number,
+    alpha: number,
+    progress: number,
+    flowPhase: number,
+    yOffset = 0.08,
+  ): void {
+    if (length <= 0.2 || alpha <= 0.01) return;
+    const prog = Math.max(0, Math.min(1, progress));
+    const px = -dz;
+    const pz = dx;
+    const edge = lerpColor(hex, hex, 0);
+    const core = lerpColor(coreHex, 0xffffff, 0.36);
+
+    // Sweeping soft progress wash from origin toward target
+    const fillLen = length * prog;
+    const fx0 = x0;
+    const fz0 = z0;
+    const fx1 = x0 + dx * fillLen;
+    const fz1 = z0 + dz * fillLen;
+    const y0 = getWalkableHeight(fx0, fz0) + yOffset;
+    const y1 = getWalkableHeight(fx1, fz1) + yOffset;
+    const fHalf = halfW * 0.92;
+    this.quad(
+      [fx0 - px * fHalf, y0, fz0 - pz * fHalf],
+      [fx0 + px * fHalf, y0, fz0 + pz * fHalf],
+      [fx1 + px * fHalf, y1, fz1 + pz * fHalf],
+      [fx1 - px * fHalf, y1, fz1 - pz * fHalf],
+      edge,
+      alpha * 0.34,
+      core,
+      alpha * 0.56,
+    );
+
+    // Twin feathered glowing side rails
+    const ex = x0 + dx * length;
+    const ez = z0 + dz * length;
+    for (const sgn of [-1, 1]) {
+      this.groundFeatheredBar(
+        x0 + px * halfW * sgn,
+        z0 + pz * halfW * sgn,
+        ex + px * halfW * sgn,
+        ez + pz * halfW * sgn,
+        0.16,
+        yOffset + 0.012,
+        core,
+        edge,
+        alpha * 0.95,
+      );
+    }
+
+    // Animated directional chevron arrows (>>>) marching along lane
+    const spacing = 2.05;
+    const numArrows = Math.max(2, Math.floor(length / spacing));
+    for (let i = 0; i < numArrows; i++) {
+      const dist = ((i * spacing + flowPhase * 4.5) % length);
+      const ax = x0 + dx * dist;
+      const az = z0 + dz * dist;
+      const tipDist = Math.min(length, dist + 0.72);
+      const tipX = x0 + dx * tipDist;
+      const tipZ = z0 + dz * tipDist;
+      const fade = Math.sin((dist / length) * Math.PI);
+      const cAlpha = alpha * (0.45 + 0.55 * fade);
+      this.groundFeatheredBar(
+        ax - px * halfW * 0.72,
+        az - pz * halfW * 0.72,
+        tipX,
+        tipZ,
+        0.16,
+        yOffset + 0.02,
+        core,
+        edge,
+        cAlpha,
+      );
+      this.groundFeatheredBar(
+        ax + px * halfW * 0.72,
+        az + pz * halfW * 0.72,
+        tipX,
+        tipZ,
+        0.16,
+        yOffset + 0.02,
+        core,
+        edge,
+        cAlpha,
+      );
+    }
+
+    // Sharp front impact diamond tip
+    this.groundDiamond(
+      x0 + dx * (length - 0.55),
+      z0 + dz * (length - 0.55),
+      x0 + dx * (length + 0.75),
+      z0 + dz * (length + 0.75),
+      halfW * 0.65,
+      yOffset + 0.024,
+      core,
+      edge,
+      alpha * 0.92,
+      0.38,
+    );
   }
 
   /** Camera-facing 3D ribbon beam (light pillars, jagged lightning, dash rays) */

@@ -166,6 +166,7 @@ interface MonsterUnit {
   poisonTickTimer: number;
   provokedTimer?: number;
   lastCombatTimer?: number;
+  patternIdx?: number;
 }
 
 interface GoldenChestUnit {
@@ -441,6 +442,29 @@ interface LightningStrikeZone {
   struck: boolean;
   casterLevel?: number;
   dmg?: number;
+  elem?: RoElementType;
+  style?:
+    | 'meteor'
+    | 'ice_lance'
+    | 'frost_nova'
+    | 'storm_bolt'
+    | 'cyclone'
+    | 'quake_spike'
+    | 'holy_pillar'
+    | 'shadow_eclipse'
+    | 'poison_pool'
+    | 'ghost_rift'
+    | 'undead_bone'
+    | 'king_slam';
+  hex?: number;
+  coreHex?: number;
+  lingerSec?: number;
+  lingerTickTimer?: number;
+  isMoving?: boolean;
+  vx?: number;
+  vz?: number;
+  spinSeed?: number;
+  slowHero?: boolean;
 }
 
 interface BossChargeLane {
@@ -456,7 +480,30 @@ interface BossChargeLane {
   hitHero: boolean;
   casterLevel?: number;
   dmg?: number;
+  elem?: RoElementType;
+  hex?: number;
+  coreHex?: number;
+  halfW?: number;
+  dashSpeed?: number;
+  isBlink?: boolean;
+  skillLabel?: string;
 }
+
+const BOSS_ELEM_VFX: Record<
+  RoElementType,
+  { hex: number; coreHex: number; color: string; lightRgb: [number, number, number]; chargeName: string }
+> = {
+  fire: { hex: 0xff5722, coreHex: 0xffdf40, color: '#ff8a4c', lightRgb: [1.0, 0.48, 0.16], chargeName: '烈焰狂衝' },
+  water: { hex: 0x0ea5e9, coreHex: 0xa5f3fc, color: '#7dd3fc', lightRgb: [0.24, 0.78, 1.0], chargeName: '冰晶裂衝' },
+  wind: { hex: 0x14b8a6, coreHex: 0xd9f99d, color: '#5eead4', lightRgb: [0.24, 0.96, 0.84], chargeName: '疾風閃斬' },
+  earth: { hex: 0xd97706, coreHex: 0xfde68a, color: '#fbbf24', lightRgb: [0.95, 0.68, 0.22], chargeName: '巨岩碾壓' },
+  holy: { hex: 0xfacc15, coreHex: 0xffffff, color: '#fef08a', lightRgb: [1.0, 0.95, 0.56], chargeName: '聖輝裁決' },
+  shadow: { hex: 0xe11d48, coreHex: 0xfbbf24, color: '#fda4af', lightRgb: [0.95, 0.22, 0.36], chargeName: '幽影瞬襲' },
+  undead: { hex: 0x2dd4bf, coreHex: 0xe2e8f0, color: '#99f6e4', lightRgb: [0.38, 0.88, 0.78], chargeName: '死靈鐮衝' },
+  poison: { hex: 0x22c55e, coreHex: 0xd9f99d, color: '#86efac', lightRgb: [0.32, 0.92, 0.44], chargeName: '腐液噴衝' },
+  ghost: { hex: 0x38bdf8, coreHex: 0xf0abfc, color: '#a5f3fc', lightRgb: [0.56, 0.78, 1.0], chargeName: '虛空閃躍' },
+  neutral: { hex: 0xf59e0b, coreHex: 0xffffff, color: '#fde68a', lightRgb: [1.0, 0.84, 0.42], chargeName: '王者破陣' },
+};
 
 export interface CombatEvents {
   onCameraImpulse: (power: number, fovKick?: number) => void;
@@ -723,8 +770,8 @@ export class CombatWorld3D {
     private readonly progression: ProgressionStore,
     private readonly events: CombatEvents,
   ) {
-    this.addStream = new Stream3D(world.scene, true, 42000, 6);
-    this.normStream = new Stream3D(world.scene, false, 16000, 4);
+    this.addStream = new Stream3D(world.scene, true, 96000, 6);
+    this.normStream = new Stream3D(world.scene, false, 48000, 4);
 
     this.hero.classId = progression.state.heroClass;
     this.hero.element = getHeroClassDef(this.hero.classId).defaultElement;
@@ -5160,14 +5207,47 @@ export class CombatWorld3D {
     for (let i = this.lightningZones.length - 1; i >= 0; i--) {
       const lz = this.lightningZones[i];
       lz.elapsed += dt;
+      if (lz.isMoving && lz.vx !== undefined && lz.vz !== undefined) {
+        const mx = Math.max(-94, Math.min(94, lz.x + lz.vx * dt));
+        const mz = Math.max(-94, Math.min(94, lz.z + lz.vz * dt));
+        if (!this.isInAnySafeSanctuary(mx, mz)) {
+          lz.x = mx;
+          lz.z = mz;
+        }
+      }
+      const el: RoElementType = lz.elem ?? 'holy';
+      const eVis = BOSS_ELEM_VFX[el];
+      const zHex = lz.hex ?? eVis.hex;
+      const zCore = lz.coreHex ?? eVis.coreHex;
+
       if (!lz.struck && lz.elapsed >= lz.delay) {
         lz.struck = true;
-        this.sound.playLightningStrike();
+        lz.lingerTickTimer = 0.65;
+        if (el === 'fire' || el === 'earth') {
+          this.sound.playSkill2Detonate();
+          this.events.onCameraImpulse(0.24, 0.35);
+        } else if (el === 'holy' || el === 'neutral') {
+          this.sound.playSkill4PillarBoom();
+        } else {
+          this.sound.playLightningStrike();
+        }
         const ly = getWalkableHeight(lz.x, lz.z);
-        this.pillars.push({ x: lz.x, y: ly, z: lz.z, height: 15, radius: 1.0, hex: 0xc084fc, age: 0, duration: 0.34 });
-        this.rings.push({ x: lz.x, z: lz.z, r0: 0.4, r1: lz.radius * 1.15, width: 0.45, hex: 0xfef08a, age: 0, duration: 0.28 });
-        this.emitSparkBurst(lz.x, ly + 0.8, lz.z, 26, 0xd8b4fe, 0xfef08a);
-        this.world.addTransientLight(lz.x, ly + 1.5, lz.z, 12, [0.78, 0.52, 1.0], 1.5);
+        const pillarH =
+          lz.style === 'holy_pillar'
+            ? 19
+            : lz.style === 'meteor'
+              ? 16
+              : lz.style === 'poison_pool'
+                ? 5.5
+                : lz.style === 'quake_spike'
+                  ? 7.5
+                  : lz.style === 'cyclone'
+                    ? 10
+                    : 13;
+        this.pillars.push({ x: lz.x, y: ly, z: lz.z, height: pillarH, radius: lz.radius * 0.44, hex: zHex, age: 0, duration: 0.42 });
+        this.rings.push({ x: lz.x, z: lz.z, r0: 0.35, r1: lz.radius * 1.24, width: 0.56, hex: zCore, age: 0, duration: 0.36 });
+        this.emitSparkBurst(lz.x, ly + 0.9, lz.z, lz.style === 'meteor' ? 32 : 24, zHex, zCore);
+        this.world.addTransientLight(lz.x, ly + 1.5, lz.z, 12.5, eVis.lightRgb, 1.45);
 
         const lzDmg = lz.dmg ?? 34;
         if (h.invulnTimer <= 0 && Math.hypot(h.x - lz.x, h.z - lz.z) <= lz.radius) {
@@ -5178,8 +5258,36 @@ export class CombatWorld3D {
             this.damageCompanion(ally, Math.round(lzDmg * (ally.classId === 'knight' ? 0.65 : 0.85)), lz.casterLevel);
           }
         }
+      } else if (lz.struck && (lz.lingerSec ?? 0) > 0 && lz.elapsed < lz.delay + (lz.lingerSec ?? 0)) {
+        lz.lingerTickTimer = (lz.lingerTickTimer ?? 0.65) - dt;
+        const ly = getWalkableHeight(lz.x, lz.z);
+        if (Math.random() < 0.25) {
+          this.world.glows.put(
+            lz.x + (Math.random() - 0.5) * lz.radius * 1.4,
+            ly + 0.3 + Math.random() * 0.9,
+            lz.z + (Math.random() - 0.5) * lz.radius * 1.4,
+            0.34,
+            Math.random() < 0.5 ? zHex : zCore,
+            0.78,
+            1,
+            1,
+          );
+        }
+        if (lz.lingerTickTimer <= 0) {
+          lz.lingerTickTimer = 0.78;
+          const tickDmg = Math.max(8, Math.round((lz.dmg ?? 34) * 0.34));
+          if (h.invulnTimer <= 0 && Math.hypot(h.x - lz.x, h.z - lz.z) <= lz.radius * 0.96) {
+            this.damageHero(tickDmg, lz.casterLevel);
+          }
+          for (const ally of this.companions) {
+            if (!ally.downed && Math.hypot(ally.x - lz.x, ally.z - lz.z) <= lz.radius * 0.96) {
+              this.damageCompanion(ally, Math.round(tickDmg * 0.75), lz.casterLevel);
+            }
+          }
+        }
       }
-      if (lz.elapsed >= lz.delay + 0.35) {
+      const totalLife = lz.delay + Math.max(0.38, lz.lingerSec ?? 0);
+      if (lz.elapsed >= totalLife) {
         this.lightningZones.splice(i, 1);
       }
     }
@@ -5192,21 +5300,57 @@ export class CombatWorld3D {
         this.chargeLanes.splice(i, 1);
         continue;
       }
+      const cVis = BOSS_ELEM_VFX[cl.elem ?? boss.roDef.element.type];
+      const cHex = cl.hex ?? cVis.hex;
+      const cCore = cl.coreHex ?? cVis.coreHex;
       if (!cl.charging) {
         if (cl.elapsed >= cl.warnDuration) {
           cl.charging = true;
           cl.chargeProgress = 0;
+          if (cl.isBlink) {
+            const ox = boss.x;
+            const oz = boss.z;
+            const dest = resolveWalkableMove(boss.x, boss.z, cl.x0 + cl.dx * cl.length, cl.z0 + cl.dz * cl.length, 1.15);
+            boss.x = dest.x;
+            boss.z = dest.z;
+            boss.y = dest.y;
+            this.emitSparkBurst(ox, boss.y + 1.2, oz, 22, cHex, cCore);
+            this.emitSparkBurst(boss.x, boss.y + 1.2, boss.z, 28, cHex, cCore);
+            this.rings.push({ x: boss.x, z: boss.z, r0: 0.4, r1: 4.2, width: 0.65, hex: cHex, age: 0, duration: 0.36 });
+            this.sound.playDodge();
+            // Damage anyone standing along the blink line
+            const rx = h.x - ox;
+            const rz = h.z - oz;
+            const along = rx * cl.dx + rz * cl.dz;
+            const perp = Math.abs(rx * -cl.dz + rz * cl.dx);
+            if (!cl.hitHero && h.invulnTimer <= 0 && along >= -0.5 && along <= cl.length + 1.2 && perp <= (cl.halfW ?? 1.45) + 0.8) {
+              cl.hitHero = true;
+              this.damageHero(cl.dmg ?? boss.contactDmg, cl.casterLevel ?? boss.roDef.level);
+            }
+            for (const ally of this.companions) {
+              if (ally.downed) continue;
+              const arx = ally.x - ox;
+              const arz = ally.z - oz;
+              const aAlong = arx * cl.dx + arz * cl.dz;
+              const aPerp = Math.abs(arx * -cl.dz + arz * cl.dx);
+              if (aAlong >= -0.5 && aAlong <= cl.length + 1.2 && aPerp <= (cl.halfW ?? 1.45) + 0.8) {
+                this.damageCompanion(ally, Math.round((cl.dmg ?? boss.contactDmg) * 0.72), cl.casterLevel ?? boss.roDef.level);
+              }
+            }
+            this.chargeLanes.splice(i, 1);
+            continue;
+          }
         }
       } else {
-        const dashStep = 13.5 * dt;
+        const dashStep = (cl.dashSpeed ?? 14.0) * dt;
         cl.chargeProgress += dashStep;
         const res = resolveWalkableMove(boss.x, boss.z, boss.x + cl.dx * dashStep, boss.z + cl.dz * dashStep, 1.1);
         boss.x = res.x;
         boss.z = res.z;
         boss.y = res.y;
-        this.world.glows.put(boss.x, boss.y + 1.2, boss.z, 0.9, 0xd8b4fe, 0.85, 1, 1);
+        this.world.glows.put(boss.x, boss.y + 1.2, boss.z, 1.0, cHex, 0.88, 1, 1);
 
-        if (!cl.hitHero && h.invulnTimer <= 0 && Math.hypot(h.x - boss.x, h.z - boss.z) <= 2.4) {
+        if (!cl.hitHero && h.invulnTimer <= 0 && Math.hypot(h.x - boss.x, h.z - boss.z) <= (cl.halfW ?? 1.35) + 1.05) {
           cl.hitHero = true;
           this.damageHero(cl.dmg ?? boss.contactDmg, cl.casterLevel ?? boss.roDef.level);
         }
@@ -5366,8 +5510,9 @@ export class CombatWorld3D {
             const wx = m.windupTargetX;
             const wz = m.windupTargetZ;
             const wy = getWalkableHeight(wx, wz);
-            this.rings.push({ x: wx, z: wz, r0: 0.35, r1: m.windupRadius, width: 0.55, hex: 0xf43f5e, age: 0, duration: 0.32 });
-            this.emitSparkBurst(wx, wy + 0.6, wz, m.elite ? 22 : 12, 0xf43f5e, 0xfde047);
+            const mVis = BOSS_ELEM_VFX[m.roDef.element.type];
+            this.rings.push({ x: wx, z: wz, r0: 0.35, r1: m.windupRadius, width: 0.55, hex: mVis.hex, age: 0, duration: 0.32 });
+            this.emitSparkBurst(wx, wy + 0.6, wz, m.elite ? 22 : 12, mVis.hex, mVis.coreHex);
             if (!heroSafe && h.invulnTimer <= 0 && Math.hypot(h.x - wx, h.z - wz) <= m.windupRadius) {
               this.damageHero(Math.round(m.contactDmg * (m.elite ? 1.45 : 1.25)), m.roDef.level);
             }
@@ -5384,15 +5529,22 @@ export class CombatWorld3D {
         }
         if (!heroSafe && !isPassiveLowLv && m.elite && dist < 8.5 && m.specialCd <= 0) {
           m.specialCd = 6.2;
+          const eType = m.roDef.element.type;
+          const eVis = BOSS_ELEM_VFX[eType];
           this.lightningZones.push({
             x: Math.max(-94, Math.min(94, tx)),
             z: Math.max(-94, Math.min(94, tz)),
-            radius: 2.1,
+            radius: 2.15,
             elapsed: 0,
-            delay: 1.55,
+            delay: 1.5,
             struck: false,
             casterLevel: m.roDef.level,
             dmg: Math.round(m.contactDmg * 1.35),
+            elem: eType,
+            hex: eVis.hex,
+            coreHex: eVis.coreHex,
+            lingerSec: eType === 'poison' ? 2.4 : eType === 'fire' ? 1.6 : 0,
+            spinSeed: Math.random() * 6.28,
           });
         }
         if (!heroSafe && !isPassiveLowLv && m.windupTimer <= 0 && dist <= (m.elite ? 3.2 : m.isTelegrapher ? 2.75 : 1.65) && m.attackCd <= 0) {
@@ -5420,22 +5572,23 @@ export class CombatWorld3D {
         m.squashX = 1 + (0.5 - hop) * (chasing ? 0.05 : 0.02);
         m.squashY = 1 - (0.5 - hop) * (chasing ? 0.05 : 0.02);
       } else {
-        const bossElemMeta = RO_ELEMENT_META[m.roDef.element.type];
+        const bElem = m.roDef.element.type;
+        const bVis = BOSS_ELEM_VFX[bElem];
         if (!m.phase2 && m.hp <= m.maxHp * 0.5) {
           m.phase2 = true;
           this.sound.playBossRoar();
           this.events.onCameraImpulse(0.75, 1.6);
           this.events.onBossPhase2?.();
-          this.overlay.flashScreen(bossElemMeta.color, 0.44, 0.58);
-          this.spawnMagicCircle(m.x, m.z, 9.2, 0xff1744, 0xffdf00, 2.8, -1.8, 12);
-          this.rings.push({ x: m.x, z: m.z, r0: 0.8, r1: 8.8, width: 1.05, hex: bossElemMeta.hex, age: 0, duration: 0.65 });
-          this.emitSparkBurst(m.x, m.y + 2.2, m.z, 64, bossElemMeta.hex, 0x67f2ff);
-          this.lootBeams.push({ x: m.x, y: m.y, z: m.z, hex: bossElemMeta.hex, age: 0, duration: 1.4, width: 0.72 });
-          this.overlay.spawnDamage(m.x, m.y + 4.4, m.z, 0, { label: `${m.name} · 狂暴覺醒!!`, color: bossElemMeta.color });
+          this.overlay.flashScreen(bVis.color, 0.44, 0.58);
+          this.spawnMagicCircle(m.x, m.z, 9.4, bVis.hex, bVis.coreHex, 2.8, -1.8, bElem === 'holy' ? 8 : 6);
+          this.rings.push({ x: m.x, z: m.z, r0: 0.8, r1: 9.0, width: 1.08, hex: bVis.hex, age: 0, duration: 0.68 });
+          this.emitSparkBurst(m.x, m.y + 2.2, m.z, 64, bVis.hex, bVis.coreHex);
+          this.lootBeams.push({ x: m.x, y: m.y, z: m.z, hex: bVis.hex, age: 0, duration: 1.4, width: 0.72 });
+          this.overlay.spawnDamage(m.x, m.y + 4.4, m.z, 0, { label: `${m.name} · 狂暴覺醒!!`, color: bVis.color });
         }
 
         if (m.phase2) {
-          this.world.addTransientLight(m.x, m.y + 2.2, m.z, 13.5, bossElemMeta.lightRgb, 0.95);
+          this.world.addTransientLight(m.x, m.y + 2.2, m.z, 13.5, bVis.lightRgb, 0.95);
           if (Math.random() < 0.6) {
             const ang = Math.random() * Math.PI * 2;
             const rad = 1.1 + Math.random() * 1.4;
@@ -5444,7 +5597,7 @@ export class CombatWorld3D {
               m.y + 0.8 + Math.random() * 2.8,
               m.z + Math.sin(ang) * rad,
               0.36,
-              Math.random() < 0.5 ? bossElemMeta.hex : 0x67f2ff,
+              Math.random() < 0.5 ? bVis.hex : bVis.coreHex,
               0.92,
               1,
               1,
@@ -5473,39 +5626,38 @@ export class CombatWorld3D {
           }
 
           if (m.specialCd <= 0) {
-            m.specialCd = m.phase2 ? 5.2 : 6.8;
+            m.specialCd = m.phase2 ? 4.8 : 6.4;
+            const pat = (m.patternIdx ?? 0) % 2;
+            m.patternIdx = (m.patternIdx ?? 0) + 1;
+            this.castBossElementalSkill(m, tx, tz, dx / (dist || 1), dz / (dist || 1), pat);
+          } else if (m.dashCd <= 0 && dist < 14.5) {
+            m.dashCd = m.phase2 ? 6.8 : 9.0;
             this.sound.playBossWarn();
-            const count = m.phase2 ? 5 : 3;
-            for (let k = 0; k < count; k++) {
-              const ang = (k / count) * Math.PI * 2 + Math.random() * 0.4;
-              const rad = k === 0 ? 0.4 : 2.2 + Math.random() * 2.5;
-              this.lightningZones.push({
-                x: Math.max(-59.5, Math.min(59.5, tx + Math.cos(ang) * rad)),
-                z: Math.max(-59.5, Math.min(59.5, tz + Math.sin(ang) * rad)),
-                radius: 2.35,
-                elapsed: 0,
-                delay: 1.48,
-                struck: false,
-                casterLevel: m.roDef.level,
-                dmg: Math.round(m.contactDmg * 1.25),
-              });
-            }
-          } else if (m.dashCd <= 0 && dist < 13.5) {
-            m.dashCd = m.phase2 ? 7.0 : 9.2;
-            this.sound.playBossWarn();
+            const isBlink = bElem === 'shadow' || bElem === 'ghost';
+            const halfW = bElem === 'earth' ? 1.85 : bElem === 'wind' ? 1.05 : bElem === 'fire' ? 1.45 : 1.3;
+            const dashSpd = bElem === 'wind' ? 18.0 : bElem === 'fire' ? 15.8 : bElem === 'earth' ? 12.0 : 14.2;
+            const len = bElem === 'wind' ? 11.5 : isBlink ? Math.min(11.0, Math.max(5.5, dist + 2.2)) : 9.8;
+            this.overlay.spawnDamage(m.x, m.y + 4.1, m.z, 0, { label: `⚠ ${bVis.chargeName}!`, color: bVis.color });
             this.chargeLanes.push({
               x0: m.x,
               z0: m.z,
               dx: dx / (dist || 1),
               dz: dz / (dist || 1),
-              length: 9.5,
+              length: len,
               elapsed: 0,
-              warnDuration: 1.25,
+              warnDuration: bElem === 'wind' ? 0.98 : isBlink ? 1.05 : 1.24,
               charging: false,
               chargeProgress: 0,
               hitHero: false,
               casterLevel: m.roDef.level,
-              dmg: Math.round(m.contactDmg * 1.45),
+              dmg: Math.round(m.contactDmg * (m.phase2 ? 1.65 : 1.45)),
+              elem: bElem,
+              hex: bVis.hex,
+              coreHex: bVis.coreHex,
+              halfW,
+              dashSpeed: dashSpd,
+              isBlink,
+              skillLabel: bVis.chargeName,
             });
           } else if (dist <= 2.85 && m.attackCd <= 0) {
             m.attackCd = 2.15;
@@ -5526,6 +5678,231 @@ export class CombatWorld3D {
         m.squashY = 1 - (0.5 - bob) * 0.03;
       }
     }
+  }
+
+  /** Distinct elemental skill kits for all 42 Bosses (2 unique patterns + elemental charge per element) */
+  private castBossElementalSkill(
+    m: MonsterUnit,
+    tx: number,
+    tz: number,
+    dirX: number,
+    dirZ: number,
+    pat: number,
+  ): void {
+    const el = m.roDef.element.type;
+    const vis = BOSS_ELEM_VFX[el];
+    const p2 = m.phase2;
+    const clampCoord = (v: number): number => Math.max(-94, Math.min(94, v));
+    const baseDmg = Math.round(m.contactDmg * (p2 ? 1.42 : 1.25));
+    const pushZone = (
+      x: number,
+      z: number,
+      radius: number,
+      delay: number,
+      style: NonNullable<LightningStrikeZone['style']>,
+      extra: Partial<LightningStrikeZone> = {},
+    ): void => {
+      this.lightningZones.push({
+        x: clampCoord(x),
+        z: clampCoord(z),
+        radius,
+        elapsed: 0,
+        delay,
+        struck: false,
+        casterLevel: m.roDef.level,
+        dmg: baseDmg,
+        elem: el,
+        style,
+        hex: vis.hex,
+        coreHex: vis.coreHex,
+        spinSeed: Math.random() * 6.28,
+        ...extra,
+      });
+    };
+
+    this.sound.playBossWarn();
+    let label = '';
+
+    if (el === 'fire') {
+      if (pat === 0) {
+        label = '🔥 炎獄流星雨';
+        const cnt = p2 ? 6 : 4;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2 + Math.random() * 0.5;
+          const r = k === 0 ? 0.4 : 2.6 + Math.random() * 3.0;
+          pushZone(tx + Math.cos(ang) * r, tz + Math.sin(ang) * r, 2.35, 1.15 + k * 0.16, 'meteor', { lingerSec: 2.8 });
+        }
+      } else {
+        label = '🔥 熔火環爆';
+        const cnt = p2 ? 8 : 6;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2 + (p2 ? 0.25 : 0);
+          pushZone(m.x + Math.cos(ang) * 4.8, m.z + Math.sin(ang) * 4.8, 2.45, 1.38, 'meteor', { lingerSec: 2.0 });
+        }
+      }
+    } else if (el === 'water') {
+      if (pat === 0) {
+        label = '❄ 極寒冰槍陣';
+        const cnt = p2 ? 6 : 4;
+        for (let k = 1; k <= cnt; k++) {
+          pushZone(m.x + dirX * k * 2.55, m.z + dirZ * k * 2.55, 2.1, 0.92 + k * 0.15, 'ice_lance');
+        }
+        if (p2) {
+          const px = -dirZ;
+          const pz = dirX;
+          for (const sgn of [-1, 1]) {
+            pushZone(tx + px * sgn * 3.2, tz + pz * sgn * 3.2, 2.2, 1.3, 'ice_lance');
+          }
+        }
+      } else {
+        label = '❄ 暴風雪領域';
+        const cnt = p2 ? 4 : 3;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2 + this.elapsed * 0.6;
+          pushZone(tx + Math.cos(ang) * 3.1, tz + Math.sin(ang) * 3.1, 2.7, 1.35, 'frost_nova', { lingerSec: 3.4 });
+        }
+      }
+    } else if (el === 'wind') {
+      if (pat === 0) {
+        label = '🌪 蒼嵐龍捲';
+        const cnt = p2 ? 3 : 2;
+        for (let k = 0; k < cnt; k++) {
+          const side = (k - (cnt - 1) * 0.5) * 3.2;
+          const sx = m.x + (-dirZ) * side;
+          const sz = m.z + dirX * side;
+          const spd = p2 ? 3.2 : 2.5;
+          pushZone(sx, sz, 2.05, 0.95, 'cyclone', { isMoving: true, vx: dirX * spd, vz: dirZ * spd, lingerSec: 3.6 });
+        }
+      } else {
+        label = '⚡ 九天落雷';
+        const cnt = p2 ? 6 : 4;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2 + Math.random() * 0.35;
+          const r = k === 0 ? 0.2 : 2.6 + Math.random() * 2.6;
+          pushZone(tx + Math.cos(ang) * r, tz + Math.sin(ang) * r, 2.15, 0.98 + k * 0.14, 'storm_bolt');
+        }
+      }
+    } else if (el === 'earth') {
+      if (pat === 0) {
+        label = '🪨 裂地岩刺';
+        const cnt = p2 ? 6 : 4;
+        for (let k = 1; k <= cnt; k++) {
+          pushZone(m.x + dirX * k * 2.65, m.z + dirZ * k * 2.65, 2.4, 1.0 + k * 0.18, 'quake_spike');
+        }
+      } else {
+        label = '🪨 震嶽坍縮';
+        pushZone(m.x, m.z, p2 ? 4.8 : 4.1, 1.5, 'quake_spike');
+        const cnt = p2 ? 5 : 3;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2;
+          pushZone(tx + Math.cos(ang) * 3.6, tz + Math.sin(ang) * 3.6, 2.35, 1.65, 'quake_spike');
+        }
+      }
+    } else if (el === 'holy') {
+      if (pat === 0) {
+        label = '✦ 天罰聖光柱';
+        pushZone(tx, tz, 2.25, 1.32, 'holy_pillar');
+        const arms = p2 ? 8 : 4;
+        for (let k = 0; k < arms; k++) {
+          const ang = (k / arms) * Math.PI * 2;
+          pushZone(tx + Math.cos(ang) * 3.55, tz + Math.sin(ang) * 3.55, 2.05, 1.32 + (k % 2) * 0.25, 'holy_pillar');
+        }
+      } else {
+        label = '✦ 聖蓮審判陣';
+        pushZone(m.x, m.z, 3.6, 1.25, 'holy_pillar');
+        for (let k = 0; k < 4; k++) {
+          const ang = k * Math.PI * 0.5 + Math.PI * 0.25;
+          pushZone(m.x + Math.cos(ang) * 5.2, m.z + Math.sin(ang) * 5.2, 2.45, 1.55, 'holy_pillar');
+        }
+      }
+    } else if (el === 'shadow') {
+      if (pat === 0) {
+        label = '🌑 暗蝕之環';
+        const cnt = p2 ? 5 : 3;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2;
+          pushZone(tx + Math.cos(ang) * (k === 0 ? 0.3 : 3.2), tz + Math.sin(ang) * (k === 0 ? 0.3 : 3.2), 2.7, 1.32, 'shadow_eclipse', { lingerSec: 2.8 });
+        }
+      } else {
+        label = '🌑 魔紋雙爆';
+        for (let k = 0; k < 4; k++) {
+          const ang = k * Math.PI * 0.5 + this.elapsed * 0.4;
+          pushZone(m.x + Math.cos(ang) * 3.2, m.z + Math.sin(ang) * 3.2, 2.25, 1.15, 'shadow_eclipse');
+          if (p2) {
+            pushZone(m.x + Math.cos(ang + 0.4) * 6.0, m.z + Math.sin(ang + 0.4) * 6.0, 2.35, 1.65, 'shadow_eclipse');
+          }
+        }
+      }
+    } else if (el === 'undead') {
+      if (pat === 0) {
+        label = '💀 亡靈骨陣';
+        const cnt = p2 ? 6 : 4;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2 + Math.PI * 0.25;
+          pushZone(tx + Math.cos(ang) * 3.0, tz + Math.sin(ang) * 3.0, 2.2, 1.28 + k * 0.08, 'undead_bone');
+        }
+      } else {
+        label = '💀 冥火禁域';
+        const cnt = p2 ? 4 : 3;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2;
+          pushZone(tx + Math.cos(ang) * 2.8, tz + Math.sin(ang) * 2.8, 2.75, 1.3, 'undead_bone', { lingerSec: 3.6 });
+        }
+      }
+    } else if (el === 'poison') {
+      if (pat === 0) {
+        label = '☣ 劇毒沼澤';
+        const cnt = p2 ? 6 : 4;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2 + Math.random() * 0.35;
+          const r = k === 0 ? 0.5 : 2.9 + Math.random() * 1.9;
+          pushZone(tx + Math.cos(ang) * r, tz + Math.sin(ang) * r, 2.65, 1.22, 'poison_pool', { lingerSec: 4.5 });
+        }
+      } else {
+        label = '☣ 瘴氣連爆';
+        const cnt = p2 ? 5 : 4;
+        for (let k = 0; k < cnt; k++) {
+          pushZone(tx + (Math.random() - 0.5) * 5.2, tz + (Math.random() - 0.5) * 5.2, 2.25, 1.05 + k * 0.22, 'poison_pool', { lingerSec: 2.2 });
+        }
+      }
+    } else if (el === 'ghost') {
+      if (pat === 0) {
+        label = '✧ 星界裂隙';
+        const cnt = p2 ? 6 : 4;
+        for (let k = 0; k < cnt; k++) {
+          const ang = this.elapsed + k * 0.85;
+          const r = 2.4 + k * 0.72;
+          pushZone(m.x + Math.cos(ang) * r, m.z + Math.sin(ang) * r, 2.2, 1.15 + k * 0.14, 'ghost_rift');
+        }
+      } else {
+        label = '✧ 幽魂漫遊';
+        const cnt = p2 ? 3 : 2;
+        for (let k = 0; k < cnt; k++) {
+          const side = (k - (cnt - 1) * 0.5) * 2.8;
+          pushZone(m.x + (-dirZ) * side, m.z + dirX * side, 2.35, 1.45, 'ghost_rift', {
+            isMoving: true,
+            vx: dirX * 2.2,
+            vz: dirZ * 2.2,
+            lingerSec: 2.4,
+          });
+        }
+      }
+    } else {
+      if (pat === 0) {
+        label = '👑 霸主震地';
+        pushZone(m.x, m.z, 3.6, 1.15, 'king_slam');
+        pushZone(tx, tz, 2.6, 1.45, 'king_slam');
+      } else {
+        label = '👑 星芒連擊';
+        const cnt = p2 ? 8 : 4;
+        for (let k = 0; k < cnt; k++) {
+          const ang = (k / cnt) * Math.PI * 2;
+          pushZone(tx + Math.cos(ang) * 3.3, tz + Math.sin(ang) * 3.3, 2.15, 1.28, 'king_slam');
+        }
+      }
+    }
+
+    this.overlay.spawnDamage(m.x, m.y + 4.2, m.z, 0, { label: `⚠ ${label}!`, color: vis.color });
   }
 
   private damageHero(amount: number, attackerLevel?: number): void {
@@ -6500,17 +6877,16 @@ export class CombatWorld3D {
         0xffffff,
         envA * 0.12,
       );
-      this.addStream.groundRing3D(
+      this.addStream.roleAura3D(
         lb.x,
         lb.z,
-        1.15 + Math.sin(this.elapsed * 5 + i) * 0.18,
-        0.2,
+        1.15 + Math.sin(this.elapsed * 5 + i) * 0.14,
         lb.hex,
-        envA * 0.82,
+        0xffffff,
+        this.elapsed * 1.4 + i,
+        envA * 0.88,
+        'chest',
         0.11,
-        0,
-        Math.PI * 2,
-        24,
       );
       this.world.glows.put(lb.x, lb.y + 0.9, lb.z, 2.2 * envA, lb.hex, envA * 0.55, 1, 1);
     }
@@ -6530,19 +6906,7 @@ export class CombatWorld3D {
         0.075,
         8,
       );
-      this.addStream.groundRing3D(portal.x, portal.z, 1.66, 0.22, portal.colorHex, 0.92, 0.16, 0, Math.PI * 2, 28);
-      this.addStream.groundRing3D(
-        portal.x,
-        portal.z,
-        1.15 + Math.sin(this.elapsed * 3.2) * 0.12,
-        0.16,
-        0xffffff,
-        0.82,
-        0.22,
-        this.elapsed * 1.8,
-        Math.PI * 1.5,
-        20,
-      );
+      this.addStream.roleAura3D(portal.x, portal.z, 1.66, portal.colorHex, 0xffffff, this.elapsed * 1.2, 0.94, 'portal', 0.15);
       this.addStream.helix3D(
         [portal.x, py + 0.2, portal.z],
         [portal.x, py + 2.8, portal.z],
@@ -6583,20 +6947,19 @@ export class CombatWorld3D {
       );
     }
 
-    // 0B. 3D Golden Chest Sparkle Rings & Blessing Buff Shrine Aura
+    // 0B. 3D Golden Chest Sparkle Halos
     for (const ch of this.chests) {
       if (ch.opened) continue;
-      this.addStream.groundRing3D(
+      this.addStream.roleAura3D(
         ch.x,
         ch.z,
-        1.05 + Math.sin(this.elapsed * 3.5 + ch.phase) * 0.1,
-        0.16,
+        1.05 + Math.sin(this.elapsed * 3.5 + ch.phase) * 0.08,
         0xfde047,
-        0.78,
+        0xffffff,
+        this.elapsed * 0.9 + ch.phase,
+        0.82,
+        'chest',
         0.09,
-        0,
-        Math.PI * 2,
-        22,
       );
       if (Math.random() < 0.35) {
         this.world.glows.put(
@@ -6618,15 +6981,15 @@ export class CombatWorld3D {
       Math.hypot(this.hero.x - cfg.safeCampCenter.x, this.hero.z - cfg.safeCampCenter.z) <= 34
     ) {
       const segs = 12;
-      const arcSpan = (Math.PI * 2) / segs * 0.62;
+      const arcSpan = (Math.PI * 2) / segs * 0.58;
       for (let i = 0; i < segs; i++) {
         this.addStream.groundRing3D(
           cfg.safeCampCenter.x,
           cfg.safeCampCenter.z,
           cfg.safeCampCenter.radius,
-          0.14,
+          0.2,
           0x6ee7b7,
-          0.20 + 0.05 * Math.sin(this.elapsed * 1.8 + i * 0.5),
+          0.24 + 0.06 * Math.sin(this.elapsed * 1.8 + i * 0.5),
           0.07,
           (i / segs) * Math.PI * 2 + this.elapsed * 0.03,
           arcSpan,
@@ -6637,7 +7000,7 @@ export class CombatWorld3D {
     for (const cr of this.puzzleCrystals) {
       if (Math.hypot(cr.x - this.hero.x, cr.z - this.hero.z) > 48) continue;
       if (cr.activated) {
-        this.addStream.groundRing3D(cr.x, cr.z, 1.55, 0.24, 0x5eead4, 0.85, 0.1, 0, Math.PI * 2, 24);
+        this.addStream.roleAura3D(cr.x, cr.z, 1.55, 0x5eead4, 0xffffff, this.elapsed * 0.8 + cr.idx, 0.88, 'crystal', 0.1);
         this.addStream.helix3D(
           [cr.x, cr.y + 0.2, cr.z],
           [cr.x, cr.y + 4.8, cr.z],
@@ -6654,32 +7017,30 @@ export class CombatWorld3D {
         this.world.glows.put(cr.x, cr.y + 1.4, cr.z, 2.0, 0x5eead4, 0.42, 1, 0);
       } else {
         const pulse = 0.72 + Math.sin(this.elapsed * 3.4 + cr.idx) * 0.16;
-        this.addStream.groundRing3D(cr.x, cr.z, 1.42, 0.22, 0xc084fc, pulse, 0.1, 0, Math.PI * 2, 24);
-        this.world.glows.put(cr.x, cr.y + 1.25, cr.z, 1.65, 0xc084fc, 0.45, 1, 0);
+        this.addStream.roleAura3D(cr.x, cr.z, 1.42, 0xfbbf24, 0xfef08a, -this.elapsed * 0.65 + cr.idx, pulse, 'crystal', 0.1);
+        this.world.glows.put(cr.x, cr.y + 1.25, cr.z, 1.65, 0xfbbf24, 0.45, 1, 0);
       }
     }
     for (const npc of this.npcs) {
-      if (Math.hypot(npc.x - this.hero.x, npc.z - this.hero.z) > 26) continue;
-      this.addStream.groundRing3D(
+      if (Math.hypot(npc.x - this.hero.x, npc.z - this.hero.z) > 42) continue;
+      this.addStream.roleAura3D(
         npc.x,
         npc.z,
-        1.15,
-        0.14,
+        1.12,
         npc.id === 'ellie' ? 0xfde047 : 0x5eead4,
-        0.65,
-        0.07,
-        0,
-        Math.PI * 2,
-        20,
+        0xffffff,
+        this.elapsed * 0.45,
+        0.68,
+        'npc',
+        0.065,
       );
     }
 
-
-
-    // 0C. Elite Monster Golden Ground Halo
+    // 0C. Elite Monster Element-Matched Sunburst Crown
     for (const m of this.monsters) {
       if (!m.alive || !m.elite) continue;
-      this.addStream.groundRing3D(m.x, m.z, 1.35, 0.18, 0xfacc15, 0.72, 0.08, 0, Math.PI * 2, 22);
+      const eVis = BOSS_ELEM_VFX[m.roDef.element.type];
+      this.addStream.roleAura3D(m.x, m.z, 1.38, eVis.hex, 0xfde047, this.elapsed * 1.15 + m.animSeed, 0.84, 'elite', 0.08);
     }
 
     // 1. 3D Crescent Slashes
@@ -6726,7 +7087,7 @@ export class CombatWorld3D {
     // 2B. Tech Wind-3: 3D Homing Cyan Tornadoes!
     for (const t of this.tornadoes) {
       const alpha = Math.min(1, t.timer / 0.45) * 0.88;
-      this.addStream.groundRing3D(t.x, t.z, 1.45, 0.24, 0x5eead4, alpha, 0.1, 0, Math.PI * 2, 22);
+      this.addStream.elementalSigil3D(t.x, t.z, 1.5, 'wind', 0x5eead4, 0xd9f99d, alpha, 1, this.elapsed * 2.2, 0.1);
       for (let arm = 0; arm < 2; arm++) {
         this.addStream.helix3D(
           [t.x, t.y + 0.1, t.z],
@@ -6752,28 +7113,29 @@ export class CombatWorld3D {
       }
     }
 
-    // 2D. Tech Star-4: 4-Second Lingering Glowing Scorch/Shock Astral Field!
+    // 2D. Tech Star-4: Lingering Elemental Astral Sigil Field!
     for (const f of this.astralFields) {
       const fade = Math.min(1, f.timer / 0.7) * 0.86;
-      this.addStream.groundRing3D(f.x, f.z, f.radius, 0.34, 0x60a5fa, fade, 0.11, 0, Math.PI * 2, 34);
-      this.addStream.groundRing3D(
+      const fElem = f.roElem ?? 'ghost';
+      const fVis = BOSS_ELEM_VFX[fElem];
+      this.addStream.elementalSigil3D(
         f.x,
         f.z,
-        f.radius * 0.64,
-        0.26,
-        0xe879f9,
-        fade * 0.9,
-        0.12,
-        this.elapsed * 2.4,
-        Math.PI * 1.6,
-        26,
+        f.radius,
+        fElem,
+        fVis.hex,
+        fVis.coreHex,
+        fade,
+        Math.min(1, f.timer / (f.maxTimer || 4.0)),
+        this.elapsed * 1.15,
+        0.11,
       );
     }
 
     // 2E. Tech Wind-4: 5-Clone Star Pentagram Ground Array during Skill 3!
     for (const s of this.cloneStages) {
       if (s.cloneCount >= 5) {
-        this.addStream.groundRing3D(s.cx, s.cz, 3.2, 0.24, 0xe879f9, 0.82, 0.12, 0, Math.PI * 2, 28);
+        this.addStream.magicCircle3D(s.cx, s.cz, 3.25, 0xe879f9, 0x67f2ff, 0.84, this.elapsed * 1.4, 0.12, 5);
         const pts: Array<[number, number, number]> = [];
         for (let k = 0; k < 5; k++) {
           const a = (k / 5) * Math.PI * 2 + this.elapsed * 1.5;
@@ -6814,8 +7176,19 @@ export class CombatWorld3D {
       const p = Math.min(1, v.timer / 0.68);
       const vy = getWalkableHeight(v.cx, v.cz);
       const sm = v.scaleMult;
-      this.addStream.groundRing3D(v.cx, v.cz, 7.2 * sm * (0.4 + 0.6 * p), 0.52, 0x60a5fa, 0.88, 0.14);
-      this.addStream.groundRing3D(v.cx, v.cz, 4.4 * sm * (1 - p * 0.4), 0.42, 0x67f2ff, 0.78, 0.12);
+      const vVis = BOSS_ELEM_VFX[v.roElem ?? 'water'];
+      this.addStream.elementalSigil3D(
+        v.cx,
+        v.cz,
+        7.0 * sm * (0.45 + 0.55 * p),
+        v.roElem ?? 'wind',
+        vVis.hex,
+        0x67f2ff,
+        0.88,
+        p,
+        this.elapsed * 2.2,
+        0.13,
+      );
       for (let arm = 0; arm < 4; arm++) {
         const startA = this.elapsed * 6.5 + (arm * Math.PI) / 2;
         this.addStream.slashArc3D(
@@ -6829,17 +7202,30 @@ export class CombatWorld3D {
           0.04,
           0.04,
           0x7ef8ff,
-          0x38bdf8,
+          vVis.hex,
           0.82,
           18,
         );
       }
     }
 
-    // 5. Boss Phase 2 Crackling 3D Electric Arcs + Dharma Seal
+    // 5. Boss Phase 2 Element-Matched Aura Sigil + Energy Arcs
     for (const m of this.monsters) {
       if (!m.alive || m.kind !== 'boss' || !m.phase2) continue;
-      this.addStream.magicCircle3D(m.x, m.z, 4.8, 0xff1744, 0xffdf00, 0.72, -this.elapsed * 0.9, 0.085, 8);
+      const bElem = m.roDef.element.type;
+      const bVis = BOSS_ELEM_VFX[bElem];
+      this.addStream.elementalSigil3D(
+        m.x,
+        m.z,
+        4.9,
+        bElem,
+        bVis.hex,
+        bVis.coreHex,
+        0.78,
+        0.62 + 0.2 * Math.sin(this.elapsed * 4.5),
+        -this.elapsed * 0.95,
+        0.085,
+      );
       for (let arc = 0; arc < 3; arc++) {
         const baseA = this.elapsed * (3.2 + arc) + arc * 2.1;
         const r = 2.05;
@@ -6858,17 +7244,26 @@ export class CombatWorld3D {
           m.y + 3.4,
           m.z + Math.sin(baseA + 1.15) * (r * 0.85),
         ];
-        const hex = arc % 2 === 0 ? 0xe879f9 : 0x67f2ff;
+        const hex = arc % 2 === 0 ? bVis.hex : bVis.coreHex;
         this.addStream.beam3D(p0, pMid, 0.24, 0.18, camPos, hex, 0.85, 0xffffff, 0.75);
         this.addStream.beam3D(pMid, p1, 0.18, 0.12, camPos, 0xffffff, 0.75, hex, 0.5);
       }
     }
 
-    // 6. Terrain-Conforming Shockwave Rings
+    // 6. Ornate Terrain-Conforming Shockwave Bursts (no plain expanding hoops!)
     for (const r of this.rings) {
       const k = r.age / r.duration;
       const rad = r.r0 + (r.r1 - r.r0) * (1 - Math.pow(1 - k, 2.5));
-      this.addStream.groundRing3D(r.x, r.z, rad, r.width * (1 - k * 0.5), r.hex, (1 - k) * 0.88, 0.1);
+      this.addStream.shockwaveBurst3D(
+        r.x,
+        r.z,
+        rad,
+        r.width * (1 - k * 0.45),
+        r.hex,
+        (1 - k) * 0.92,
+        k * 1.8,
+        0.11,
+      );
     }
 
     // 7. Feathered Light Pillars + Twin Helices
@@ -6903,28 +7298,22 @@ export class CombatWorld3D {
       );
     }
 
-    // 7B. Gema 2 Clean Ground Role Rings (Hero, 3 AI Companions, Camp NPCs)
+    // 7B. Clean Segmented Role Emblems (Hero Compass Crest & 3 AI Companion Triad Wings)
     const heroRingHex = this.perfectCounterTimer > 0 ? 0x67e8f9 : 0xfde047;
-    this.addStream.groundRing3D(
+    this.addStream.roleAura3D(
       this.hero.x,
       this.hero.z,
-      this.perfectCounterTimer > 0 ? 1.15 : 0.92,
-      this.perfectCounterTimer > 0 ? 0.22 : 0.14,
+      this.perfectCounterTimer > 0 ? 1.18 : 0.96,
       heroRingHex,
-      this.perfectCounterTimer > 0 ? 0.92 : 0.62,
-      0.06,
-      0,
-      Math.PI * 2,
-      24,
+      0xffffff,
+      this.elapsed * (this.perfectCounterTimer > 0 ? 2.4 : 0.55),
+      this.perfectCounterTimer > 0 ? 0.95 : 0.74,
+      'hero',
+      0.065,
     );
     for (const ally of this.companions) {
       const aHex = ally.classId === 'priest' ? 0x4ade80 : ally.classId === 'knight' ? 0xfbbf24 : 0x38bdf8;
-      this.addStream.groundRing3D(ally.x, ally.z, 0.84, 0.13, aHex, 0.56, 0.055, 0, Math.PI * 2, 22);
-    }
-    for (const npc of this.npcs) {
-      if (Math.hypot(npc.x - this.hero.x, npc.z - this.hero.z) <= 44) {
-        this.addStream.groundRing3D(npc.x, npc.z, 0.92, 0.12, npc.id === 'ellie' ? 0xfde047 : 0x5eead4, 0.45, 0.055, 0, Math.PI * 2, 22);
-      }
+      this.addStream.roleAura3D(ally.x, ally.z, 0.86, aHex, 0xffffff, -this.elapsed * 0.5 + ally.slot * 1.2, 0.64, 'ally', 0.058);
     }
 
     // 7C. Active 3D Projectiles (Arrows, Arcane Bolts, Holy Spears, Spinning Shurikens)
@@ -7008,47 +7397,125 @@ export class CombatWorld3D {
       }
     }
 
-    // 8. AUTO Combat Soft Range Ring
+    // 8. AUTO Combat Tactical Dashed Compass Brackets
     if (this.autoEnabled) {
       const elemHex = ELEMENT_META[this.hero.element].hex;
-      this.addStream.groundRing3D(this.hero.x, this.hero.z, 8.2, 0.18, elemHex, 0.38, 0.06, 0, Math.PI * 2, 36);
+      this.addStream.roleAura3D(this.hero.x, this.hero.z, 8.2, elemHex, 0xffffff, this.elapsed * 0.45, 0.42, 'auto', 0.06);
     }
 
-    // 8B. Enemy Windup Telegraph Danger Circles (Elites & Pack Leaders)
+    // 8B. Enemy Elemental Windup Telegraph Sigils (Elites & Pack Leaders)
     for (const m of this.monsters) {
       if (!m.alive || m.windupTimer <= 0 || m.windupDuration <= 0) continue;
       const prog = Math.min(1, 1 - m.windupTimer / m.windupDuration);
-      const colHex = m.elite ? 0xf97316 : 0xf43f5e;
-      this.normStream.groundRing3D(m.windupTargetX, m.windupTargetZ, m.windupRadius, 0.2, colHex, 0.9, 0.065, 0, Math.PI * 2, 24);
-      this.normStream.groundDisc3D(m.windupTargetX, m.windupTargetZ, m.windupRadius * prog, colHex, 0.32, 0.052, 20);
+      const mVis = BOSS_ELEM_VFX[m.roDef.element.type];
+      this.normStream.elementalSigil3D(
+        m.windupTargetX,
+        m.windupTargetZ,
+        m.windupRadius,
+        m.roDef.element.type,
+        mVis.hex,
+        mVis.coreHex,
+        0.92,
+        prog,
+        this.elapsed * 1.4 + m.animSeed,
+        0.068,
+      );
     }
 
-    // 9. Boss Crimson Lightning Warning Circles & Charge Lanes
+    // 9. Elemental Boss Hazard Sigils, 3D Cyclones, Falling Meteors & Chevron Charge Lanes
     for (const lz of this.lightningZones) {
+      const el = lz.elem ?? 'holy';
+      const eVis = BOSS_ELEM_VFX[el];
+      const zHex = lz.hex ?? eVis.hex;
+      const zCore = lz.coreHex ?? eVis.coreHex;
       const prog = Math.min(1, lz.elapsed / lz.delay);
-      const alpha = lz.struck ? Math.max(0, 1 - (lz.elapsed - lz.delay) / 0.35) : 0.88;
-      this.normStream.groundRing3D(lz.x, lz.z, lz.radius, 0.24, 0xf43f5e, alpha, 0.07, 0, Math.PI * 2, 26);
-      if (!lz.struck) {
-        this.normStream.groundDisc3D(lz.x, lz.z, lz.radius * prog, 0xf43f5e, 0.34, 0.055, 22);
+      const lingerTotal = Math.max(0.38, lz.lingerSec ?? 0);
+      const alpha = lz.struck
+        ? Math.max(0, 1 - Math.max(0, lz.elapsed - lz.delay) / lingerTotal) * (lz.lingerSec ? 0.85 : 0.95)
+        : 0.94;
+      const spin = this.elapsed * (el === 'wind' ? 2.8 : 1.35) + (lz.spinSeed ?? 0);
+
+      this.normStream.elementalSigil3D(lz.x, lz.z, lz.radius, el, zHex, zCore, alpha, lz.struck ? 1 : prog, spin, 0.072);
+
+      // Signature 3D visual flair per Boss hazard style
+      const ly = getWalkableHeight(lz.x, lz.z);
+      if (lz.style === 'cyclone' && alpha > 0.08) {
+        for (let arm = 0; arm < 2; arm++) {
+          this.addStream.helix3D(
+            [lz.x, ly + 0.12, lz.z],
+            [lz.x, ly + 4.4, lz.z],
+            0.35,
+            lz.radius * 0.85,
+            2.4,
+            0.22,
+            camPos,
+            arm === 0 ? zHex : zCore,
+            alpha * 0.86,
+            this.elapsed * 14 + arm * Math.PI,
+            18,
+          );
+        }
+      } else if (lz.style === 'meteor' && !lz.struck) {
+        const dropY = ly + 0.6 + (1 - prog) * 14.0;
+        const dropX = lz.x + (1 - prog) * 3.8;
+        this.addStream.beam3D(
+          [dropX + 0.8, dropY + 2.8, lz.z],
+          [dropX, dropY, lz.z],
+          0.16,
+          0.65,
+          camPos,
+          zHex,
+          0.88,
+          zCore,
+          0.98,
+        );
+        this.world.glows.put(dropX, dropY, lz.z, 1.35, zCore, 0.95, 1, 1);
+      } else if (lz.style === 'ghost_rift' && alpha > 0.08) {
+        this.addStream.helix3D(
+          [lz.x, ly + 0.2, lz.z],
+          [lz.x, ly + 2.8, lz.z],
+          lz.radius * 0.55,
+          0.25,
+          1.8,
+          0.18,
+          camPos,
+          zCore,
+          alpha * 0.8,
+          -this.elapsed * 7 + (lz.spinSeed ?? 0),
+          14,
+        );
+      } else if (lz.style === 'holy_pillar' && !lz.struck && prog > 0.35) {
+        this.addStream.beam3D(
+          [lz.x, ly, lz.z],
+          [lz.x, ly + 12.0, lz.z],
+          0.22 * prog,
+          0.1,
+          camPos,
+          zHex,
+          0.42 * prog,
+          zCore,
+          0.2,
+        );
       }
     }
 
     for (const cl of this.chargeLanes) {
       if (cl.charging) continue;
       const prog = Math.min(1, cl.elapsed / cl.warnDuration);
-      const px = -cl.dz * 1.25;
-      const pz = cl.dx * 1.25;
-      const x1 = cl.x0 + cl.dx * cl.length;
-      const z1 = cl.z0 + cl.dz * cl.length;
-      const y0 = getWalkableHeight(cl.x0, cl.z0) + 0.08;
-      const y1 = getWalkableHeight(x1, z1) + 0.08;
-      this.normStream.quad(
-        [cl.x0 - px, y0, cl.z0 - pz],
-        [cl.x0 + px, y0, cl.z0 + pz],
-        [x1 + px, y1, z1 + pz],
-        [x1 - px, y1, z1 - pz],
-        [0.96, 0.18, 0.34],
-        0.24 + 0.22 * prog,
+      const cVis = BOSS_ELEM_VFX[cl.elem ?? 'neutral'];
+      this.normStream.lineTelegraph3D(
+        cl.x0,
+        cl.z0,
+        cl.dx,
+        cl.dz,
+        cl.length,
+        cl.halfW ?? 1.35,
+        cl.hex ?? cVis.hex,
+        cl.coreHex ?? cVis.coreHex,
+        0.92,
+        prog,
+        this.elapsed,
+        0.082,
       );
     }
 
