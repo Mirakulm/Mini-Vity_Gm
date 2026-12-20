@@ -953,32 +953,34 @@ export class SouthwindHighlands {
       );
     }
     for (const side of [-1, 1]) {
-      const rx = STAIR_CENTER_X + side * 4.4;
+      const rx = STAIR_CENTER_X + side * 4.55;
       for (const lz of [STAIR_Z_BOTTOM + 0.2, (STAIR_Z_BOTTOM + STAIR_Z_TOP) * 0.5, STAIR_Z_TOP - 0.2]) {
         const ly = getTerrainHeight(rx, lz);
-        b.box(rx, ly + 0.78, lz, 0.75, 1.56, 0.75, stoneMid, KIND_STONE, 0.06);
-        b.box(rx, ly + 1.62, lz, 0.88, 0.2, 0.88, stoneLight, KIND_STONE, 0.04);
-        b.box(rx, ly + 1.98, lz, 0.44, 0.5, 0.44, runeHex, KIND_RUNE, 0.04);
-        b.box(rx, ly + 2.34, lz, 0.78, 0.24, 0.78, goldTrim, KIND_GOLD, 0.04);
-        this.dynamicLamps.push({ x: rx, y: ly + 2.1, z: lz, r: 9.0, color: lampRgb, power: 0.3, phase: lz });
+        b.box(rx, ly + 0.36, lz, 0.56, 0.86, 0.56, stoneMid, KIND_STONE, 0.05);
+        b.box(rx, ly + 0.84, lz, 0.66, 0.14, 0.66, stoneLight, KIND_STONE, 0.04);
+        b.box(rx, ly + 1.05, lz, 0.26, 0.26, 0.26, runeHex, KIND_RUNE, 0.03);
+        b.box(rx, ly + 1.24, lz, 0.42, 0.10, 0.42, goldTrim, KIND_GOLD, 0.03);
+        this.dynamicLamps.push({ x: rx, y: ly + 1.15, z: lz, r: 8.0, color: lampRgb, power: 0.26, phase: lz });
       }
-      b.beam([rx, 2.5, STAIR_Z_BOTTOM], [rx, ALTAR_BASE_Y + 0.5, STAIR_Z_TOP], 0.26, 0.26, stoneLight, 6, KIND_STONE);
+      const railBotY = getTerrainHeight(rx, STAIR_Z_BOTTOM + 0.2) + 0.72;
+      const railTopY = getTerrainHeight(rx, STAIR_Z_TOP - 0.2) + 0.72;
+      b.beam([rx, railBotY, STAIR_Z_BOTTOM + 0.2], [rx, railTopY, STAIR_Z_TOP - 0.2], 0.10, 0.10, stoneLight, 6, KIND_STONE, true);
     }
 
-    // Grand Sanctum Torii / Archway crowning the Northern Boss Arena entrance
+    // Grand Sanctum Torii / Archway framing the Northern Boss Arena entrance cleanly outside the stairs
     b.push(STAIR_CENTER_X, ALTAR_BASE_Y, STAIR_Z_TOP - 0.6);
     for (const side of [-1, 1]) {
-      const px = side * 4.8;
-      b.box(px, 0.45, 0, 1.45, 0.9, 1.45, stoneMid, KIND_STONE, 0.06);
-      b.cyl(px, 0.9, 0, 0.52, 0.42, 6.4, stoneLight, 10, KIND_STONE);
-      b.box(px, 7.25, 0, 1.15, 0.34, 1.15, goldTrim, KIND_GOLD, 0.04);
-      // Hanging ceremonial royal banner between outer & inner columns
-      b.box(side * 3.85, 5.2, 0.32, 0.85, 2.45, 0.08, 0xe11d48, KIND_STONE, 0.02);
-      b.box(side * 3.85, 3.85, 0.32, 0.92, 0.16, 0.10, goldTrim, KIND_GOLD, 0.02);
+      const px = side * 5.0;
+      b.box(px, 0.45, 0, 1.38, 0.9, 1.38, stoneMid, KIND_STONE, 0.06);
+      b.cyl(px, 0.9, 0, 0.48, 0.40, 6.4, stoneLight, 10, KIND_STONE);
+      b.box(px, 7.25, 0, 1.1, 0.34, 1.1, goldTrim, KIND_GOLD, 0.04);
+      // High ceremonial royal banner framing outer edge above head height
+      b.box(side * 4.35, 5.75, 0.28, 0.68, 1.95, 0.08, 0x9f1239, KIND_STONE, 0.02);
+      b.box(side * 4.35, 4.68, 0.28, 0.76, 0.14, 0.10, goldTrim, KIND_GOLD, 0.02);
     }
-    b.box(0, 6.35, 0, 10.6, 0.48, 0.72, stoneMid, KIND_STONE, 0.05);
-    b.box(0, 7.65, 0, 12.2, 0.54, 1.05, stoneLight, KIND_STONE, 0.06);
-    b.box(0, 8.12, 0, 12.8, 0.30, 1.25, goldTrim, KIND_GOLD, 0.04);
+    b.box(0, 6.35, 0, 11.2, 0.46, 0.68, stoneMid, KIND_STONE, 0.05);
+    b.box(0, 7.65, 0, 12.6, 0.54, 1.02, stoneLight, KIND_STONE, 0.06);
+    b.box(0, 8.12, 0, 13.2, 0.30, 1.22, goldTrim, KIND_GOLD, 0.04);
     b.crystal(0, 8.85, 0, 0.55, 1.15, crystalCore, crystalTip, KIND_CRYSTAL, 6);
     b.pop();
 

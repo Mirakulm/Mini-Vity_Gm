@@ -741,7 +741,7 @@ export const BIOME_TEMPLATES: Record<BiomeId, BiomeTemplate> = {
       stoneAccent: 0x4a4d70,
       woodLight: 0x6d6185,
       woodDark: 0x3d3452,
-      goldTrim: 0x67e8f9,
+      goldTrim: 0xc8c0a8,
       crystalCore: 0x22d3ee,
       crystalTip: 0xf0ffff,
       runeHex: 0xc084fc,

@@ -466,6 +466,13 @@ function getSolidCircles(): ReadonlyArray<{ x: number; z: number; r: number }> {
   if (activeHasSafeCamp) {
     solids.push({ x: CAMP_CENTER_X, z: CAMP_CENTER_Z, r: 1.35 }); // Warm campfire pit
   }
+  // Northern Sanctum Torii archway columns flanking top of stairs
+  for (const side of [-1, 1]) {
+    solids.push({ x: STAIR_CENTER_X + side * 5.0, z: STAIR_Z_TOP - 0.6, r: 0.78 });
+    for (const lz of [STAIR_Z_BOTTOM + 0.2, (STAIR_Z_BOTTOM + STAIR_Z_TOP) * 0.5, STAIR_Z_TOP - 0.2]) {
+      solids.push({ x: STAIR_CENTER_X + side * 4.55, z: lz, r: 0.56 });
+    }
+  }
   // Wide Sanctuary Perimeter Columns at radius 16.2m around Arena center
   for (const a of [-2.4, -1.75, -1.05, 1.05, 1.75, 2.4]) {
     solids.push({
@@ -497,6 +504,17 @@ export function isPositionWalkable(x: number, z: number, radius = 0.45): boolean
   const onBoardwalk = getBoardwalkDeckY(x, z) !== null;
 
   if (!onBridge && !onSteppingStones && !onWestCrossing && !onBoardwalk && getRiverSignedDist(x, z) < -0.15) {
+    return false;
+  }
+
+  // Keep actors from clipping into the carved staircase side balustrades
+  const stairEdgeAbs = Math.abs(x - STAIR_CENTER_X);
+  if (
+    z <= STAIR_Z_BOTTOM + 0.25 &&
+    z >= STAIR_Z_TOP - 0.35 &&
+    stairEdgeAbs > 4.0 &&
+    stairEdgeAbs < 5.05
+  ) {
     return false;
   }
 

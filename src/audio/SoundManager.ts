@@ -99,9 +99,25 @@ export class SoundManager {
       revFilter.type = 'lowpass';
       revFilter.frequency.value = 3600;
 
-      this.bgmGain.connect(this.masterGain);
-      this.bgmGain.connect(this.reverbSend);
-      this.sfxGain.connect(this.masterGain);
+      const bgmTone = this.ctx.createBiquadFilter();
+      bgmTone.type = 'lowpass';
+      bgmTone.frequency.value = 1650;
+      bgmTone.Q.value = 0.65;
+
+      const sfxWarm = this.ctx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i / 127.5) - 1;
+        curve[i] = Math.tanh(x * 1.45) / Math.tanh(1.45);
+      }
+      sfxWarm.curve = curve;
+      sfxWarm.oversample = '2x';
+
+      this.bgmGain.connect(bgmTone);
+      bgmTone.connect(this.masterGain);
+      bgmTone.connect(this.reverbSend);
+      this.sfxGain.connect(sfxWarm);
+      sfxWarm.connect(this.masterGain);
       this.ambientGain.connect(this.masterGain);
       this.reverbSend.connect(convolver);
       convolver.connect(revFilter);
@@ -246,10 +262,10 @@ export class SoundManager {
       const arpNote = chord[beatInBar % chord.length] * 2;
       this.playTone(this.bgmGain, 'triangle', arpNote, time, 0.36, 0.065);
 
-      // Gentle flute/celesta melody
+      // Gentle flute/celesta melody (warm register)
       const mel = HAVEN_MELODY[step % HAVEN_MELODY.length];
       if (mel > 0) {
-        this.playTone(this.bgmGain, 'sine', mel, time, 0.42, 0.12);
+        this.playTone(this.bgmGain, 'sine', mel * 0.5, time, 0.44, 0.11);
       }
     } else if (this.currentTheme === 'boss') {
       const chord = BOSS_CHORDS[barIdx];
@@ -260,17 +276,17 @@ export class SoundManager {
         this.playTone(this.bgmGain, 'sine', chord[3], time, 0.62, 0.05);
       }
       // Relentless 16th-feel string ostinato
-      const ost = chord[step % chord.length] * 2;
+      const ost = chord[step % chord.length];
       this.playTone(this.bgmGain, 'sawtooth', ost, time, 0.11, 0.032);
-      // Heroic Boss soaring lead
-      const lead = BOSS_LEAD[step % BOSS_LEAD.length];
-      this.playTone(this.bgmGain, 'triangle', lead, time, 0.19, 0.12);
+      // Heroic Boss soaring horn/string lead
+      const lead = BOSS_LEAD[step % BOSS_LEAD.length] * 0.5;
+      this.playTone(this.bgmGain, 'triangle', lead, time, 0.21, 0.13);
       // Double-time timpani kick + crisp cymbal/snare
       if (beatInBar === 0 || beatInBar === 2) {
-        this.playKick(this.bgmGain, time, 0.22);
+        this.playKick(this.bgmGain, time, 0.24);
       }
       if (beatInBar === 1 || beatInBar === 3) {
-        this.playFilteredNoise(this.bgmGain, time, 0.08, 1950, 'bandpass', 0.11);
+        this.playFilteredNoise(this.bgmGain, time, 0.08, 1650, 'bandpass', 0.11);
       }
     } else {
       const chord = COMBAT_CHORDS[barIdx];
@@ -280,25 +296,25 @@ export class SoundManager {
         this.playTone(this.bgmGain, 'sine', chord[1], time, 0.76, 0.05);
         this.playTone(this.bgmGain, 'sine', chord[2], time, 0.76, 0.045);
       }
-      // Heroic harp ostinato
-      const ost = chord[step % chord.length] * 2;
-      this.playTone(this.bgmGain, 'triangle', ost, time, 0.16, 0.05);
+      // Warm rhythmic string ostinato
+      const ost = chord[step % chord.length];
+      this.playTone(this.bgmGain, 'triangle', ost, time, 0.16, 0.048);
 
-      // Bright soaring adventure lead
-      const lead = COMBAT_LEAD[step % COMBAT_LEAD.length];
-      this.playTone(this.bgmGain, 'triangle', lead, time, 0.22, 0.105);
+      // Adventure lead in rich mid-range register (no shrill arcade beep)
+      const lead = COMBAT_LEAD[step % COMBAT_LEAD.length] * 0.5;
+      this.playTone(this.bgmGain, 'triangle', lead, time, 0.24, 0.11);
 
       // Punchy bass groove
       if (step % 2 === 0) {
         this.playTone(this.bgmGain, 'sawtooth', chord[0] * 0.5, time, 0.16, 0.042);
       }
-      // Crisp kick + rimshot/snare + hi-hat pulse
+      // Crisp kick + snare + soft hi-hat pulse
       if (beatInBar === 0 || (step % 8 === 6)) {
-        this.playKick(this.bgmGain, time, 0.15);
+        this.playKick(this.bgmGain, time, 0.16);
       } else if (beatInBar === 2) {
-        this.playFilteredNoise(this.bgmGain, time, 0.075, 2200, 'bandpass', 0.085);
+        this.playFilteredNoise(this.bgmGain, time, 0.075, 1650, 'bandpass', 0.085);
       } else {
-        this.playFilteredNoise(this.bgmGain, time, 0.035, 6200, 'highpass', 0.04);
+        this.playFilteredNoise(this.bgmGain, time, 0.032, 4200, 'highpass', 0.032);
       }
     }
   }
@@ -364,83 +380,136 @@ export class SoundManager {
     src.stop(time + dur + 0.02);
   }
 
+  private playSweptNoise(
+    dest: AudioNode,
+    time: number,
+    dur: number,
+    freqStart: number,
+    freqEnd: number,
+    filterType: BiquadFilterType,
+    q: number,
+    peakGain: number,
+    attack = 0.004,
+  ): void {
+    if (!this.ctx || !this.noiseBuffer) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuffer;
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = filterType;
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(Math.max(60, freqStart), time);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(60, freqEnd), time + dur);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, time);
+    gain.gain.linearRampToValueAtTime(peakGain, time + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    src.start(time);
+    src.stop(time + dur + 0.025);
+  }
+
+  private playLowBody(
+    dest: AudioNode,
+    type: OscillatorType,
+    freqStart: number,
+    freqEnd: number,
+    time: number,
+    dur: number,
+    peakGain: number,
+    cutoffHz = 900,
+  ): void {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freqStart, time);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(22, freqEnd), time + dur);
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = cutoffHz;
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(peakGain, time);
+    gain.gain.exponentialRampToValueAtTime(0.0001, time + dur);
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(dest);
+    osc.start(time);
+    osc.stop(time + dur + 0.025);
+  }
+
   /**
-   * 4-layer juicy ARPG hit SFX: sub-bass chest thump + mid punch meat (phone-audible!)
-   * + weapon-flavored crisp transient + pentatonic combo escalation + crit metallic ring.
+   * Visceral fantasy-ARPG combat impact foley: meaty low-end body thump + armor/flesh crunch
+   * + weapon-specific transient (blade scrape, dagger slice, bow thunk, arcane boom, holy swell).
+   * Zero coin-game bells or ascending jackpot chimes!
    */
   playHit(
     heavy = false,
     crit = false,
-    combo = 0,
+    _combo = 0,
     weapon: 'blade' | 'arrow' | 'magic' | 'dagger' | 'holy' = 'blade',
   ): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const nowMs = performance.now();
-    if (nowMs - this.lastHitSfxAt < 28) return;
+    if (nowMs - this.lastHitSfxAt < 34) return;
     this.lastHitSfxAt = nowMs;
 
     const t = this.ctx.currentTime;
-    const jitter = 0.94 + Math.random() * 0.13;
-    const pentSteps = [1.0, 1.122, 1.26, 1.498, 1.682, 2.0];
-    const comboMult = combo > 0 ? pentSteps[Math.min(combo, 25) % pentSteps.length] * (1 + Math.min(0.18, combo * 0.006)) : 1.0;
+    const jitter = 0.92 + Math.random() * 0.16;
 
-    // Layer 1: Sub-bass body thump (meaty weight)
-    const sub = this.ctx.createOscillator();
-    const subGain = this.ctx.createGain();
-    sub.type = 'sine';
-    sub.frequency.setValueAtTime((heavy || crit ? 195 : 158) * jitter, t);
-    sub.frequency.exponentialRampToValueAtTime(36, t + (heavy || crit ? 0.15 : 0.095));
-    subGain.gain.setValueAtTime(crit ? 0.56 : heavy ? 0.48 : 0.34, t);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, t + (heavy || crit ? 0.16 : 0.105));
-    sub.connect(subGain);
-    subGain.connect(this.sfxGain);
-    sub.start(t);
-    sub.stop(t + 0.17);
+    // Layer 1: Grounded chest-punch sub thump (weighty physical impact)
+    const fStart = (crit ? 132 : heavy ? 118 : 142) * jitter;
+    const fEnd = crit ? 28 : heavy ? 32 : 40;
+    const bodyGain = crit ? 0.62 : heavy ? 0.50 : 0.36;
+    this.playLowBody(this.sfxGain, 'sine', fStart, fEnd, t, crit ? 0.17 : heavy ? 0.13 : 0.095, bodyGain, 420);
 
-    // Layer 2: Mid-range punch meat (cuts cleanly through phone speakers)
-    const punch = this.ctx.createOscillator();
-    const punchGain = this.ctx.createGain();
-    punch.type = weapon === 'magic' || weapon === 'holy' ? 'sine' : 'triangle';
-    punch.frequency.setValueAtTime((heavy ? 360 : 310) * jitter, t);
-    punch.frequency.exponentialRampToValueAtTime(92, t + 0.068);
-    punchGain.gain.setValueAtTime(crit ? 0.30 : 0.22, t);
-    punchGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.075);
-    punch.connect(punchGain);
-    punchGain.connect(this.sfxGain);
-    punch.start(t);
-    punch.stop(t + 0.085);
+    // Layer 2: Gritty low-mid meat slap (readable on phone speakers without sounding metallic/bell-like)
+    this.playLowBody(
+      this.sfxGain,
+      weapon === 'blade' || weapon === 'magic' ? 'sawtooth' : 'triangle',
+      (heavy || crit ? 215 : 245) * jitter,
+      62,
+      t,
+      heavy || crit ? 0.085 : 0.06,
+      crit ? 0.24 : 0.16,
+      680,
+    );
 
-    // Layer 3: Weapon-flavored crisp transient snap
+    // Layer 3: Weapon-authentic foley texture
     if (weapon === 'arrow') {
-      this.playFilteredNoise(this.sfxGain, t, 0.055, 1900 * jitter, 'bandpass', 0.26);
-      this.playTone(this.sfxGain, 'triangle', 680 * jitter, t, 0.045, 0.14);
+      // Taut wooden shaft / leather-armor thunk
+      this.playSweptNoise(this.sfxGain, t, 0.065, 1180 * jitter, 420, 'bandpass', 1.5, 0.34);
+      this.playLowBody(this.sfxGain, 'triangle', 225 * jitter, 82, t, 0.055, 0.18, 620);
     } else if (weapon === 'dagger') {
-      this.playFilteredNoise(this.sfxGain, t, 0.048, 4400 * jitter, 'highpass', 0.28);
-      this.playFilteredNoise(this.sfxGain, t + 0.018, 0.04, 3100 * jitter, 'bandpass', 0.18);
+      // Twin crisp ripping blade cuts
+      this.playSweptNoise(this.sfxGain, t, 0.055, 2400 * jitter, 1050, 'bandpass', 1.8, 0.30);
+      this.playSweptNoise(this.sfxGain, t + 0.022, 0.045, 1950 * jitter, 820, 'bandpass', 1.6, 0.20);
     } else if (weapon === 'magic') {
-      this.playFilteredNoise(this.sfxGain, t, 0.09, 2800 * jitter, 'bandpass', 0.16);
-      this.playTone(this.sfxGain, 'sine', 784 * comboMult * jitter, t, 0.14, 0.12);
+      // Arcane pressure detonation (warm rumble crackle, zero ping!)
+      this.playSweptNoise(this.sfxGain, t, 0.12, 1320 * jitter, 340, 'bandpass', 1.2, 0.32);
+      this.playLowBody(this.sfxGain, 'sawtooth', 175 * jitter, 52, t, 0.11, 0.20, 480);
     } else if (weapon === 'holy') {
-      this.playTone(this.sfxGain, 'triangle', 587.33 * jitter, t, 0.20, 0.14);
-      this.playTone(this.sfxGain, 'sine', 1174.66 * jitter, t + 0.01, 0.24, 0.11);
+      // Warm deep brass-like radiant blast (no bell/coin ding!)
+      this.playLowBody(this.sfxGain, 'sawtooth', 196 * jitter, 146, t, 0.16, 0.14, 580);
+      this.playLowBody(this.sfxGain, 'triangle', 293.66 * jitter, 220, t, 0.15, 0.11, 640);
+      this.playSweptNoise(this.sfxGain, t, 0.11, 1450 * jitter, 520, 'lowpass', 0.9, 0.24);
     } else {
-      // Heavy steel blade crunch + faint sword ring
-      this.playFilteredNoise(this.sfxGain, t, heavy ? 0.085 : 0.055, 2600 * jitter, 'bandpass', heavy ? 0.32 : 0.24);
-      this.playTone(this.sfxGain, 'triangle', 1420 * jitter, t, 0.06, 0.09);
+      // Steel greatsword impact crunch + brief iron clack
+      this.playSweptNoise(this.sfxGain, t, heavy ? 0.095 : 0.068, 1520 * jitter, 480, 'bandpass', 1.3, heavy ? 0.38 : 0.29);
+      this.playSweptNoise(this.sfxGain, t, 0.045, 2450 * jitter, 1280, 'bandpass', 3.4, heavy ? 0.22 : 0.15);
     }
 
-    // Layer 4: Juicy Crit / Combo shimmer ring!
+    // Layer 4: Brutal Critical Hit armor crack (replaces slot-machine bell!)
     if (crit) {
-      const fBase = 1046.5 * Math.min(1.45, 0.96 + Math.min(combo, 18) * 0.022);
-      this.playTone(this.sfxGain, 'triangle', fBase, t, 0.14, 0.20);
-      this.playTone(this.sfxGain, 'sine', fBase * 1.5, t + 0.018, 0.20, 0.16);
-      this.playFilteredNoise(this.sfxGain, t, 0.095, 5200, 'highpass', 0.18);
+      this.playSweptNoise(this.sfxGain, t, 0.095, 1900 * jitter, 520, 'bandpass', 1.4, 0.40);
+      this.playSweptNoise(this.sfxGain, t, 0.055, 3100 * jitter, 1650, 'highpass', 1.0, 0.20);
+      this.playLowBody(this.sfxGain, 'sawtooth', 120 * jitter, 34, t, 0.13, 0.26, 460);
     } else if (heavy) {
-      this.playTone(this.sfxGain, 'sine', 880 * jitter, t, 0.12, 0.12);
+      this.playSweptNoise(this.sfxGain, t + 0.01, 0.08, 920 * jitter, 320, 'lowpass', 1.0, 0.24);
     }
   }
 
-  /** Crisp celebratory kill pop / pack clear bell harmonic */
+  /** Heavy monster finisher thud / armor shatter (zero arcade coin-get chimes) */
   playKill(isBoss = false): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
@@ -448,10 +517,9 @@ export class SoundManager {
       this.playBossKillFanfare();
       return;
     }
-    this.playKick(this.sfxGain, t, 0.32);
-    this.playFilteredNoise(this.sfxGain, t, 0.09, 3400, 'highpass', 0.14);
-    this.playTone(this.sfxGain, 'sine', 987.77, t, 0.14, 0.11);
-    this.playTone(this.sfxGain, 'triangle', 1479.98, t + 0.045, 0.19, 0.10);
+    this.playLowBody(this.sfxGain, 'sine', 112, 28, t, 0.18, 0.48, 360);
+    this.playSweptNoise(this.sfxGain, t, 0.16, 1080, 260, 'lowpass', 0.9, 0.34);
+    this.playSweptNoise(this.sfxGain, t, 0.06, 2150, 980, 'bandpass', 2.4, 0.18);
   }
 
   /** Subtle warm turf/leather footstep tap synced to running strides */
@@ -459,115 +527,89 @@ export class SoundManager {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
     const p = 0.88 + Math.random() * 0.24;
-    this.playFilteredNoise(this.sfxGain, t, running ? 0.036 : 0.028, (running ? 760 : 580) * p, 'bandpass', running ? 0.065 : 0.04);
+    this.playSweptNoise(this.sfxGain, t, running ? 0.042 : 0.032, (running ? 560 : 420) * p, 190, 'bandpass', 1.1, running ? 0.09 : 0.05);
   }
 
   playSlash(comboStep: number): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    const pitch = 0.92 + comboStep * 0.09 + Math.random() * 0.05;
-    // Two-stage whistling air whoosh + sharp steel draw sheen
-    this.playFilteredNoise(this.sfxGain, t, 0.10, 1750 * pitch, 'bandpass', 0.22);
-    this.playFilteredNoise(this.sfxGain, t + 0.025, 0.065, 3800 * pitch, 'highpass', 0.14);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(620 * pitch, t);
-    osc.frequency.exponentialRampToValueAtTime(195 * pitch, t + 0.09);
-    gain.gain.setValueAtTime(0.14, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.095);
-    osc.connect(gain);
-    gain.connect(this.sfxGain);
-    osc.start(t);
-    osc.stop(t + 0.10);
+    const pitch = 0.9 + comboStep * 0.07 + Math.random() * 0.06;
+    // Heavy whistling air-whip + subtle steel draw friction
+    this.playSweptNoise(this.sfxGain, t, 0.12, 1380 * pitch, 420, 'bandpass', 1.4, 0.28);
+    this.playSweptNoise(this.sfxGain, t + 0.02, 0.07, 2900 * pitch, 1400, 'highpass', 0.8, 0.11);
+    this.playLowBody(this.sfxGain, 'triangle', 290 * pitch, 95, t, 0.095, 0.15, 580);
   }
 
   playDodge(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    this.playFilteredNoise(this.sfxGain, t, 0.13, 2800, 'bandpass', 0.20);
-    this.playTone(this.sfxGain, 'sine', 680, t, 0.09, 0.11);
-    this.playTone(this.sfxGain, 'triangle', 1020, t + 0.03, 0.09, 0.06);
+    // Cloth rustle & brisk wind step (no high sine chime)
+    this.playSweptNoise(this.sfxGain, t, 0.15, 1650, 560, 'bandpass', 1.2, 0.26);
+    this.playLowBody(this.sfxGain, 'sine', 165, 68, t, 0.09, 0.16, 420);
   }
 
-  /** Skill 1: Wind dash + crisp crystalline "叮！" chime on impact */
+  /** Skill 1 dash & crisp steel-parry/latch snap (replaces shrill 1568/2349Hz ding!) */
   playSkill1Dash(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    this.playFilteredNoise(this.sfxGain, t, 0.16, 2600, 'bandpass', 0.24);
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(420, t);
-    osc.frequency.exponentialRampToValueAtTime(1180, t + 0.12);
-    gain.gain.setValueAtTime(0.22, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
-    osc.connect(gain);
-    gain.connect(this.sfxGain);
-    osc.start(t);
-    osc.stop(t + 0.15);
+    this.playSweptNoise(this.sfxGain, t, 0.18, 1950, 520, 'bandpass', 1.3, 0.30);
+    this.playLowBody(this.sfxGain, 'sawtooth', 190, 92, t, 0.15, 0.16, 520);
   }
 
   playSkill1Ding(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    this.playTone(this.sfxGain, 'sine', 1567.98, t, 0.34, 0.25);
-    this.playTone(this.sfxGain, 'triangle', 2349.32, t, 0.24, 0.14);
+    // Crisp tactile blade-snap / wooden-latch click (never a coin bell!)
+    this.playSweptNoise(this.sfxGain, t, 0.06, 1850, 880, 'bandpass', 2.4, 0.24);
+    this.playLowBody(this.sfxGain, 'triangle', 280, 115, t, 0.055, 0.18, 620);
   }
 
-  /** Skill 2: Rasengan spinning hum + pastel burst boom */
+  /** Skill 2: Energy gathering hum + heavy earth detonation */
   playSkill2Charge(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(220, t);
-    osc.frequency.exponentialRampToValueAtTime(660, t + 0.28);
-    const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1400, t);
-    gain.gain.setValueAtTime(0.14, t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
-    osc.connect(filter);
-    filter.connect(gain);
-    gain.connect(this.sfxGain);
-    osc.start(t);
-    osc.stop(t + 0.32);
+    this.playLowBody(this.sfxGain, 'sawtooth', 120, 310, t, 0.28, 0.16, 780);
+    this.playSweptNoise(this.sfxGain, t, 0.26, 480, 1450, 'bandpass', 1.4, 0.18);
   }
 
   playSkill2Detonate(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    this.playKick(this.sfxGain, t, 0.45);
-    this.playFilteredNoise(this.sfxGain, t, 0.26, 1500, 'bandpass', 0.32);
-    this.playTone(this.sfxGain, 'sine', 1046.5, t, 0.25, 0.16);
+    this.playLowBody(this.sfxGain, 'sine', 105, 25, t, 0.32, 0.56, 320);
+    this.playSweptNoise(this.sfxGain, t, 0.30, 1280, 210, 'lowpass', 0.8, 0.42);
+    this.playSweptNoise(this.sfxGain, t, 0.14, 1850, 620, 'bandpass', 1.2, 0.24);
   }
 
-  /** Skill 3: Clone poof + rapid multi-slash chimes */
+  /** Skill 3: Smoke burst + rapid multi-slash wind cuts */
   playSkill3Cast(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    this.playFilteredNoise(this.sfxGain, t, 0.1, 1800, 'lowpass', 0.22);
-    for (let i = 0; i < 6; i++) {
-      const f = 780 + i * 115;
-      this.playTone(this.sfxGain, 'triangle', f, t + 0.05 + i * 0.055, 0.08, 0.12);
+    this.playSweptNoise(this.sfxGain, t, 0.14, 1250, 360, 'lowpass', 0.9, 0.28);
+    for (let i = 0; i < 4; i++) {
+      this.playSweptNoise(this.sfxGain, t + 0.04 + i * 0.065, 0.07, 1750 + i * 160, 640, 'bandpass', 1.6, 0.22);
     }
   }
 
-  /** Skill 4: Galaxy Vortex suction + slow-mo drop + pillar detonation */
+  /** Skill 4: Deep vortex suction hum + cinematic shockwave boom */
   playSkill4Vortex(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
+    this.playSweptNoise(this.sfxGain, t, 0.62, 340, 1180, 'bandpass', 1.5, 0.26, 0.08);
     const osc = this.ctx.createOscillator();
+    const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(180, t);
-    osc.frequency.exponentialRampToValueAtTime(760, t + 0.45);
-    osc.frequency.exponentialRampToValueAtTime(110, t + 0.65);
-    gain.gain.setValueAtTime(0.24, t);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(98, t);
+    osc.frequency.exponentialRampToValueAtTime(210, t + 0.42);
+    osc.frequency.exponentialRampToValueAtTime(56, t + 0.66);
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(420, t);
+    filter.frequency.exponentialRampToValueAtTime(960, t + 0.42);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.linearRampToValueAtTime(0.22, t + 0.08);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.68);
-    osc.connect(gain);
+    osc.connect(filter);
+    filter.connect(gain);
     gain.connect(this.sfxGain);
     osc.start(t);
     osc.stop(t + 0.7);
@@ -576,53 +618,54 @@ export class SoundManager {
   playSkill4PillarBoom(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    this.playKick(this.sfxGain, t, 0.55);
-    this.playFilteredNoise(this.sfxGain, t, 0.38, 1200, 'lowpass', 0.36);
-    this.playTone(this.sfxGain, 'triangle', 523.25, t, 0.45, 0.18);
-    this.playTone(this.sfxGain, 'sine', 1046.5, t + 0.03, 0.5, 0.16);
+    this.playLowBody(this.sfxGain, 'sine', 96, 24, t, 0.45, 0.64, 280);
+    this.playLowBody(this.sfxGain, 'sawtooth', 142, 42, t, 0.36, 0.22, 460);
+    this.playSweptNoise(this.sfxGain, t, 0.44, 1400, 180, 'lowpass', 0.85, 0.46);
   }
 
   playLoot(isGem: boolean): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
+    // Soft leather pouch pickup rustle (no loud casino ding)
+    this.playSweptNoise(this.sfxGain, t, 0.08, 1200, 480, 'bandpass', 1.2, 0.14);
     if (isGem) {
-      this.playTone(this.sfxGain, 'sine', 1174.66, t, 0.16, 0.16);
-      this.playTone(this.sfxGain, 'sine', 1567.98, t + 0.05, 0.22, 0.18);
-    } else {
-      this.playTone(this.sfxGain, 'sine', 1318.5, t, 0.11, 0.12);
+      this.playLowBody(this.sfxGain, 'triangle', 440, 523.25, t + 0.02, 0.16, 0.11, 900);
     }
   }
 
   playLevelUp(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1174.66];
+    // Warm heroic low-mid brass chord swell
+    const notes = [261.63, 329.63, 392.0, 523.25];
     notes.forEach((n, idx) => {
-      this.playTone(this.sfxGain!, 'triangle', n, t + idx * 0.065, 0.38, 0.18);
+      this.playLowBody(this.sfxGain!, 'sawtooth', n, n, t + idx * 0.06, 0.48, 0.075, 980);
+      this.playLowBody(this.sfxGain!, 'triangle', n, n, t + idx * 0.06, 0.45, 0.08, 1100);
     });
   }
 
   playPortal(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    const notes = [659.25, 783.99, 987.77, 1318.5];
+    this.playSweptNoise(this.sfxGain, t, 0.34, 480, 1400, 'bandpass', 1.5, 0.20, 0.05);
+    const notes = [261.63, 329.63, 392.0];
     notes.forEach((n, idx) => {
-      this.playTone(this.sfxGain!, 'sine', n, t + idx * 0.045, 0.22, 0.14);
+      this.playLowBody(this.sfxGain!, 'triangle', n, n * 1.01, t + idx * 0.055, 0.28, 0.085, 880);
     });
   }
 
   playBossWarn(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    this.playTone(this.sfxGain, 'triangle', 440, t, 0.16, 0.14);
-    this.playTone(this.sfxGain, 'triangle', 554.37, t + 0.12, 0.18, 0.14);
+    this.playLowBody(this.sfxGain, 'sawtooth', 146.83, 138.59, t, 0.32, 0.18, 520);
+    this.playLowBody(this.sfxGain, 'sawtooth', 110.0, 103.83, t + 0.18, 0.42, 0.20, 480);
   }
 
   playLightningStrike(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    this.playKick(this.sfxGain, t, 0.42);
-    this.playFilteredNoise(this.sfxGain, t, 0.22, 3400, 'bandpass', 0.34);
+    this.playLowBody(this.sfxGain, 'sine', 108, 28, t, 0.24, 0.48, 340);
+    this.playSweptNoise(this.sfxGain, t, 0.24, 3400, 460, 'bandpass', 1.1, 0.36);
   }
 
   playBossRoar(): void {
@@ -645,16 +688,18 @@ export class SoundManager {
     gain.connect(this.sfxGain);
     osc.start(t);
     osc.stop(t + 0.95);
-    this.playFilteredNoise(this.sfxGain, t, 0.65, 900, 'bandpass', 0.28);
+    this.playSweptNoise(this.sfxGain, t, 0.65, 920, 260, 'bandpass', 1.1, 0.30, 0.05);
   }
 
   playBossKillFanfare(): void {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51, 1567.98];
+    // Deep dramatic timpani hit + heroic low-mid brass chord progression
+    this.playLowBody(this.sfxGain, 'sine', 96, 26, t, 0.55, 0.52, 260);
+    const notes = [196.0, 246.94, 293.66, 392.0, 493.88];
     notes.forEach((freq, i) => {
-      this.playTone(this.sfxGain!, 'triangle', freq, t + i * 0.08, 0.82, 0.22);
-      this.playTone(this.sfxGain!, 'sine', freq * 0.5, t + i * 0.08, 0.9, 0.12);
+      this.playLowBody(this.sfxGain!, 'sawtooth', freq, freq, t + i * 0.09, 0.85, 0.095, 960);
+      this.playLowBody(this.sfxGain!, 'triangle', freq * 0.5, freq * 0.5, t + i * 0.09, 0.9, 0.11, 700);
     });
   }
 
@@ -662,13 +707,14 @@ export class SoundManager {
     if (!this.ctx || !this.sfxGain || this.muted) return;
     const t = this.ctx.currentTime;
     if (element === 'fire') {
-      this.playFilteredNoise(this.sfxGain, t, 0.12, 1100, 'lowpass', 0.16);
+      this.playSweptNoise(this.sfxGain, t, 0.14, 980, 260, 'lowpass', 0.9, 0.22);
     } else if (element === 'water') {
-      this.playTone(this.sfxGain, 'sine', 1680 + Math.random() * 280, t, 0.12, 0.09);
+      // Heavy liquid splash burst (replaces high coin-blip sine)
+      this.playSweptNoise(this.sfxGain, t, 0.13, 1380, 420, 'bandpass', 1.4, 0.20);
     } else if (element === 'thunder') {
-      this.playFilteredNoise(this.sfxGain, t, 0.09, 4400, 'highpass', 0.16);
+      this.playSweptNoise(this.sfxGain, t, 0.10, 2900, 780, 'bandpass', 1.6, 0.20);
     } else {
-      this.playFilteredNoise(this.sfxGain, t, 0.085, 2900, 'bandpass', 0.12);
+      this.playSweptNoise(this.sfxGain, t, 0.10, 2100, 720, 'bandpass', 1.5, 0.16);
     }
   }
 }

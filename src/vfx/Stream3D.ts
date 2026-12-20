@@ -1077,7 +1077,7 @@ export class Stream3D {
     this.v(a[0], a[1], a[2], c0Core[0], c0Core[1], c0Core[2], alpha0);
   }
 
-  /** True 3D helical energy spiral wrapping around dashes, orbs & pillars */
+  /** True 3D continuous helical energy ribbon (shared vertices across segments, zero sawtooth seams) */
   public helix3D(
     a: [number, number, number],
     b: [number, number, number],
@@ -1089,7 +1089,7 @@ export class Stream3D {
     hex: number,
     alpha: number,
     phase = 0,
-    steps = 26,
+    steps = 28,
   ): void {
     const ax = b[0] - a[0];
     const ay = b[1] - a[1];
@@ -1110,28 +1110,71 @@ export class Stream3D {
     const wy = dz * ux - dx * uz;
     const wz = dx * uy - dy * ux;
 
-    let prevPt: [number, number, number] = [0, 0, 0];
-    let prevW = width * 0.4;
-    let prevAlpha = 0;
-
+    const pts: Array<[number, number, number]> = [];
     for (let i = 0; i <= steps; i++) {
       const k = i / steps;
       const rad = r0 + (r1 - r0) * k;
       const ang = phase + k * turns * Math.PI * 2;
       const ca = Math.cos(ang);
       const sa = Math.sin(ang);
-      const px = a[0] + ax * k + (ux * ca + wx * sa) * rad;
-      const py = a[1] + ay * k + (uy * ca + wy * sa) * rad;
-      const pz = a[2] + az * k + (uz * ca + wz * sa) * rad;
-      const curPt: [number, number, number] = [px, py, pz];
+      pts.push([
+        a[0] + ax * k + (ux * ca + wx * sa) * rad,
+        a[1] + ay * k + (uy * ca + wy * sa) * rad,
+        a[2] + az * k + (uz * ca + wz * sa) * rad,
+      ]);
+    }
+
+    const cCore = lerpColor(hex, 0xffffff, 0.36);
+    const cEdge = lerpColor(hex, hex, 0);
+    let prevL: [number, number, number] = [0, 0, 0];
+    let prevC: [number, number, number] = [0, 0, 0];
+    let prevR: [number, number, number] = [0, 0, 0];
+    let prevAlpha = 0;
+
+    for (let i = 0; i <= steps; i++) {
+      const k = i / steps;
+      const p = pts[i];
+      const pPrev = pts[Math.max(0, i - 1)];
+      const pNext = pts[Math.min(steps, i + 1)];
+      const tx = pNext[0] - pPrev[0];
+      const ty = pNext[1] - pPrev[1];
+      const tz = pNext[2] - pPrev[2];
+      const vx = camPos.x - p[0];
+      const vy = camPos.y - p[1];
+      const vz = camPos.z - p[2];
+      let sx = ty * vz - tz * vy;
+      let sy = tz * vx - tx * vz;
+      let sz = tx * vy - ty * vx;
+      const slen = Math.hypot(sx, sy, sz) || 1;
+      sx /= slen;
+      sy /= slen;
+      sz /= slen;
+
       const env = Math.sin(k * Math.PI);
-      const curW = width * (0.25 + 0.75 * env);
-      const curAlpha = alpha * (0.2 + 0.8 * env);
+      const w = width * (0.22 + 0.78 * env);
+      const curL: [number, number, number] = [p[0] + sx * w, p[1] + sy * w, p[2] + sz * w];
+      const curR: [number, number, number] = [p[0] - sx * w, p[1] - sy * w, p[2] - sz * w];
+      const curAlpha = alpha * (0.14 + 0.86 * env);
+
       if (i > 0) {
-        this.beam3D(prevPt, curPt, prevW, curW, camPos, hex, prevAlpha, hex, curAlpha);
+        if (this.count + 12 > this.cap) return;
+        this.v(prevL[0], prevL[1], prevL[2], cEdge[0], cEdge[1], cEdge[2], 0);
+        this.v(prevC[0], prevC[1], prevC[2], cCore[0], cCore[1], cCore[2], prevAlpha);
+        this.v(p[0], p[1], p[2], cCore[0], cCore[1], cCore[2], curAlpha);
+        this.v(p[0], p[1], p[2], cCore[0], cCore[1], cCore[2], curAlpha);
+        this.v(curL[0], curL[1], curL[2], cEdge[0], cEdge[1], cEdge[2], 0);
+        this.v(prevL[0], prevL[1], prevL[2], cEdge[0], cEdge[1], cEdge[2], 0);
+
+        this.v(prevC[0], prevC[1], prevC[2], cCore[0], cCore[1], cCore[2], prevAlpha);
+        this.v(prevR[0], prevR[1], prevR[2], cEdge[0], cEdge[1], cEdge[2], 0);
+        this.v(curR[0], curR[1], curR[2], cEdge[0], cEdge[1], cEdge[2], 0);
+        this.v(curR[0], curR[1], curR[2], cEdge[0], cEdge[1], cEdge[2], 0);
+        this.v(p[0], p[1], p[2], cCore[0], cCore[1], cCore[2], curAlpha);
+        this.v(prevC[0], prevC[1], prevC[2], cCore[0], cCore[1], cCore[2], prevAlpha);
       }
-      prevPt = curPt;
-      prevW = curW;
+      prevL = curL;
+      prevC = p;
+      prevR = curR;
       prevAlpha = curAlpha;
     }
   }

@@ -145,7 +145,9 @@ export function createActorMaterial(
         vec3 rimCol = uHasAppear > 0.5 ? mix(uSkyHorizon, uRimTint, 0.35) : mix(vec3(0.78, 0.86, 0.98), uSunColor, 0.68);
         col += rimCol * edge * (0.20 + 0.34 * sunLit);
         col += vTint * vData.w * 0.42;
-        col = mix(col, vec3(1.0, 0.98, 0.94), sat(vData.y));
+        float hf = sat(vData.y);
+        vec3 flashLit = min(vec3(1.42), col * 1.62 + vec3(0.28, 0.21, 0.14));
+        col = mix(col, flashLit, hf * 0.62) + edge * vec3(1.0, 0.88, 0.68) * hf * 0.72;
 
         // Keep foreground characters crisp by reducing fog wash near camera
         col = applyPastelFog(col, vPos, ray, max(0.0, dist - 26.0));

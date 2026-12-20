@@ -5643,7 +5643,7 @@ export class CombatWorld3D {
         continue;
       }
 
-      m.hitFlash = Math.max(0, m.hitFlash - dt * 5.0);
+      m.hitFlash = Math.max(0, m.hitFlash - dt * 7.8);
       m.attackCd = Math.max(0, m.attackCd - dt);
       m.specialCd = Math.max(0, m.specialCd - dt);
       m.dashCd = Math.max(0, m.dashCd - dt);
@@ -7543,8 +7543,8 @@ export class CombatWorld3D {
           0.04,
           0x7ef8ff,
           vVis.hex,
-          0.82,
-          18,
+          0.74,
+          28,
         );
       }
     }
